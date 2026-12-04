@@ -447,10 +447,18 @@ assert.match(style, /\.academy-update-notice/, "the update banner must have resp
 assert.match(style, /\.release-history-item/, "the in-app release history must be styled");
 const releaseVersion = index.match(/app\.js\?v=([\w-]+)/)?.[1];
 assert.ok(releaseVersion, "frontend cache busting must use the latest asset version");
-for (const asset of ["app.js", "style.css", "startup.js", "fonts.css"]) {
+for (const asset of ["app.js", "style.css", "startup.js", "fonts.css", "academy-motion.css", "academy-motion.js"]) {
   assert.ok(index.includes(`/${asset}?v=${releaseVersion}`), `${asset} cache busting must match the release version`);
 }
 assert.ok(serviceWorker.includes(releaseVersion), "service worker cache namespace must match this release");
+assert.ok(serviceWorker.includes("/academy-motion.css?v="), "the motion stylesheet must be cached by the service worker");
+assert.ok(serviceWorker.includes("/academy-motion.js?v="), "the motion script must be cached by the service worker");
+const motionCss = await readFile("site/academy-motion.css", "utf8");
+const motionJs = await readFile("site/academy-motion.js", "utf8");
+assert.match(motionCss, /prefers-reduced-motion: reduce/, "motion styles must respect the reduced-motion preference");
+assert.match(motionCss, /var\(--id-accent/, "motion accents must follow the selected identity");
+assert.match(motionJs, /prefers-reduced-motion: reduce/, "motion behaviour must respect the reduced-motion preference");
+assert.doesNotMatch(motionCss, /#1f8a63|#156b4e/, "motion styles must not pin the old fixed green palette");
 assert.match(app, /secondary:""/, "welcome dua must have one Continue button rather than Later");
 assert.match(app, /primary:"متابعة"/, "the rotating welcome dua must use the requested Continue label");
 assert.match(app, /function purgePrivateOfflineData\(\)/, "startup must purge any legacy private offline records from local storage");
