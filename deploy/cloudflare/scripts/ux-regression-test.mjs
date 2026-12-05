@@ -7,7 +7,7 @@ assert.match(app,/name="remember" type="checkbox" checked/,"login must offer per
 assert.match(app,/remember:f\.get\("remember"\)==="on"/,"login must send remember selection to the API");
 assert.match(app,/if\(!\["attendance","hifz"\]\.includes\(id\)\)setPickerOpen\(false\)/,"unchecking attendance must not collapse the task picker");
 assert.match(app,/searchInput\.blur\(\)/,"selecting a student must dismiss the mobile keyboard");
-assert.match(app,/editor\.scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/,"selecting a student must bring the selected student editor into view after dismissing the keyboard");
+assert.match(app,/editor\?\.scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/,"selecting a student must bring the selected student panel into view after dismissing the keyboard");
 assert.match(app,/event\.key==="Search"/,"mobile keyboard Search key must execute the manual student search");
 assert.match(app,/event\.key==="Enter"/,"Enter must execute the manual student search");
 assert.doesNotMatch(css,/body:has\(\.auth-layout\) \.topbar\{display:none!important\}/,"academy identity header must not be hidden on login");

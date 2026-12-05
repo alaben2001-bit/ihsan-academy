@@ -15,7 +15,14 @@
   function currentIdentity() {
     var saved = "";
     try { saved = localStorage.getItem("ihsan_identity") || ""; } catch (error) {}
-    return Object.prototype.hasOwnProperty.call(presets, saved) ? saved : "emerald-day";
+    if (Object.prototype.hasOwnProperty.call(presets, saved)) return saved;
+    // migrate legacy selection once
+    try {
+      var legacyIndex = localStorage.getItem("ihsan_theme_index");
+      if (legacyIndex === "1") return "emerald-night";
+      if (legacyIndex === "0") return "ruby-night";
+    } catch (error) {}
+    return "ruby-night";
   }
 
   function apply() {
@@ -51,6 +58,7 @@
 
   // Legacy handlers call these unqualified names; replacing the global bindings
   // makes every old theme/appearance control harmless.
+  window.__ihsanApplyIdentity = apply;
   window.applyTheme = function () { apply(); };
   window.applyAppearanceSettings = function () { apply(); };
   apply();
@@ -69,6 +77,15 @@
       var field = el.closest(".appearance-field");
       if (field) field.hidden = true;
     });
+    dialog.querySelectorAll("[data-icon-style],[data-icon-size],.appearance-live-preview,.appearance-font-field").forEach(function (el) {
+      var field = el.closest(".appearance-field") || el;
+      field.hidden = true;
+    });
+    dialog.querySelectorAll(".appearance-studio").forEach(function (section) { section.hidden = true; });
+    dialog.querySelectorAll(".theme-options").forEach(function (options) {
+      var section = options.closest(".settings-section");
+      if (section) section.hidden = true;
+    });
   }
 
   function inject() {
@@ -82,7 +99,7 @@
     var section = document.createElement("section");
     section.className = "settings-section identity-studio";
     section.innerHTML = '<div class="settings-section-title"><span class="settings-icon" aria-hidden="true">◆</span><div>' +
-      '<h3>الهوية البصرية</h3><p>أربع هويات فاخرة — يُحفظ اختيارك على هذا الجهاز.</p></div></div>' +
+      '<h3>الهوية البصرية</h3><p>أربع هويات متناسقة (ليلي/نهاري) — يُحفظ اختيارك على هذا الجهاز.</p></div></div>' +
       '<div class="appearance-field identity-field"><div class="appearance-buttons identity-options">' +
       order.map(function (id) {
         var p = presets[id];

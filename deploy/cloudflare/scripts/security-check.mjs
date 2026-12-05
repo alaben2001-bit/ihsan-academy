@@ -357,14 +357,16 @@ assert.match(app, /data-transfer-decision="approve"/, "the chief supervisor must
 
 assert.match(app, /اسم الدخول للطالب \(الاسم الكامل افتراضيًا\)/, "individual student account creation must use the full name by default");
 assert.match(backend, /INITIAL_STUDENT_PASSWORD/, "the shared initial password must be enforced by the backend rather than a browser-generated random value");
-assert.match(app, /id="admin-focus-toggle"/, "the director account must be able to switch between daily teaching and administration");
-assert.match(app, /makeGroup\("الرئيسية والطلاب"/, "admin daily focus must present a concise administration entry point");
-assert.match(app, /makeGroup\("الترتيب الأسبوعي\/الشهري"/, "admin navigation must expose one weekly/monthly ranking entry");
+assert.doesNotMatch(app, /id="admin-focus-toggle"/, "administration must not switch the whole interface between daily and full modes");
+assert.match(app, /function navigationGroups\(\)\{/, "one shared navigation must serve every staff role");
+assert.match(app, /makeGroup\("الرئيسية",\["home"\]\)/, "one unified navigation must present a clear home entry for every role");
+assert.doesNotMatch(app, /makeGroup\("الرئيسية والطلاب"/, "the legacy admin-only daily interface must not return");
+assert.match(app, /const effortGroup=\(\)=>makeGroup\("الترتيب",\["effort-ranking"\]\)/, "navigation must expose one ranking entry without duplicate ranking groups");
 assert.doesNotMatch(app, /sheikh-combined-ranking|combined-rank-group|combined-rank-period|combined-rank-results|loadCombinedStudentRanking/, "the broken duplicate home ranking and its delegated event handler must stay removed");
 assert.match(app, /الترتيب الأسبوعي\/الشهري/, "staff must retain a visible path to the official effort ranking");
 assert.match(app, /S\.tab==="effort-ranking"\)return effortRankingPage\(v\)/, "the official effort ranking must remain routed");
 assert.match(app, /if\(S\.user\.role==="teacher"\)return \[\["home","الرئيسية"\].*?\["reports","التقارير"\]/, "teacher navigation items must expose the existing reports page");
-assert.match(app, /makeGroup\("المتابعة والتقويم",\["gradebook","reports","notifications","messages"\]\)/, "the teacher navigation group must include reports");
+assert.match(app, /makeGroup\("التقارير والتنبيهات",\["reports","notifications","messages","gradebook"\]\)/, "the shared staff navigation group must include reports");
 assert.match(app, /if\(S\.tab==="reports"\)return reportsPage\(v\)/, "the reports navigation entry must continue to open the existing reports page");
 assert.match(app, /if\(S\.tab==="home"\)return await home\(v\);if\(S\.tab==="teams"\)return await teamsPage\(v\);if\(S\.tab==="groups"\)return groups\(v\)/, "primary home, teams, and groups navigation must remain available");
 assert.match(app, /أيام التقدم في القرآن: <strong>'\+Number\(gam\.stats\?\.quran_days\|\|0\)/, "Quran activity days must not be mislabeled as dawn attendance");
@@ -526,7 +528,8 @@ assert.match(app, /id="identity-open"/, "the workspace header must expose the si
 assert.match(app, /function identitySheet\(\)/, "tapping the identity chip must open an account sheet");
 assert.match(app, /id="identity-switch-module"/, "the account sheet must offer the school/Ihsan module switch");
 assert.match(app, /id="identity-admin-focus"/, "the account sheet must let an admin switch between daily and full administration");
-assert.match(app, /function adminFocusIsFull\(\)\{return safeStore\.get\("ihsan_admin_focus"\)!=="daily"\}/, "admin tools must be visible by default, not hidden behind an unset preference");
+assert.match(app, /function adminFocusIsFull\(\)\{return true/, "admin tools must stay visible without a daily/full interface switch");
+assert.doesNotMatch(app, /safeStore\.get\("ihsan_admin_focus"\)!=="daily"/, "admin tools must not be hidden behind a legacy preference");
 assert.match(app, /class="module-user-line"/, "the hub must state who is signed in and with which role");
 assert.doesNotMatch(style, /\.workspace-heading>p,\.workspace-search,\.workspace-user\{display:none\}/, "mobile CSS must not hide the signed-in identity");
 assert.match(style, /\.workspace-user\{display:flex;margin-inline-start:auto/, "the signed-in identity must remain visible on mobile");

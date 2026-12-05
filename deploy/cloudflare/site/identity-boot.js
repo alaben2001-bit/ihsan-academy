@@ -6,16 +6,27 @@
     "ruby-day": { scheme: "light", color: "#fdf5f2" },
     "emerald-day": { scheme: "light", color: "#f4f7f2" }
   };
-  var id = "emerald-day";
+  var id = "ruby-night";
   try {
     var stored = localStorage.getItem("ihsan_identity");
-    if (presets[stored]) id = stored;
+    if (presets[stored]) {
+      id = stored;
+    } else {
+      // One-time migration from legacy theme keys (kept local-only; no data changes).
+      var legacyIndex = localStorage.getItem("ihsan_theme_index");
+      var legacyMode = localStorage.getItem("ihsan_theme_mode");
+      if (legacyIndex === "1") id = "emerald-night";
+      else if (legacyIndex === "0") id = "ruby-night";
+      // else keep new default: ruby-night
+      if (id && !stored) { try { localStorage.setItem("ihsan_identity", id); } catch (e) {} }
+    }
   } catch (error) {}
   var preset = presets[id];
   var root = document.documentElement;
   root.setAttribute("data-identity", id);
   root.setAttribute("data-appearance", preset.scheme);
   root.setAttribute("data-appearance-palette", id);
+  root.setAttribute("data-appearance-background", "classic");
   root.style.colorScheme = preset.scheme;
   var schemeMeta = document.querySelector('meta[name="color-scheme"]');
   if (schemeMeta) schemeMeta.setAttribute("content", preset.scheme);

@@ -31,7 +31,7 @@ check("served app.js has the identity chip", app.includes('id="identity-open"'))
 check("served app.js has the identity sheet", app.includes("function identitySheet()"));
 check("served app.js switches module from the sheet", app.includes('id="identity-switch-module"'));
 check("served app.js exposes admin focus in the sheet", app.includes('id="identity-admin-focus"'));
-check("admin tools default to full view", app.includes('function adminFocusIsFull(){return safeStore.get("ihsan_admin_focus")!=="daily"}'));
+check("admin tools stay visible without interface switching", app.includes("function adminFocusIsFull(){return true") && !app.includes('safeStore.get("ihsan_admin_focus")!=="daily"'));
 check("hub states the signed-in identity", app.includes('class="module-user-line"'));
 check("group creation updates local state", app.includes("S.groups=[...S.groups,{...created"));
 check("second platform is preview-only", app.includes("const IHSAN_PREVIEW_ONLY=true") && app.includes("function openIhsanTeaser()"));
