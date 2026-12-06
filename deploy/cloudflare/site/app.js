@@ -1361,11 +1361,21 @@ function storeStaffMarkup(store,canEdit){
  }
  const rows=items.map(item=>{
   const active=Number(item.active)!==0;
-  return '<div class="list-row"><div><strong>'+esc(item.icon||"🎁")+' '+esc(item.name)+(active?"":" · مخفية")+'</strong><small>'+esc(item.description||"")+' · '+Number(item.cost)+' نقطة · المخزون: '+(item.stock===null?"بلا حد":Number(item.stock))+' · حد الطالب: '+(item.max_per_student===null?"بلا حد":Number(item.max_per_student))+' · الترتيب: '+Number(item.sort_order||0)+'</small></div><div class="student-actions"><button class="btn secondary" type="button" data-store-edit="'+esc(item.id)+'">تعديل</button><button class="btn secondary" type="button" data-store-toggle="'+esc(item.id)+'">'+(active?"إخفاء":"إظهار")+'</button></div></div>';
+  const stock=item.stock===null||item.stock===undefined?null:Number(item.stock);
+  const soldOut=stock!==null&&stock<=0;
+  return '<article class="store-admin-item'+(active?"":" is-hidden")+'">'+
+   '<div class="store-admin-item-top"><div class="store-admin-item-media"><span aria-hidden="true">'+esc(item.icon||"🎁")+'</span></div><div><strong>'+esc(item.name)+'</strong><div class="store-admin-item-meta"><span class="store-status '+(active?"store-status-fulfilled":"")+'">'+(active?"معروضة":"مخفية")+'</span>'+(soldOut?'<span class="store-status store-status-rejected">نفدت الكمية</span>':"")+'<span class="pill">'+Number(item.cost)+' نقطة</span></div></div></div>'+
+   '<small class="muted">'+esc(item.description||"")+'</small>'+
+   '<div class="store-admin-item-facts"><span>المخزون: '+(stock===null?"بلا حد":stock)+'</span><span>حد الطالب: '+(item.max_per_student===null?"بلا حد":Number(item.max_per_student))+'</span><span>الترتيب: '+Number(item.sort_order||0)+'</span></div>'+
+   '<div class="student-actions"><button class="btn secondary" type="button" data-store-edit="'+esc(item.id)+'">تعديل</button><button class="btn secondary" type="button" data-store-toggle="'+esc(item.id)+'">'+(active?"إخفاء":"إظهار")+'</button></div></article>';
  }).join("");
+ const activeCount=items.filter(item=>Number(item.active)!==0).length;
+ const soldOutCount=items.filter(item=>item.stock!==null&&item.stock!==undefined&&Number(item.stock)<=0).length;
+ const stockTotal=items.reduce((sum,item)=>sum+(item.stock===null||item.stock===undefined?0:Number(item.stock)),0);
  return '<section class="card store-admin"><div class="section-head"><div><span class="eyebrow">إدارة المتجر</span><h3>أضف مكافآت حقيقية فقط</h3><p>لا توجد مواد افتراضية. أدخل كتالوج الأكاديمية المعتمد فقط: الاسم والتكلفة والصورة والمخزون وشروط الصرف.</p></div></div>'+
+ '<div class="stats store-admin-stats"><div class="stat"><small>إجمالي المواد</small><strong>'+items.length+'</strong></div><div class="stat"><small>المعروضة للطلاب</small><strong>'+activeCount+'</strong></div><div class="stat"><small>نفدت كميتها</small><strong>'+soldOutCount+'</strong></div><div class="stat"><small>إجمالي المخزون</small><strong>'+stockTotal+'</strong></div></div>'+
  '<h4 id="store-form-title">إضافة مادة إلى المتجر</h4><form id="store-item-form" class="form-grid"><input type="hidden" name="item_id" value=""><label class="field">اسم المادة<input name="name" required maxlength="160"></label><label class="field">التكلفة (رصيد النقاط)<input name="cost" type="number" min="1" max="100000" required></label><label class="field">المخزون (فارغ = بلا حد)<input name="stock" type="number" min="0"></label><label class="field">حد الطالب (فارغ = بلا حد)<input name="max_per_student" type="number" min="1"></label><label class="field">الرمز<input name="icon" maxlength="8" placeholder="🎁"></label><label class="field">رابط الصورة (اختياري)<input name="image_url" maxlength="500" placeholder="https://..."></label><label class="field">الترتيب<input name="sort_order" type="number" value="0"></label><label class="field wide">الوصف<textarea name="description" maxlength="2000" rows="2"></textarea></label><label class="field wide"><span><input name="active" type="checkbox" checked> معروضة للطلاب الآن</span></label><div class="student-actions"><button class="btn" type="submit">حفظ المادة</button><button class="btn secondary" type="button" id="store-form-cancel" hidden>إلغاء التعديل</button></div></form>'+
- '<div class="list">'+(rows||'<p class="muted">لم تُضف مواد إلى المتجر بعد.</p>')+'</div></section>';
+ '<h4>المواد الحالية</h4><div class="store-admin-grid">'+(rows||'<p class="muted">لم تُضف مواد إلى المتجر بعد.</p>')+'</div></section>';
 }
 
 function idempotentFormRequestId(form,payload){
@@ -1396,7 +1406,8 @@ async function pointsPage(v){
   const canDecide=canManage&&r.status==="pending";
   const noteInput=canDecide?'<input data-decision-note="'+esc(r.id)+'" placeholder="ملاحظة القرار (إلزامية للرفض)" maxlength="500" style="margin-top:6px">':"";
   const buttons=canDecide?'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn secondary" type="button" data-decision="approved" data-redemption="'+esc(r.id)+'">اعتماد</button><button class="btn" type="button" data-decision="fulfilled" data-redemption="'+esc(r.id)+'">تنفيذ</button><button class="btn danger" type="button" data-decision="rejected" data-redemption="'+esc(r.id)+'">رفض</button></div>':"";
-  return '<div class="list-row"><div><strong>'+esc(r.item_name)+' — '+Number(r.cost)+'</strong><small>'+esc(r.display_name||"")+' · '+pointsDate(r.requested_at)+' · '+esc(pointsStatusLabel(r.status))+(r.decision_note?' · '+esc(r.decision_note):"")+'</small>'+noteInput+'</div>'+buttons+'</div>';
+  const status=String(r.status||"pending");
+  return '<div class="store-order-card"><div class="store-order-main"><div class="store-order-top"><span class="store-status store-status-'+esc(status)+'">'+esc(pointsStatusLabel(status))+'</span><span class="pill">'+Number(r.cost)+' نقطة</span></div><strong>'+esc(r.item_name)+'</strong><small class="muted">'+esc(r.display_name||"")+' · '+pointsDate(r.requested_at)+(r.decision_note?' · ملاحظة: '+esc(r.decision_note):"")+'</small>'+noteInput+'</div>'+buttons+'</div>';
  }).join("");
  const eventRows=(summary.recent||[]).map(e=>'<div class="list-row"><div><strong>'+esc(e.reason||e.event_type)+'</strong><small>'+esc(e.kind_label)+' · '+pointsDate(e.created_at)+(e.reversed?' · معكوسة: '+esc(e.reversal_reason||""):"")+'</small></div><div style="display:flex;gap:8px;align-items:center"><span class="pill">'+(Number(e.points)>0?"+":"")+Number(e.points)+'</span>'+(S.user.role==="admin"&&!e.reversed&&e.event_type!=="store_redemption"?'<button class="btn secondary" type="button" data-reverse="'+esc(e.id)+'">عكس</button>':"")+'</div></div>').join("");
  let html=head("النقاط والمتجر",isStudent?"رصيدك وسجل حركاتك وطلبات الصرف.":"متابعة نقاط الطالب وإدارة المتجر وقواعد المنح.");

@@ -4691,3 +4691,17 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
 @media(max-width:390px){
  .store-catalog-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Store admin cards */
+.store-admin-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 16px}
+.store-admin-stats .stat strong{font-size:24px}
+.store-admin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.store-admin-item{display:flex;flex-direction:column;gap:8px;padding:13px;border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:0 6px 16px #173b2b06}
+.store-admin-item.is-hidden{opacity:.72;border-style:dashed}
+.store-admin-item-top{display:flex;align-items:flex-start;gap:9px}
+.store-admin-item-media{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:linear-gradient(145deg,var(--mint),var(--surface));border:1px solid var(--line);font-size:20px;flex:0 0 auto}
+.store-admin-item-top strong{display:block;font-size:14px;line-height:1.6}
+.store-admin-item-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:4px}
+.store-admin-item-facts{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.store-admin-item .student-actions{margin-top:auto}
+@media(max-width:680px){.store-admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.store-admin-grid{grid-template-columns:minmax(0,1fr)}}
