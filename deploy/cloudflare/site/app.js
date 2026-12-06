@@ -847,6 +847,20 @@ function start(){
   load().then(async()=>{shell();await page();await processPendingScan()});
   return;
  }
+ const deep=readDeepLink();
+ if(deep&&S.user&&S.user.role!=="visitor"&&!(S.user.role==="student"&&!S.user.group_id)){
+  const staffLink=deep.kind==="student"||deep.kind==="group";
+  if(!staffLink||["admin","director","teacher","supervisor"].includes(S.user.role)){
+   S.mode="school";S.tab=staffLink?"students":deep.id;
+   safeStore.setSession("ihsan_last_mode","school");safeStore.setSession("ihsan_last_tab",S.tab);
+   load().then(async()=>{
+    shell();await page();
+    if(deep.kind==="student")await openStudentProfileDeep(deep.id,false);
+    else if(deep.kind==="group")await openGroupStudentsDeep(deep.id,false);
+   });
+   return;
+  }
+ }
  const isVisitor=S.user?.role==="visitor";
  const isPendingStudent=S.user?.role==="student"&&!S.user?.group_id;
  if(isVisitor||isPendingStudent){S.mode="school";S.tab="home";safeStore.setSession("ihsan_last_mode","school");safeStore.setSession("ihsan_last_tab","home");load().then(async()=>{shell();await page()});return}
@@ -974,6 +988,105 @@ function mobileMoreMarkup(){
 }
 function closeMobileMore(){const dialog=$("#mobile-more-dialog");if(dialog?.open){try{dialog.close()}catch{dialog.removeAttribute("open")}}}
 
+/* ---- البحث الشامل: صفحة، طالب، فوج — مع روابط مباشرة ---- */
+const SEARCH_PAGE_ALIASES={
+ home:"الرئيسية لوحة يومي",students:"الطلاب الطلبة القائمة",cards:"البطاقات طباعة pdf",
+ effort:"المتابعة الحضور اليومي",quran:"القرآن الحفظ المراجعة",points:"النقاط المتجر",
+ reports:"التقارير",notifications:"التنبيهات",messages:"الرسائل",attendance:"الحضور",
+ tests:"الاختبارات",assignments:"الواجبات",teams:"الفرق",groups:"الأفواج",
+ teachers:"المعلمون",profile:"ملفي",tasks:"المهام",guide:"الدليل",
+ competitions:"المسابقات",hadith:"الحديث والمتون",backup:"النسخ الاحتياطي",
+ audit:"سجل العمليات","join-requests":"طلبات الانضمام"
+};
+let globalSearchRows=[],globalSearchCursor=-1;
+function searchNormalize(value){
+ return String(value||"").normalize("NFKC").replace(/[\u0640\u064B-\u065F\u0670]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ئ/g,"ي").replace(/ؤ/g,"و").replace(/ة/g,"ه").replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim().toLocaleLowerCase("ar");
+}
+function buildGlobalSearchRows(query){
+ const q=searchNormalize(query);if(!q)return [];
+ const role=S.user?.role||"",pages=[],students=[],groups=[];
+ for(const [id,title] of items()){
+  const n=searchNormalize(title+" "+(SEARCH_PAGE_ALIASES[id]||""));
+  if(n.includes(q))pages.push({kind:"page",id,title,meta:"صفحة",icon:"▤",score:n.startsWith(q)?2:1});
+ }
+ if(["admin","director","teacher","supervisor"].includes(role)){
+  for(const st of (S.students||[])){
+   const name=st.name||st.display_name||"",n=searchNormalize(name);
+   if(!n.includes(q))continue;
+   const group=(S.groups||[]).find(g=>String(g.id)===String(st.group_id));
+   students.push({kind:"student",id:st.id,title:name,meta:"طالب"+(group?" · "+group.name:""),icon:"♙",score:n.startsWith(q)?4:2});
+   if(students.length>=6)break;
+  }
+  for(const g of (S.groups||[])){
+   const n=searchNormalize(g.name||"");
+   if(!n.includes(q))continue;
+   groups.push({kind:"group",id:g.id,title:g.name,meta:"فوج · عرض طلابه",icon:"◎",score:n.startsWith(q)?3:2});
+   if(groups.length>=4)break;
+  }
+ }
+ return [...students,...groups,...pages].sort((a,b)=>b.score-a.score).slice(0,14);
+}
+function closeGlobalSearch(){
+ const box=$("#global-search-results");if(box){box.hidden=true;box.innerHTML=""}
+ globalSearchRows=[];globalSearchCursor=-1;$("#nav-search")?.setAttribute("aria-expanded","false");
+}
+function setGlobalSearchCursor(next){
+ if(!globalSearchRows.length)return;
+ globalSearchCursor=(next+globalSearchRows.length)%globalSearchRows.length;
+ const box=$("#global-search-results");if(!box)return;
+ box.querySelectorAll("[data-search-index]").forEach(btn=>{
+  const active=Number(btn.dataset.searchIndex)===globalSearchCursor;
+  btn.classList.toggle("is-active",active);btn.setAttribute("aria-selected",String(active));
+  if(active)btn.scrollIntoView({block:"nearest"});
+ });
+}
+function renderGlobalSearch(query){
+ const box=$("#global-search-results"),input=$("#nav-search");if(!box)return;
+ globalSearchRows=buildGlobalSearchRows(query);globalSearchCursor=globalSearchRows.length?0:-1;
+ const q=String(query||"").trim();
+ box.hidden=false;
+ if(!globalSearchRows.length){
+  box.innerHTML='<div class="global-search-empty">لا توجد نتائج لـ «'+esc(q)+'». جرّب اسم طالب أو اسم صفحة.</div>';
+  input?.setAttribute("aria-expanded","true");return;
+ }
+ box.innerHTML='<div class="global-search-title">النتائج ('+globalSearchRows.length+')</div>'+globalSearchRows.map((row,i)=>'<button type="button" role="option" class="global-search-item'+(i===globalSearchCursor?" is-active":"")+'" data-search-index="'+i+'" aria-selected="'+(i===globalSearchCursor)+'"><span class="global-search-kind" aria-hidden="true">'+row.icon+'</span><span class="global-search-copy"><strong>'+esc(row.title)+'</strong><small>'+esc(row.meta)+'</small></span></button>').join("");
+ box.querySelectorAll("[data-search-index]").forEach(btn=>btn.addEventListener("click",()=>activateGlobalSearchRow(Number(btn.dataset.searchIndex))));
+ input?.setAttribute("aria-expanded","true");
+}
+async function activateGlobalSearchRow(index){
+ const row=globalSearchRows[index];if(!row)return;
+ closeGlobalSearch();const input=$("#nav-search");if(input)input.value="";
+ if(row.kind==="page")go(row.id);
+ else if(row.kind==="student")await openStudentProfileDeep(row.id);
+ else if(row.kind==="group")await openGroupStudentsDeep(row.id);
+}
+async function openStudentProfileDeep(id,push=true){
+ const sid=String(id),student=(S.students||[]).find(x=>String(x.id)===sid);
+ if(!student){toast("الطالب خارج نطاق صلاحيتك أو لم يعد متاحًا",true);return}
+ S.mode="school";S.tab="students";
+ safeStore.setSession("ihsan_last_mode","school");safeStore.setSession("ihsan_last_tab","students");
+ if(push){try{history.pushState({ihsanMode:"school",ihsanTab:"students",ihsanSubView:"student-profile",studentId:sid},"",location.pathname+"#student-"+encodeURIComponent(sid))}catch{}}
+ if(!$("#view")){await load();shell()}
+ await studentProfile($("#view"),sid);
+ window.scrollTo({top:0,behavior:"auto"});
+}
+async function openGroupStudentsDeep(id,push=true){
+ const gid=String(id);S.mode="school";S.tab="students";
+ safeStore.setSession("ihsan_last_mode","school");safeStore.setSession("ihsan_last_tab","students");
+ if(push){try{history.pushState({ihsanMode:"school",ihsanTab:"students",ihsanSubView:"group",groupId:gid},"",location.pathname+"#group-"+encodeURIComponent(gid))}catch{}}
+ shell();await page();
+ const select=$("#student-group-filter");
+ if(select){select.value=gid;select.dispatchEvent(new Event("change",{bubbles:true}))}
+}
+function readDeepLink(){
+ const raw=String(location.hash||"").replace(/^#/,"");if(!raw)return null;
+ let hash=raw;try{hash=decodeURIComponent(raw)}catch{}
+ if(hash.startsWith("student-")&&hash.length>8)return {kind:"student",id:hash.slice(8)};
+ if(hash.startsWith("group-")&&hash.length>6)return {kind:"group",id:hash.slice(6)};
+ if(items().some(x=>x[0]===hash))return {kind:"tab",id:hash};
+ return null;
+}
+
 function shell(){
  const retainedActions=$("#top-actions"),retainedHeader=document.querySelector("header.topbar");if(retainedActions&&retainedHeader&&!retainedHeader.contains(retainedActions))retainedHeader.appendChild(retainedActions);
  document.body.classList.add("app-authenticated");
@@ -985,7 +1098,7 @@ function shell(){
  const banner="";
  const options=items().map(x=>'<option value="'+esc(x[1])+'"></option>').join("");
  const showModuleSwitch=!(S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id));
- app.innerHTML='<div class="layout app-shell"><nav class="sidebar" aria-label="القائمة الرئيسية"><div class="sidebar-brand"><img class="sidebar-brand-logo" src="/icon.svg" alt="" width="48" height="48"><span class="sidebar-brand-copy"><strong>أكاديمية الإحسان</strong><small>في بناء الإنسان</small></span></div><div class="sidebar-navigation">'+navMarkup()+'</div><button class="nav-btn mobile-settings" id="mobile-settings" type="button" aria-label="إعدادات الأكاديمية"><span class="nav-icon-wrap" aria-hidden="true">⚙</span><span class="nav-label">الإعدادات</span></button><button class="nav-btn mobile-logout" id="mobile-logout" type="button" aria-label="تسجيل الخروج"><span class="nav-icon-wrap" aria-hidden="true">↪</span><span class="nav-label">خروج</span></button><div class="sidebar-bottom">' +(showModuleSwitch?'<button class="module-switch" id="switch-module" type="button"><span aria-hidden="true">↔</span> '+(S.mode==="school"?"منهج الإحسان (قريبًا)":"الذهاب إلى المدرسة القرآنية")+'</button>':"")+'</div></nav><section class="workspace"><header class="workspace-head"><div class="workspace-heading"><div class="breadcrumbs"><strong id="workspace-title">'+esc(currentTitle)+'</strong></div><p>'+esc(role)+'</p></div><label class="workspace-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="nav-search" type="search" list="nav-search-options" placeholder="ابحث عن صفحة…" aria-label="ابحث عن صفحة في القائمة"><datalist id="nav-search-options">'+options+'</datalist></label><div class="workspace-wallet" id="workspace-wallet" aria-live="polite"></div><button class="workspace-user" id="identity-open" type="button" aria-haspopup="dialog" aria-label="حسابي: '+esc(displayUserName)+' — '+esc(role)+'"><span class="workspace-status" aria-hidden="true"></span><span class="workspace-user-copy"><strong>'+esc(displayUserName)+'</strong><small>'+esc(role)+'</small></span><span class="workspace-user-caret" aria-hidden="true">⌄</span></button></header><div class="content-area">'+banner+'<section id="view" class="content"><div class="loading">جار التحميل…</div></section></div></section></div>'+mobilePrimaryMarkup()+mobileMoreMarkup();
+ app.innerHTML='<div class="layout app-shell"><nav class="sidebar" aria-label="القائمة الرئيسية"><div class="sidebar-brand"><img class="sidebar-brand-logo" src="/icon.svg" alt="" width="48" height="48"><span class="sidebar-brand-copy"><strong>أكاديمية الإحسان</strong><small>في بناء الإنسان</small></span></div><div class="sidebar-navigation">'+navMarkup()+'</div><button class="nav-btn mobile-settings" id="mobile-settings" type="button" aria-label="إعدادات الأكاديمية"><span class="nav-icon-wrap" aria-hidden="true">⚙</span><span class="nav-label">الإعدادات</span></button><button class="nav-btn mobile-logout" id="mobile-logout" type="button" aria-label="تسجيل الخروج"><span class="nav-icon-wrap" aria-hidden="true">↪</span><span class="nav-label">خروج</span></button><div class="sidebar-bottom">' +(showModuleSwitch?'<button class="module-switch" id="switch-module" type="button"><span aria-hidden="true">↔</span> '+(S.mode==="school"?"منهج الإحسان (قريبًا)":"الذهاب إلى المدرسة القرآنية")+'</button>':"")+'</div></nav><section class="workspace"><header class="workspace-head"><div class="workspace-heading"><div class="breadcrumbs"><strong id="workspace-title">'+esc(currentTitle)+'</strong></div><p>'+esc(role)+'</p></div><label class="workspace-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="nav-search" type="search" autocomplete="off" placeholder="ابحث عن طالب أو صفحة…" aria-label="بحث شامل في الأكاديمية" aria-controls="global-search-results" aria-expanded="false" role="combobox"><kbd class="search-kbd" aria-hidden="true">Ctrl K</kbd></label><datalist id="nav-search-options">'+options+'</datalist><div id="global-search-results" class="global-search-results" role="listbox" aria-label="نتائج البحث" hidden></div><div class="workspace-wallet" id="workspace-wallet" aria-live="polite"></div><button class="workspace-user" id="identity-open" type="button" aria-haspopup="dialog" aria-label="حسابي: '+esc(displayUserName)+' — '+esc(role)+'"><span class="workspace-status" aria-hidden="true"></span><span class="workspace-user-copy"><strong>'+esc(displayUserName)+'</strong><small>'+esc(role)+'</small></span><span class="workspace-user-caret" aria-hidden="true">⌄</span></button></header><div class="content-area">'+banner+'<section id="view" class="content"><div class="loading">جار التحميل…</div></section></div></section></div>'+mobilePrimaryMarkup()+mobileMoreMarkup();
  const actionBar=$("#top-actions"),innerHeader=document.querySelector(".workspace-head");if(actionBar&&innerHeader)innerHeader.appendChild(actionBar);
  document.querySelectorAll(".nav-btn[data-tab]").forEach(b=>b.onclick=()=>{closeMobileMore();go(b.dataset.tab)});document.querySelectorAll(".mobile-primary-item[data-tab]").forEach(b=>b.onclick=()=>go(b.dataset.tab));$("#mobile-settings")?.addEventListener("click",showSettings);$("#mobile-logout")?.addEventListener("click",logout);
   const moreDialog=$("#mobile-more-dialog");
@@ -1001,7 +1114,22 @@ function shell(){
  $("#switch-module")?.addEventListener("click",switchModule);
  $("#identity-open")?.addEventListener("click",identitySheet);
  const search=$("#nav-search");
- search?.addEventListener("keydown",event=>{if(event.key!=="Enter")return;event.preventDefault();const query=search.value.trim().toLocaleLowerCase();const found=items().find(x=>x[1]===search.value.trim())||items().find(x=>x[1].toLocaleLowerCase().includes(query));if(found)go(found[0]);else toast("لم أعثر على صفحة مطابقة",true)});
+ search?.addEventListener("input",()=>renderGlobalSearch(search.value));
+ search?.addEventListener("focus",()=>{if(search.value.trim())renderGlobalSearch(search.value)});
+ search?.addEventListener("keydown",event=>{
+  if(event.key==="ArrowDown"||event.key==="ArrowUp"){event.preventDefault();setGlobalSearchCursor(globalSearchCursor+(event.key==="ArrowDown"?1:-1));return}
+  if(event.key==="Escape"){event.preventDefault();closeGlobalSearch();search.blur();return}
+  if(event.key!=="Enter")return;
+  event.preventDefault();
+  if(globalSearchRows.length){activateGlobalSearchRow(globalSearchCursor>=0?globalSearchCursor:0);return}
+  const query=search.value.trim().toLocaleLowerCase();const found=items().find(x=>x[1]===search.value.trim())||items().find(x=>x[1].toLocaleLowerCase().includes(query));if(found)go(found[0]);else toast("لم أعثر على نتيجة مطابقة",true);
+ });
+ document.addEventListener("click",event=>{if(!event.target.closest?.(".workspace-search-wrap"))closeGlobalSearch()});
+ document.addEventListener("keydown",event=>{
+  if((event.ctrlKey||event.metaKey)&&String(event.key).toLocaleLowerCase()==="k"&&S.user&&S.mode==="school"){
+   event.preventDefault();const input=$("#nav-search");if(!input)return;input.focus();input.select?.();renderGlobalSearch(input.value);
+  }
+ });
  refreshWallet();
 }
 
@@ -1119,7 +1247,7 @@ function scrollMemory(){try{return JSON.parse(safeStore.getSession("ihsan_scroll
 function rememberScroll(tab){try{const memory=scrollMemory();memory[tab]=window.scrollY;const keys=Object.keys(memory);if(keys.length>30)delete memory[keys[0]];safeStore.setSession("ihsan_scroll_memory",JSON.stringify(memory))}catch{}}
 function restoreScroll(tab){try{const y=Number(scrollMemory()[tab]||0);if(y>0)requestAnimationFrame(()=>window.scrollTo({top:y,behavior:"auto"}))}catch{}}
 function go(id){rememberScroll(S.tab);safeStore.setSession("ihsan_last_mode",S.mode);safeStore.setSession("ihsan_last_tab",id);try{history.pushState({ihsanMode:S.mode,ihsanTab:id},"",location.pathname+"#"+encodeURIComponent(id))}catch{}S.tab=id;shell();Promise.resolve(page()).finally(()=>restoreScroll(id))}
-window.addEventListener("popstate",async e=>{if(!S.user)return;const st=e.state||{};if(st.ihsanMode==="hub"){S.mode="hub";moduleChooser(false);return;}if(st.ihsanMode==="ihsan"){S.mode="hub";moduleChooser(false);openIhsanTeaser();return;}if(st.ihsanMode==="school"){S.mode="school";S.tab=st.ihsanTab||"home";await load();shell();await page();if(st.ihsanSubView==="student-profile")await studentProfile($("#view"),st.studentId);return;}S.mode="hub";moduleChooser(false);});
+window.addEventListener("popstate",async e=>{if(!S.user)return;const st=e.state||{};if(st.ihsanMode==="hub"){S.mode="hub";moduleChooser(false);return;}if(st.ihsanMode==="ihsan"){S.mode="hub";moduleChooser(false);openIhsanTeaser();return;}if(st.ihsanMode==="school"){S.mode="school";S.tab=st.ihsanTab||"home";await load();shell();await page();if(st.ihsanSubView==="student-profile")await studentProfile($("#view"),st.studentId);else if(st.ihsanSubView==="group"){const select=$("#student-group-filter");if(select){select.value=st.groupId;select.dispatchEvent(new Event("change",{bubbles:true}))}}return;}S.mode="hub";moduleChooser(false);});
 async function page(){const v=$("#view");try{window.IhsanScanner&&window.IhsanScanner.stop()}catch{}
 if(S.mode==="ihsan"){S.mode="hub";moduleChooser(false);return}
 if((S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id))&&S.tab!=="home")S.tab="home";
@@ -1147,45 +1275,83 @@ function storeItemState(item,balance){
  return {stock,max,used,cost,soldOut:stock!==null&&stock<=0,maxed:max!==null&&used>=max,missing:Math.max(0,cost-Number(balance||0))};
 }
 function storeItemFacts(item,balance){
- const state=storeItemState(item,balance),parts=["التكلفة: "+Number(item.cost)+" من رصيد النقاط"];
+ const state=storeItemState(item,balance),parts=["التكلفة: "+Number(item.cost)+" نقطة"];
  if(state.stock!==null)parts.push(state.stock>0?"المتبقي: "+state.stock:"نفدت الكمية");
- if(state.max!==null)parts.push("الحد لكل طالب: "+state.max+(state.used?" · استخدمت: "+state.used:""));
+ if(state.max!==null)parts.push("حدك: "+state.max+(state.used?" · استخدمت "+state.used:""));
  return parts.join(" · ");
 }
 function storeTermsMarkup(summary){
  const balanceNote=summary?.totals?.mode==="separate"?"رصيد المتجر مستقل عن نقاط الإنجاز، ويُستخدم للاستبدال فقط.":"الرصيد الحالي موحّد تاريخيًا؛ سيظهر رصيد المتجر منفصلًا بعد اكتمال الفصل الآمن وحفظ الأرصدة السابقة.";
  return '<details class="store-terms"><summary>شروط الصرف قبل أن تطلب</summary><ul><li>طلبك يُراجع من الشيخ أو الإدارة قبل التنفيذ، ولا يُسلَّم تلقائيًا.</li><li>يُحجز مبلغ المكافأة من الرصيد المتاح فور الطلب، ويُعاد تلقائيًا إذا رُفض الطلب.</li><li>بعد تنفيذ الطلب لا يمكن إلغاؤه؛ تأكد من اختيارك.</li><li>'+balanceNote+'</li><li>لا نعرض مكافأة نفدت كميتها أو بلغت حدّها؛ ونُحدّث المتاح فور الطلب.</li></ul></details>';
 }
-function storeStudentMarkup(store,summary){
- const reco=store?.recommendations||null;
- const balance=Number(reco?.balance??store?.balance??summary?.totals?.store??0);
+function storeGoalId(){try{return localStorage.getItem("ihsan_store_goal")||""}catch{return ""}}
+function setStoreGoalId(id){try{if(id)localStorage.setItem("ihsan_store_goal",String(id));else localStorage.removeItem("ihsan_store_goal")}catch{}}
+function storeCategoryOf(item){
+ const name=String(item?.name||"");
+ const hay=name+" "+String(item?.description||"");
+ if(/مصحف|قرآن|جزء|تفسير|سورة/.test(hay)) return {id:"quran",name:"القرآن والكتب",icon:"📖"};
+ if(/سماع|سماعة|إلكترون|شاحن|جهاز|ساعة/.test(hay)) return {id:"tech",name:"إلكترونيات",icon:"🎧"};
+ if(/قسيم|بطاقة|قسيمة|كوبون|هدية/.test(hay)) return {id:"gift",name:"قسائم وهدايا",icon:"🎫"};
+ if(/حقيبة|قلم|دفتر|مكتبي|أدوات/.test(hay)) return {id:"tools",name:"مستلزمات",icon:"🎒"};
+ const icon=String(item?.icon||"🎁").trim()||"🎁";
+ return {id:"cat-"+icon,name:"مكافآت",icon};
+}
+function storeStudentMarkup(store,summary,redemptions){
+ const items=(store?.items||[]).filter(item=>Number(item.active)!==0);
+ const balance=Number(store?.balance??summary?.totals?.store??summary?.totals?.balance??0);
  const balanceLabel=summary?.totals?.mode==="separate"?"رصيد المتجر":"الرصيد الحالي المتاح";
- let html='<section class="card store-student"><div class="section-head"><div><span class="eyebrow">متجر المكافآت</span><h3>مكافآت حقيقية، لا وهم</h3><p>نعرض فقط ما اعتمدته الإدارة ومتوفر فعليًا. '+balanceLabel+': <strong>'+balance+'</strong>.</p></div></div>';
- if(!reco||reco.empty){
+ const goalId=storeGoalId();
+ const goalItem=items.find(p=>String(p.id)===String(goalId));
+ let html='<section class="card store-student store-v2"><div class="section-head store-hero-head"><div><span class="eyebrow">متجر مكافآت أكاديمية الإحسان</span><h3>استبدل نقاطك بمكافآت حقيقية</h3><p>نعرض فقط ما اعتمدته الإدارة ومتوفر فعليًا. '+balanceLabel+': <strong>'+balance+'</strong> نقطة.</p></div><div class="store-balance-pill"><span>رصيدك</span><strong>'+balance+'</strong><small>نقطة</small></div></div>';
+
+ if(goalItem){
+  const pct=Math.min(100,Math.round((balance/Math.max(1,Number(goalItem.cost)))*100));
+  const rem=Math.max(0,Number(goalItem.cost)-balance);
+  html+='<div class="store-goal-banner"><div class="store-goal-main"><div class="store-goal-icon">🎯</div><div><div class="store-goal-kicker"><span class="pill">هدفي القادم</span><strong>'+esc(goalItem.name)+'</strong></div><p class="muted small">'+(rem===0?'مبارك! اكتملت نقاطك ويمكنك استبدال هذه المكافأة الآن.':'متبقٍ لك '+rem+' نقطة للوصول إلى هذا الهدف.')+'</p></div></div><div class="store-goal-progress"><div class="store-goal-meta"><span>نسبة الإنجاز</span><strong>'+pct+'%</strong></div><div class="store-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div></div></div>';
+ }
+
+ if(!items.length){
   html+='<div class="store-empty-honest"><strong>المتجر فارغ بصدق.</strong><p>لم تعتمد الإدارة مكافآت حقيقية بعد، ولن نعرض لك منتجات وهمية أو صورًا تجريبية. سيظهر هنا كل ما يُعتمد فعليًا مع تكلفته ومخزونه وشروطه.</p><small>رصيدك محفوظ ولا ينقص بانتظار إضافة المكافآت.</small></div>'+storeTermsMarkup(summary)+'</section>';
   return html;
  }
- if(reco.affordable.length){
-  html+='<div class="store-reco-grid">'+reco.affordable.map(item=>{
-   const state=storeItemState(item,balance);
-   return '<article class="store-reco-card">'+storeItemImage(item)+'<span class="eyebrow">متاحة الآن</span><strong>'+esc(item.name)+'</strong><p>'+esc(item.description||"")+'</p><small>'+esc(storeItemFacts(item,balance))+'</small><div class="student-actions"><button class="btn" type="button" data-redeem="'+esc(item.id)+'"'+(state.maxed?" disabled":"")+'>'+(state.maxed?"بلغت الحد الأقصى":"طلب الصرف")+'</button></div></article>';
+
+ const catsMap=new Map();
+ items.forEach(it=>{const c=storeCategoryOf(it); if(!catsMap.has(c.id)) catsMap.set(c.id,{...c,count:0}); catsMap.get(c.id).count++;});
+ const cats=[...catsMap.values()];
+ const maxCost=Math.max(100, ...items.map(i=>Number(i.cost)||0));
+
+ html+='<div class="store-controls"><div class="store-controls-top">'+
+  '<label class="store-search"><span class="store-search-icon">🔍</span><input id="store-search" type="search" placeholder="ابحث عن مكافأة بالاسم أو الوصف..." autocomplete="off"></label>'+
+  '<div class="store-controls-actions">'+
+   '<label class="store-check"><input id="store-affordable" type="checkbox"><span>المتاح لرصيدي فقط</span></label>'+
+   '<select id="store-sort" class="store-select"><option value="default">الترتيب: الافتراضي</option><option value="points-asc">النقاط: من الأقل للأكثر</option><option value="points-desc">النقاط: من الأكثر للأقل</option><option value="name">الاسم</option></select>'+
+  '</div></div>'+
+  '<div class="store-controls-bottom">'+
+   '<div class="store-pills" id="store-pills"><button type="button" class="store-pill is-active" data-store-cat="all">الكل <span>'+items.length+'</span></button>'+cats.map(c=>'<button type="button" class="store-pill" data-store-cat="'+esc(c.id)+'">'+esc(c.icon)+' '+esc(c.name)+' <span>'+c.count+'</span></button>').join("")+'</div>'+
+   '<label class="store-range"><span>الحد الأقصى: <strong id="store-max-label">'+maxCost+'</strong> نقطة</span><input id="store-max-points" type="range" min="0" max="'+maxCost+'" step="1" value="'+maxCost+'"></label>'+
+  '</div></div>';
+
+ html+='<div id="store-grid" class="store-reco-grid store-catalog-grid"></div>';
+ html+='<div id="store-grid-empty" class="notice" style="display:none">لا توجد مكافآت تطابق خيارات التصفية الحالية.</div>';
+
+ // my orders (student)
+ const myOrders=(redemptions||[]).slice(0,20);
+ html+='<div class="store-myorders"><div class="section-head" style="margin:6px 0 0"><div><h3 style="margin:0">طلباتي وإيصالات الاستلام</h3><p class="muted small">تابع حالة طلباتك وأبرز رمز الاستلام عند التسليم.</p></div><span class="pill">'+myOrders.length+' طلب</span></div>';
+ if(!myOrders.length){html+='<div class="store-empty-orders">لم تقم بأي عملية استبدال بعد.</div>'}
+ else{
+  html+='<div class="store-orders-list">'+myOrders.map(o=>{
+   const status=String(o.status||"pending");
+   const code=String(o.id||"").slice(-8).toUpperCase()||"—";
+   return '<article class="store-order-card"><div class="store-order-main"><div class="store-order-top"><span class="store-order-code">#'+esc(code)+'</span><span class="store-status store-status-'+esc(status)+'">'+esc(pointsStatusLabel(status))+'</span></div><strong>'+esc(o.item_name||"مكافأة")+'</strong><small class="muted">التكلفة: '+Number(o.cost||0)+' نقطة · '+pointsDate(o.requested_at)+'</small>'+(o.decision_note?'<small class="muted">ملاحظة: '+esc(o.decision_note)+'</small>':'')+'</div><div class="store-order-actions">'+(status!=="cancelled"&&status!=="rejected"?'<button class="btn secondary" type="button" data-store-receipt="'+esc(o.id)+'" data-receipt-name="'+esc(o.item_name||"")+'" data-receipt-code="'+esc(code)+'" data-receipt-date="'+esc(pointsDate(o.requested_at))+'">تذكرة الاستلام</button>':'')+'<span class="pill">'+Number(o.cost||0)+' نقطة</span></div></article>';
   }).join("")+'</div>';
- }else{
-  html+='<div class="notice"><strong>لا توجد مكافأة ضمن رصيدك الآن.</strong><p>واصل مهامك؛ كل حركة نقاط مسجلة، ولا نعرض مكافأة لا تستطيع صرفها كأنها متاحة.</p></div>';
  }
- if(reco.nearest){
-  const nearest=reco.nearest;
-  html+='<div class="store-nearest"><div><span class="eyebrow">أقرب مكافأة إلى رصيدك</span><strong>'+esc(nearest.name)+'</strong><small>تفصلك '+Number(nearest.missing||0)+' من رصيد النقاط · التكلفة '+Number(nearest.cost)+'</small></div><div class="store-nearest-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Number(nearest.progress||0)+'"><i style="width:'+Number(nearest.progress||0)+'%"></i></div></div>';
- }
- const lockedOthers=(reco.locked||[]).filter(item=>String(item.id)!==String(reco.nearest?.id||""));
- if(lockedOthers.length){
-  html+='<div class="store-locked"><span class="eyebrow">مكافآت تحتاج رصيدًا أكبر</span><div class="store-reco-grid">'+lockedOthers.map(item=>'<article class="store-reco-card store-reco-card--locked">'+storeItemImage(item)+'<strong>'+esc(item.name)+'</strong><small>'+esc(storeItemFacts(item,balance))+' · تحتاج '+Math.max(0,Number(item.cost)-balance)+' إضافية</small><span class="pill">مقفلة مؤقتًا</span></article>').join("")+'</div></div>';
- }
- const exhausted=[];
- if((reco.sold_out||[]).length)exhausted.push("نفدت كميتها: "+reco.sold_out.join("، "));
- if((reco.maxed||[]).length)exhausted.push("بلغت حدّها لك: "+reco.maxed.join("، "));
- if(exhausted.length)html+='<p class="muted small store-exhausted">'+esc(exhausted.join(" · "))+'</p>';
- html+=storeTermsMarkup(summary)+'</section>';
+ html+='</div>';
+
+ html+=storeTermsMarkup(summary);
+ // modals
+ html+='<div id="store-modal" class="store-modal" hidden><div class="store-modal-card" role="dialog" aria-modal="true" aria-labelledby="store-modal-title"><div class="store-modal-head"><div><span class="eyebrow" id="store-modal-cat"></span><h3 id="store-modal-title" style="margin:4px 0 0"></h3></div><button type="button" class="btn secondary store-modal-close" id="store-modal-close" aria-label="إغلاق">✕</button></div><div id="store-modal-media" class="store-modal-media"></div><p id="store-modal-desc" class="muted" style="line-height:1.9;margin:0"></p><div class="store-modal-meta"><div><small class="muted">التكلفة</small><strong id="store-modal-cost" class="store-cost"></strong></div><div><small class="muted">المتوفر</small><strong id="store-modal-stock"></strong></div></div><div class="store-modal-actions"><button type="button" class="btn" id="store-modal-redeem">تأكيد الاستبدال</button><button type="button" class="btn secondary" id="store-modal-goal">تعيين كهدف</button></div></div></div>';
+ html+='<div id="store-receipt-modal" class="store-modal" hidden><div class="store-modal-card store-receipt-card" role="dialog" aria-modal="true" aria-labelledby="store-receipt-title"><div class="store-modal-head"><div><span class="eyebrow">تذكرة استلام مكافأة</span><h3 id="store-receipt-title" style="margin:4px 0 0">إيصال الاستلام</h3></div><button type="button" class="btn secondary store-modal-close" id="store-receipt-close" aria-label="إغلاق">✕</button></div><div class="store-receipt-qr" id="store-receipt-qr"></div><div class="store-receipt-info"><strong id="store-receipt-code"></strong><p id="store-receipt-name" class="muted" style="margin:4px 0"></p><small id="store-receipt-date" class="muted"></small></div><p class="muted small" style="text-align:center;margin:0">أبرز هذا الرمز للمشرف أو الشيخ عند استلام جائزتك. الرمز للعرض فقط ويتطابق مع مرجع الطلب.</p></div></div>';
+ html+='</section>';
  return html;
 }
 function storeStaffMarkup(store,canEdit){
@@ -1240,7 +1406,7 @@ async function pointsPage(v){
   :'<div class="stat"><small>الرصيد الحالي</small><strong>'+Number(summary.totals.balance??summary.totals.store??0)+'</strong></div>';
  html+='<div class="stats">'+balanceStats+'<div class="stat"><small>طلبات قيد المراجعة</small><strong>'+Number(summary.pending_redemptions)+'</strong></div></div>';
  html+='<div class="notice">'+(summary.totals.mode==="separate"?'نقاط الإنجاز توثّق التعلم والمواظبة، ورصيد المتجر مخصص للاستبدال، ومكافآت الاستمرارية لا تزيد رصيد المتجر.':'الرصيد الحالي تاريخي موحّد ومحفوظ كما هو؛ لا نعرضه كرصدين منفصلين حتى يكتمل فصل الحسابات الآمن. لن تُحذف أي حركة أو يُعاد احتساب تاريخ الطالب.')+'</div>';
- html+=isStudent?storeStudentMarkup(store,summary):storeStaffMarkup(store,S.user.role==="admin");
+ html+=isStudent?storeStudentMarkup(store,summary,redemptions):storeStaffMarkup(store,S.user.role==="admin");
  html+='<section class="card"><h3>طلبات الصرف</h3><div class="list">'+(redemptionRows||'<p class="muted">لا توجد طلبات صرف بعد.</p>')+'</div></section>';
  if(S.user.role==="admin")html+='<section class="card"><h3>منح النقاط — الشيخ فقط</h3><form id="points-award-form" class="form-grid"><label class="field">عدد النقاط<input name="points" type="number" min="1" max="1000" required value="10"></label><label class="field">سبب المنح (إلزامي)<input name="reason" required minlength="3" maxlength="500"></label><button class="btn" type="submit">اعتماد النقاط</button></form></section>';
  if(S.user.role==="admin")html+='<section class="card"><h3>إضافة / خصم عام</h3><p class="muted small">حركة مستقلة عن بطاقات الحفظ والمراجعة؛ لا تعدّل سجل الحفظ. كل حركة تحفظ بسببها ولا تتكرر عند إعادة الطلب.</p><form id="points-adjust-form" class="form-grid"><label class="field">نوع الحركة<select name="direction"><option value="add">إضافة</option><option value="subtract">خصم</option></select></label><label class="field">عدد النقاط<input name="amount" type="number" min="1" max="1000" step="1" required></label><label class="field wide">السبب (إلزامي)<input name="reason" minlength="3" maxlength="500" required></label><button class="btn" type="submit">حفظ الحركة العامة</button></form></section>';
@@ -1261,7 +1427,124 @@ async function pointsPage(v){
  }
  v.innerHTML=html;
  $("#points-student-select")?.addEventListener("change",e=>{S.pointsStudentId=e.target.value;pointsPage(v)});
- document.querySelectorAll("[data-redeem]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const result=await api("/store/redeem",{method:"POST",body:JSON.stringify({item_id:btn.dataset.redeem})});toast("تم إرسال طلب الصرف. الرصيد المتبقي: "+result.balance);await pointsPage(v)}catch(error){btn.disabled=false;toast(error.message,true)}});
+
+ // student store v2: filters + product details + goal + receipt
+ const grid=$("#store-grid");
+ if(grid){
+  const allItems=(store.items||[]).filter(it=>Number(it.active)!==0);
+  const balance=Number(store?.balance??summary?.totals?.store??summary?.totals?.balance??0);
+  let activeCat="all";
+  const byId=id=>allItems.find(x=>String(x.id)===String(id));
+  const currentList=()=>{
+   const q=String($("#store-search")?.value||"").trim().toLowerCase();
+   const affordable=$("#store-affordable")?.checked;
+   const maxPts=Number($("#store-max-points")?.value ?? 1e9);
+   const sort=$("#store-sort")?.value||"default";
+   let list=allItems.filter(p=>{
+    if(activeCat!=="all" && storeCategoryOf(p).id!==activeCat) return false;
+    if(Number(p.cost)>maxPts) return false;
+    if(affordable && Number(p.cost)>balance) return false;
+    const hay=(String(p.name||"")+" "+String(p.description||"")).toLowerCase();
+    if(q && !hay.includes(q)) return false;
+    return true;
+   });
+   if(sort==="points-asc") list.sort((a,b)=>Number(a.cost)-Number(b.cost));
+   else if(sort==="points-desc") list.sort((a,b)=>Number(b.cost)-Number(a.cost));
+   else if(sort==="name") list.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ar"));
+   return list;
+  };
+  const renderGrid=()=>{
+   const list=currentList();
+   const empty=$("#store-grid-empty");
+   if(!list.length){grid.innerHTML=""; if(empty) empty.style.display="block"; return;}
+   if(empty) empty.style.display="none";
+   const goal=storeGoalId();
+   grid.innerHTML=list.map(p=>{
+    const state=storeItemState(p,balance);
+    const pct=Math.min(100,Math.round((balance/Math.max(1,Number(p.cost)))*100));
+    const cat=storeCategoryOf(p);
+    const isGoal=String(goal)===String(p.id);
+    const canRedeem=!state.soldOut && !state.maxed && state.missing===0;
+    const btnLabel=state.soldOut?"نفدت الكمية":state.maxed?"بلغت الحد الأقصى":canRedeem?"استبدال الآن":("ينقصك "+state.missing+" نقطة");
+    const btnClass=state.soldOut||state.maxed?"btn secondary":"btn"+(canRedeem?"":" secondary");
+    return '<article class="store-reco-card store-product-card'+(isGoal?" is-goal":"")+(state.missing>0?" store-reco-card--locked":"")+'">'+
+     '<div class="store-card-top" data-store-open="'+esc(p.id)+'" role="button" tabindex="0">'+storeItemImage(p)+'<button type="button" class="store-goal-star '+(isGoal?"is-on":"")+'" data-store-goal="'+esc(p.id)+'" title="تعيين كهدف قادم" aria-label="تعيين كهدف قادم">★</button></div>'+
+     '<div class="store-card-body" data-store-open="'+esc(p.id)+'" role="button" tabindex="0"><div class="store-card-meta"><span>'+esc(cat.icon+" "+cat.name)+'</span><span>'+(state.stock===null?"متوفر":"المتوفر: "+state.stock)+'</span></div>'+
+     '<strong class="store-card-title">'+esc(p.name)+'</strong>'+
+     '<p class="store-card-desc">'+esc(p.description||"مكافأة معتمدة لطلاب أكاديمية الإحسان.")+'</p></div>'+
+     '<div class="store-card-foot"><div class="store-card-price"><span class="store-cost">'+Number(p.cost)+'</span> <small>نقطة</small>'+(state.missing>0&&!state.soldOut?'<span class="store-pct">'+pct+'%</span>':"")+'</div>'+
+     (state.missing>0&&!state.soldOut?'<div class="store-mini-progress" aria-hidden="true"><i style="width:'+pct+'%"></i></div>':'')+
+     '<button type="button" class="'+btnClass+'" data-redeem="'+esc(p.id)+'"'+((state.soldOut||state.maxed)?" disabled":"")+'>'+btnLabel+'</button></div></article>';
+   }).join("");
+  };
+  const syncPills=()=>{
+   document.querySelectorAll("[data-store-cat]").forEach(b=>b.classList.toggle("is-active",b.dataset.storeCat===activeCat));
+  };
+  document.querySelectorAll("[data-store-cat]").forEach(btn=>btn.onclick=()=>{activeCat=btn.dataset.storeCat||"all";syncPills();renderGrid();});
+  $("#store-search")?.addEventListener("input",renderGrid);
+  $("#store-affordable")?.addEventListener("change",renderGrid);
+  $("#store-sort")?.addEventListener("change",renderGrid);
+  $("#store-max-points")?.addEventListener("input",e=>{const l=$("#store-max-label"); if(l) l.textContent=String(e.target.value||""); renderGrid();});
+  renderGrid();
+
+  // goal toggle (refresh page to update banner)
+  grid.addEventListener("click",e=>{
+   const g=e.target.closest("[data-store-goal]");
+   if(g){e.preventDefault(); e.stopPropagation(); const id=g.dataset.storeGoal; if(storeGoalId()===String(id)) setStoreGoalId(""); else setStoreGoalId(id); pointsPage(v); }
+  });
+
+  // product details modal
+  const modal=$("#store-modal");
+  const closeModal=()=>{if(modal) modal.hidden=true;};
+  $("#store-modal-close")?.addEventListener("click",closeModal);
+  modal?.addEventListener("click",e=>{if(e.target===modal) closeModal();});
+  const openModal=(id)=>{
+   const p=byId(id); if(!p||!modal) return;
+   const cat=storeCategoryOf(p); const state=storeItemState(p,balance);
+   $("#store-modal-cat").textContent=cat.icon+" "+cat.name;
+   $("#store-modal-title").textContent=p.name||"مكافأة";
+   $("#store-modal-desc").textContent=p.description||"مكافأة معتمدة لطلاب أكاديمية الإحسان.";
+   $("#store-modal-cost").textContent=Number(p.cost)+" نقطة";
+   $("#store-modal-stock").textContent=state.stock===null?"غير محدود":(state.stock+" قطعة");
+   const media=$("#store-modal-media"); if(media) media.innerHTML=storeItemImage(p);
+   const rBtn=$("#store-modal-redeem");
+   const canRedeem=!state.soldOut && !state.maxed && state.missing===0;
+   rBtn.disabled=!canRedeem;
+   rBtn.textContent=state.soldOut?"نفدت الكمية":state.maxed?"بلغت الحد الأقصى":canRedeem?"تأكيد الاستبدال":"رصيدك لا يكفي الآن";
+   rBtn.onclick=async()=>{ if(rBtn.disabled) return; rBtn.disabled=true; rBtn.textContent="جارٍ تنفيذ الطلب..."; try{const result=await api("/store/redeem",{method:"POST",body:JSON.stringify({item_id:p.id,request_id:(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())})}); closeModal(); toast("تم إرسال طلب الصرف. الرصيد المتبقي: "+result.balance); await pointsPage(v);}catch(err){rBtn.disabled=false; rBtn.textContent="تأكيد الاستبدال"; toast(err.message,true);} };
+   const gBtn=$("#store-modal-goal"); gBtn.textContent=storeGoalId()===String(p.id)?"إزالة من الهدف":"تعيين كهدف";
+   gBtn.onclick=()=>{ if(storeGoalId()===String(p.id)) setStoreGoalId(""); else setStoreGoalId(p.id); closeModal(); pointsPage(v); };
+   modal.hidden=false;
+  };
+  grid.addEventListener("click",e=>{
+   const open=e.target.closest("[data-store-open]");
+   if(open && !e.target.closest("[data-redeem]") && !e.target.closest("[data-store-goal]")){ openModal(open.dataset.storeOpen); }
+  });
+  grid.addEventListener("keydown",e=>{
+   if(e.key!=="Enter"&&e.key!==" ") return;
+   const open=e.target.closest("[data-store-open]");
+   if(open && !e.target.closest("[data-redeem]") && !e.target.closest("[data-store-goal]")){ e.preventDefault(); openModal(open.dataset.storeOpen); }
+  });
+
+  // receipt modal (QR image)
+  const rmodal=$("#store-receipt-modal");
+  const closeR=()=>{if(rmodal) rmodal.hidden=true;};
+  $("#store-receipt-close")?.addEventListener("click",closeR);
+  rmodal?.addEventListener("click",e=>{if(e.target===rmodal) closeR();});
+  v.querySelectorAll("[data-store-receipt]").forEach(btn=>btn.onclick=()=>{
+   const code=btn.dataset.receiptCode||""; const name=btn.dataset.receiptName||"مكافأة"; const date=btn.dataset.receiptDate||"";
+   $("#store-receipt-code").textContent="#"+code;
+   $("#store-receipt-name").textContent=name;
+   $("#store-receipt-date").textContent=date?("تاريخ الطلب: "+date):"";
+   const box=$("#store-receipt-qr"); box.innerHTML="";
+   const payload="IHSAN-RECEIPT|"+code+"|"+name;
+   const svg=qrSvg(payload,180);
+   box.innerHTML=svg||'<span class="pill">#'+esc(code)+'</span>';
+   if(rmodal) rmodal.hidden=false;
+  });
+ }
+
+ document.querySelectorAll("[data-redeem]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const result=await api("/store/redeem",{method:"POST",body:JSON.stringify({item_id:btn.dataset.redeem,request_id:(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())})});toast("تم إرسال طلب الصرف. الرصيد المتبقي: "+result.balance);await pointsPage(v)}catch(error){btn.disabled=false;toast(error.message,true)}});
  document.querySelectorAll("[data-decision]").forEach(btn=>btn.onclick=async()=>{
   const redemptionId=btn.dataset.redemption,decision=btn.dataset.decision;
   const noteInput=document.querySelector('[data-decision-note="'+redemptionId+'"]');
@@ -2014,10 +2297,10 @@ async function staffCardsPage(v){
  if(!groups.length){v.innerHTML=head("بطاقات الطلاب","لا يوجد فوج ضمن صلاحيتك.");return}
  if(!S.cardsGroupId||!groups.some(g=>g.id===S.cardsGroupId))S.cardsGroupId=groups[0].id;
  const allValue="__all_managed_groups__";
- const trialNames=["ياسين بن ذيب","أنس كعوان","أمير بوقزولة","زكرياء هب الريح","سراج كراش","عبد الرحمن صالحي","مقالة عبد اللطيف","أنس محنان","علي ونوغي","إسحاق سواك"];
+ const demoCards=Array.from({length:10},(_,i)=>({student:{id:"demo-"+(i+1),name:"طالب تجريبي "+String(i+1).padStart(2,"0"),group_name:"فوج تجريبي",school_name:"عينة اختبار — لا تُحفظ"},links:{add_points:"https://a-ihsan.pages.dev/#demo-card-"+(i+1),profile:""}}));
  let trialOnly=false;
  v.innerHTML=head("بطاقات الطلاب","معاينة البطاقات والطباعة بالمقاس الحقيقي CR80.")+
-  '<div class="card cards-toolbar"><div class="student-actions"><button class="btn" type="button" id="cards-trial">قسم التنزيل التجريبي · 10 بطاقات</button><button class="btn secondary" type="button" id="cards-all">العودة إلى النطاق المعتاد</button><button class="btn secondary" type="button" id="cards-print">حفظ PDF / طباعة النطاق</button><span class="muted small" id="cards-count"></span></div><label class="field">نطاق البطاقات<select id="cards-group"><option value="'+allValue+'">جميع الطلاب ضمن صلاحيتي</option>'+groups.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===S.cardsGroupId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><p class="muted small">القسم التجريبي يعرض الأسماء العشرة المحددة فقط، ولا يغيّر بيانات الطلاب أو رموز QR. من نافذة الطباعة اختر «حفظ بصيغة PDF» لإنشاء ملف للطباعة بالمقاس الحقيقي.</p></div>'+
+  '<div class="card cards-toolbar"><div class="student-actions"><button class="btn" type="button" id="cards-trial">عينة تصميم · 10 بطاقات</button><button class="btn secondary" type="button" id="cards-all">العودة إلى النطاق المعتاد</button><button class="btn secondary" type="button" id="cards-print">حفظ PDF / طباعة النطاق</button><span class="muted small" id="cards-count"></span></div><label class="field">نطاق البطاقات<select id="cards-group"><option value="'+allValue+'">جميع الطلاب ضمن صلاحيتي</option>'+groups.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===S.cardsGroupId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><p class="muted small">«عينة التصميم» تُبنى داخل المتصفح وحده: لا تُقرأ من بيانات الطلاب ولا تُحفظ ولا تدخل في العدّ أو الرموز. الطباعة الحقيقية تتبع النطاق المحدد وصلاحيتك. من نافذة الطباعة اختر «حفظ بصيغة PDF» للحصول على ملف A4 جاهز.</p></div>'+
   '<div id="cards-sheet" class="cards-sheet"><div class="loading">جار تجهيز معاينة البطاقات…</div></div>';
  const loadCards=async()=>{
   const host=$("#cards-sheet");if(!host)return;host.innerHTML='<div class="loading">جار تجهيز معاينة البطاقات…</div>';
@@ -2027,12 +2310,7 @@ async function staffCardsPage(v){
    if(!selectedGroups.length)throw new Error("لا يوجد فوج ضمن صلاحيتك");
    const datasets=[];
    if(trialOnly){
-    const data=await api("/student-cards/trial",{method:"POST",body:JSON.stringify({names:trialNames,group_ids:selectedGroups.map(group=>group.id)})});
-    datasets.push(...(data.cards||[]));
-    const normalizeName=value=>String(value||"").normalize("NFKC").replace(/[\u0640\s]+/g," ").trim();
-    const found=new Set(datasets.map(row=>normalizeName(row.student?.name)));
-    const missing=trialNames.filter(name=>!found.has(normalizeName(name)));
-    if(datasets.length!==10||missing.length)throw new Error("لم يُعثر على البطاقات العشر كاملة ضمن الأفواج المتاحة. المطابق: "+datasets.length+" من 10. غير الموجودة: "+(missing.join("، ")||"لا يوجد")+"؛ لم نعرض قائمة ناقصة.");
+    datasets.push(...demoCards.map(row=>({...row,card:{id:row.student.id},totals:{}})));
    }else{
     for(const group of selectedGroups){
      let offset=0;
@@ -2046,7 +2324,7 @@ async function staffCardsPage(v){
      }
     }
    }
-   const shownGroups=trialOnly?new Set(datasets.map(row=>row.student?.group_id).filter(Boolean)).size:selectedGroups.length;
+   const shownGroups=trialOnly?1:selectedGroups.length;
    const count=$("#cards-count"),pageCount=Math.ceil(datasets.length/10);if(count)count.textContent=datasets.length+" بطاقة · "+shownGroups+" فوج · "+pageCount+" صفحات A4 · 10 بطاقات/صفحة";
    const pages=[];
    for(let offset=0;offset<datasets.length;offset+=10){
