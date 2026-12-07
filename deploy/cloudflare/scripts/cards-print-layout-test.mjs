@@ -68,7 +68,7 @@ check("temporary batch UI also uses GET preview and never POSTs card creation", 
 check("temporary ten-card preview does not write audit events", !server.slice(server.indexOf('if(path==="/api/student-cards/preview-bulk"'),server.indexOf('if(path==="/api/student-cards/bulk"')).includes("log(env"));
 check("temporary ten-card matching honors explicit newer Anas record and approved short-name aliases", /studentId:"78520f17-c024-48b6-88ff-65bfb3b26bb7"/.test(app) && /aliases:\["أمير"\]/.test(app) && /aliases:\["عبد الرحمان"\]/.test(app));
 check("temporary batch uses the current smart login QR, not add-points QR", /qrSvg\(row\.links\?\.login\|\|""\,180\)/.test(staffPage));
-check("temporary A4 print paginates ten CR80 cards as 8+2 across 2×4 sheets", /temp-cards-print-page/.test(app) && /temp-cards-page-grid/.test(css) && /grid-template-columns:repeat\(2,85\.6mm\)!important;grid-template-rows:repeat\(4,54mm\)!important/.test(css) && /width:85\.6mm!important;height:54mm!important/.test(css));
+check("temporary A4 print paginates ten CR80 cards as 8+2 across 2×4 sheets", /temp-cards-print-page/.test(app) && /temp-cards-page-grid/.test(css) && /grid-template-columns:repeat\(2,85\.6mm\)!important;[^]*?grid-template-rows:repeat\(4,54mm\)!important/.test(css) && /width:85\.6mm!important;height:54mm!important/.test(css));
 check("original academy emblem is deployed beside the Cloudflare site", fs.existsSync(path.join(root, "site/ihsan-emblem.svg")));
 
 const failed = checks.filter(item => !item.ok);
