@@ -72,7 +72,7 @@ const SUMMARY_SQL = `SELECT
      AND (json_extract(r.payload_json,'$.id') IS NOT r.student_id
        OR json_extract(r.payload_json,'$.student_id') IS NOT r.student_id)) AS records_with_identity_mismatch`;
 
-const NAMED_SQL = `SELECT s.id, s.display_name, s.active,
+const NAMED_SQL = `SELECT s.id, s.display_name, s.active, s.created_at,
        COALESCE(g.name,'') AS group_name,
        COALESCE(sc.name,'') AS school_name,
        (SELECT COUNT(*) FROM academy_records r
@@ -90,10 +90,28 @@ const NAMED_SQL = `SELECT s.id, s.display_name, s.active,
      OR s.display_name LIKE '%محنان%'
   ORDER BY s.display_name LIMIT 20`;
 
+const GROUPS_SQL = `SELECT g.id, g.created_at, g.name AS group_name, g.active,
+       COALESCE(sc.name,'') AS school_name,
+       COALESCE(u.display_name,'') AS teacher_name,
+       SUM(CASE WHEN s.active=1 THEN 1 ELSE 0 END) AS active_students,
+       COUNT(s.id) AS total_students
+  FROM groups g
+  LEFT JOIN quran_schools sc ON sc.id=g.school_id
+  LEFT JOIN users u ON u.id=g.teacher_id
+  LEFT JOIN students s ON s.group_id=g.id
+ WHERE g.active=1
+   AND (sc.name LIKE '%الرحمان%'
+     OR sc.name LIKE '%الرحمة%'
+     OR g.name LIKE '%الرحمان%'
+     OR g.name LIKE '%الرحمة%'
+     OR u.display_name LIKE '%شعيب%')
+ GROUP BY g.id, g.created_at, g.name, g.active, sc.name, u.display_name
+ ORDER BY sc.name, g.created_at, g.name`;
+
 async function main() {
   const accounts = await visibleAccounts();
   if (!accounts.length) throw new Error("لا يرى التوكن أي حساب؛ تحقق من صلاحياته أو مرّر CLOUDFLARE_ACCOUNT_ID.");
-  let used = null, summary = null, named = null, lastError = null;
+  let used = null, summary = null, named = null, groups = null, lastError = null;
   const diagnostics = [];
   for (const account of accounts) {
     const listing = await d1Databases(account.id);
@@ -112,6 +130,7 @@ async function main() {
     try {
       summary = (await query(account.id, SUMMARY_SQL))[0] || {};
       named = await query(account.id, NAMED_SQL);
+      groups = await query(account.id, GROUPS_SQL);
       used = account.id;
       break;
     } catch (error) {
@@ -132,7 +151,8 @@ async function main() {
     database_visible: true,
     account_checked: used,
     summary,
-    named_students: named
+    named_students: named,
+    relevant_groups: groups
   }, null, 2));
 }
 
