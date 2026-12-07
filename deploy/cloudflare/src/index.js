@@ -477,47 +477,71 @@ const cardSecret = () => hex(crypto.getRandomValues(new Uint8Array(CARD_SECRET_B
 // الصلاحية طويلة الأمد: لا تنتهي الرموز بالتاريخ، ولا يُعطّلها إلا الإلغاء الصريح.
 const cardActive = token => Boolean(token) && !token.revoked_at;
 
-async function cardRecord(env, cardId) {
+// يقرأ سجلات البطاقة كلها (الحديثة والقديمة) ويختار بطاقة الطالب الصحيحة
+// اختيارًا حتميًا: السجل القانوني id=student_id أولًا، ثم الأحدث. لا يحذف
+// ولا يدمج أي سجل، ولا ينشئ بطاقة أو رمزًا جديدًا عند وجود تعارض.
+async function cardRecordEntry(env, cardId) {
   const id = clean(cardId, 80);
   if (!id) return null;
-  const rows = await env.DB.prepare("SELECT id,payload_json FROM academy_records WHERE collection='student_cards' AND (id=? OR student_id=?) ORDER BY CASE WHEN id=? THEN 0 ELSE 1 END LIMIT 2").bind(id,id,id).all();
+  const rows = await env.DB.prepare("SELECT id,payload_json,updated_at FROM academy_records WHERE collection='student_cards' AND (id=? OR student_id=?) ORDER BY CASE WHEN id=? THEN 0 ELSE 1 END, updated_at DESC, id LIMIT 20").bind(id,id,id).all();
   const matches = rows.results || [];
   if (!matches.length) return null;
-  // Fail closed: never choose arbitrarily between multiple cards for one student.
-  if (matches.length > 1) throw new Error("student_card_duplicate_records");
-  let card;
-  try { card = JSON.parse(matches[0].payload_json); }
-  catch { throw new Error("student_card_identity_mismatch"); }
-  if (!card || card.id !== card.student_id || card.id !== matches[0].id) throw new Error("student_card_identity_mismatch");
-  return card;
+  const entries = [];
+  for (const row of matches) {
+    let card;
+    try { card = JSON.parse(row.payload_json); } catch { continue; }
+    // لا نقبل بطاقة تخص طالبًا آخر؛ الهوية الثابتة هي معرّف الطالب.
+    if (!card || card.id !== id || card.student_id !== id) continue;
+    entries.push({ card, rowId: row.id, canonical: row.id === id });
+  }
+  if (!entries.length) throw new Error("student_card_identity_mismatch");
+  const chosen = entries.find(item => item.canonical) || entries[0];
+  return { ...chosen, duplicate: entries.length > 1, records: entries.length };
+}
+async function cardRecord(env, cardId) {
+  const entry = await cardRecordEntry(env, cardId);
+  return entry ? entry.card : null;
 }
 async function ensureStudentCard(env, student, actorId = null) {
   if (!student?.id) throw new Error("student_card_requires_student_id");
-  let card = await cardRecord(env, student.id);
-  const created = !card;
+  const entry = await cardRecordEntry(env, student.id);
+  const created = !entry;
+  const original = entry?.card || null;
+  // لا نكتب فوق سجل قديم غير قانوني: القراءة تكتفي بأفضل سجل صحيح،
+  // والإصلاح يحتاج قرارًا صريحًا حتى لا نُنشئ نسخة أو رمزًا جديدًا.
+  const mayPersist = created || Boolean(entry?.canonical && !entry?.duplicate);
+  let card = original;
   if (!card) card = { id: student.id, student_id: student.id, group_id: student.group_id || null, name: student.name || student.display_name || "", created_by: actorId, created_at: nowIso(), updated_at: nowIso(), tokens: {} };
   // Immutable student ID is the identity key; names are display data only.
-  card = { ...card, id: student.id, student_id: student.id, group_id: student.group_id || null, name: student.name || student.display_name || card.name || "" };
+  const nextName = student.name || student.display_name || card.name || "";
+  const nextGroup = student.group_id || null;
+  card = { ...card, id: student.id, student_id: student.id, group_id: nextGroup, name: nextName };
+  let changed = created || (mayPersist && original && (original.name !== nextName || original.group_id !== nextGroup));
   for (const kind of CARD_KIND_ORDER) {
     const token = card.tokens?.[kind];
     // لا نُحيي رمزًا ألغاه المدير، ولا نغيّر أسرار البطاقة عند تعديل الاسم أو إعادة النشر.
     if (!token) {
+      if (!mayPersist) continue;
       card = await issueCardToken(card, kind);
+      changed = true;
       continue;
     }
     if (token.revoked_at) continue;
     if (!token.secret || !token.hash) {
+      if (!mayPersist) continue;
       card = await issueCardToken(card, kind);
+      changed = true;
       continue;
     }
     // ترقية آمنة للبطاقات القديمة: أزل تاريخ الانتهاء فقط، واحتفظ بالسرّ نفسه
     // حتى تظل الرموز المطبوعة سابقًا صالحة ولا نضطر إلى إعادة الطباعة.
-    if (token.expires_at !== null) {
+    if (token.expires_at !== null && mayPersist) {
       card = { ...card, tokens: { ...(card.tokens || {}), [kind]: { ...token, expires_at: null } }, updated_at: nowIso() };
+      changed = true;
     }
   }
-  await saveRecord(env, "student_cards", card);
-  return { card, created };
+  if (changed) await saveRecord(env, "student_cards", card);
+  return { card, created, duplicate: Boolean(entry?.duplicate), needs_repair: Boolean(entry && !entry.canonical), records: entry?.records || (created ? 1 : 0) };
 }
 function cardPublic(card) {
   const tokens = {};
@@ -5502,15 +5526,24 @@ export default {
       const school=group.school_id?await env.DB.prepare("SELECT name FROM quran_schools WHERE id=?").bind(group.school_id).first():null;
       const schoolName=school?.name||group.name;
       const rows=await env.DB.prepare("SELECT id,display_name AS name FROM students WHERE group_id=? AND active=1 ORDER BY display_name LIMIT ? OFFSET ?").bind(groupId,limit,offset).all();
-      const cards=[];
+      const cards=[];let failed=0;
       for(const row of rows.results||[]){
-        const ensured=await ensureStudentCard(env,{id:row.id,name:row.name,group_id:groupId},user.id);
-        const card=ensured.card;
-        const totals=await pointsTotals(env,row.id);
-        cards.push({student:{id:row.id,name:row.name,group_id:groupId,group_name:group.name,school_name:schoolName},card:cardPublic(card),links:cardLinks(card,url.origin),totals});
+        const student={id:row.id,name:row.name,group_id:groupId,group_name:group.name,school_name:schoolName};
+        try{
+          const ensured=await ensureStudentCard(env,{id:row.id,name:row.name,group_id:groupId},user.id);
+          let totals=null,totalsError=null;
+          try{totals=await pointsTotals(env,row.id);}
+          catch(error){totalsError="تعذر حساب رصيد النقاط مؤقتًا";console.error("Ihsan student card totals failed",{student_id:row.id,message:String(error?.message||error)});}
+          cards.push({student,card:cardPublic(ensured.card),links:cardLinks(ensured.card,url.origin),totals,totals_error:totalsError,needs_repair:Boolean(ensured.needs_repair||ensured.duplicate),warning:ensured.needs_repair?"توجد سجلات بطاقة قديمة لهذا الطالب؛ عُرضت البطاقة الصحيحة دون حذف أو دمج أي سجل.":(ensured.duplicate?"توجد سجلات بطاقة مكررة؛ عُرضت البطاقة الصحيحة دون تعديل أي سجل.":null)});
+        }catch(error){
+          failed++;
+          console.error("Ihsan student card bulk item failed",{student_id:row.id,message:String(error?.message||error)});
+          const reason=error?.message==="student_card_identity_mismatch"?"بطاقة هذا الطالب تحتاج مراجعة: سجلات متعارضة. لم نُنشئ بطاقة أو رمزًا جديدًا.":"تعذر تحميل بطاقة هذا الطالب مؤقتًا.";
+          cards.push({student,card:null,links:{},totals:null,error:reason,needs_repair:true});
+        }
       }
-      await log(env,user.id,"student_cards_bulk",{group_id:groupId,count:cards.length});
-      return json({group:{id:group.id,name:group.name},count:cards.length,cards,next_offset:(rows.results||[]).length===limit?offset+cards.length:null,has_more:(rows.results||[]).length===limit});
+      await log(env,user.id,"student_cards_bulk",{group_id:groupId,count:cards.length,failed});
+      return json({group:{id:group.id,name:group.name},count:cards.length,failed,cards,next_offset:(rows.results||[]).length===limit?offset+(rows.results||[]).length:null,has_more:(rows.results||[]).length===limit});
     }
     const cardReissueMatch=path.match(/^\/api\/student-cards\/([^/]+)\/reissue$/);
     if(cardReissueMatch&&method==="POST"){

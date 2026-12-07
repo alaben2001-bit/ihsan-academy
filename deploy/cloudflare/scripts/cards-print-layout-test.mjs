@@ -32,15 +32,15 @@ check("all permitted groups option exists", /__all_managed_groups__/.test(staffP
 check("group and all-scope printing use the existing authorized bulk endpoint", /api\("\/student-cards\/bulk"/.test(staffPage));
 check("all-scope printing follows every paginated batch", /while\(true\)[^]*?data\.has_more[^]*?data\.next_offset/.test(staffPage));
 check("existing bulk endpoint paginates with bounded limits and offset", /LIMIT \? OFFSET \?/.test(server) && /Math\.min\(200/.test(server));
-check("bulk card API still supplies authoritative totals without printing balances on the card", /pointsTotals\(env,row\.id\)/.test(server) && /totals\}\)/.test(server) && !/pass-grid|الرصيد الحالي|رصيد المتجر|نقاط الإنجاز/.test(staffPage));
-check("bulk print is split into explicit sheets of ten cards with page numbering", /offset\+=10/.test(staffPage) && /cards-print-page-number/.test(staffPage));
-check("each A4 sheet actually renders ten cards rather than eight", /datasets\.slice\(offset,offset\+10\)/.test(staffPage));
-check("page count is derived from the same ten-card batch size", /Math\.ceil\(datasets\.length\/10\)/.test(staffPage));
-check("A4 sheet boundaries force page breaks", css.includes('body[data-print="cards"] .cards-print-page{position:relative!important;display:block!important') && css.includes("break-after:page!important;page-break-after:always!important"));
+check("bulk card API still supplies authoritative totals without printing balances on the card", /pointsTotals\(env,row\.id\)/.test(server) && /cards\.push\(\{student,card:cardPublic/.test(server) && !/pass-grid|الرصيد الحالي|رصيد المتجر|نقاط الإنجاز/.test(staffPage));
+check("bulk print is split into explicit sheets of eight cards with page numbering", /CARDS_PER_PAGE=8/.test(staffPage) && /cards-print-page-number/.test(staffPage));
+check("each A4 sheet actually renders eight cards", /datasets\.slice\(offset,offset\+CARDS_PER_PAGE\)/.test(staffPage));
+check("page count is derived from the same eight-card batch size", /Math\.ceil\(datasets\.length\/CARDS_PER_PAGE\)/.test(staffPage));
+check("A4 sheet boundaries force page breaks in the isolated print document", app.includes('body[data-print="cards"] #cards-print-root .cards-print-page') && app.includes("break-after:page!important;page-break-after:always!important"));
 check("physical card dimensions are defined as 85.6 × 54 mm", /width:85\.6mm!important;height:54mm!important/.test(css));
 check("QR has a dedicated print-safe white surface and crisp SVG", /\.pass-qr svg\{display:block;width:100%;height:100%;shape-rendering:crispEdges\}/.test(css));
 check("bulk print hides controls and keeps complete cards", /body\[data-print="cards"\] \.student-card-print-actions\{display:none!important\}/.test(css));
-check("individual print isolates the selected card", /\.student-card-print-item\.is-print-target\{display:block!important\}/.test(css));
+check("individual print isolates the selected card through the print document", /printCardsIsolated\("cards",cardsPrintSections\(host,btn\.dataset\.cardPrintOne\)\)/.test(staffPage) && /function cardsPrintSections/.test(app));
 check("student card still retains its original gold-chip styling", /\.pass-chip\{[^}]*linear-gradient\(135deg,#f3d79b,#b98b3c\)/s.test(css));
 check("smart-card chip has six metallic contact pads and engraved contact frame", /grid-template-columns:repeat\(3,1fr\)/.test(css) && /grid-template-rows:repeat\(2,1fr\)/.test(css) && /pass-chip:before/.test(css));
 check("student card uses the emerald luxury finish", /V77 — premium emerald PVC pass/.test(css) && /linear-gradient\(132deg,#073b30 0%,#052b25 48%,#031b19 100%\)/.test(css));
@@ -51,9 +51,9 @@ check("revoked QR tokens are not automatically reissued", /if \(token\.revoked_a
 check("printed QR links use the canonical production origin", server.includes('CARD_CANONICAL_ORIGIN = "https://a-ihsan.pages.dev"') && server.includes("const base = CARD_CANONICAL_ORIGIN"));
 check("student card does not print an automatic expiry date", !/صالحة حتى/.test(app));
 
-check("bulk print clears scroll/height clipping from every app-shell ancestor", css.includes('body[data-print="cards"] #app') && css.includes("max-height:none!important") && css.includes("overflow:visible!important"));
-check("bulk print preserves a full five-row 2×5 CR80 sheet per A4 page", css.includes("grid-template-rows:repeat(5,54mm)!important") && css.includes("height:273mm!important") && css.includes("height:275mm!important") && css.includes("@page{size:A4 portrait;margin:10mm}"));
-check("final overriding print rules also use five rows, not the legacy four-row layout", /V76[^]*?grid-template-rows:repeat\(5,54mm\)!important[^]*?height:273mm!important/.test(css) && !/V76[^]*?grid-template-rows:repeat\(4,54mm\)!important/.test(css));
+check("bulk print is an isolated document that contains only the cards", app.includes('function buildCardsPrintDoc') && app.includes('<main id="cards-print-root">') && app.includes('body[data-print="cards"]>#cards-print-root{display:block}'));
+check("bulk print preserves a full four-row 2×4 CR80 sheet per A4 page", app.includes("grid-template-rows:repeat(4,54mm)!important") && app.includes("height:231mm!important") && app.includes("height:297mm!important") && app.includes("@page{size:A4 portrait;margin:0}"));
+check("final isolating print rules use four rows, not the legacy five-row layout", /body\[data-print="cards"\] #cards-print-root \.cards-sheet-grid[^]*?grid-template-rows:repeat\(4,54mm\)!important/.test(app) && !/body\[data-print="cards"\] #cards-print-root[^]*?grid-template-rows:repeat\(5,54mm\)!important/.test(app));
 check("bulk print offers Save as PDF from the browser print dialog", /حفظ PDF \/ طباعة النطاق/.test(app) && /حفظ بصيغة PDF/.test(app));
 check("bulk print prevents page splitting inside a sheet or card", css.includes("break-inside:avoid!important") && css.includes("page-break-inside:avoid!important"));
 
@@ -63,8 +63,13 @@ check("staff card keeps neutral بطاقة طالب title", staffPage.includes("
 check("staff card removes هوية الطالب label", !staffPage.includes("هوية الطالب"));
 check("staff card footer prints school name", staffPage.includes("student.school_name||student.group_name"));
 check("bulk API returns official school name", server.includes('const school=group.school_id?await env.DB.prepare("SELECT name FROM quran_schools WHERE id=?")') && server.includes("school_name:schoolName"));
-check("bulk A4 layout uses full A4 with 10 mm safe margins", css.includes("@page cards-a4{size:A4 portrait;margin:0}") && css.includes("height:297mm!important;min-height:297mm!important;max-height:297mm!important;padding:10mm!important"));
-check("bulk grid reserves five complete CR80 rows", css.includes("grid-template-rows:repeat(5,54mm)!important") && css.includes("width:190mm!important;height:273mm!important"));
+check("bulk A4 layout uses full A4 with 10 mm safe margins", app.includes("padding:10mm!important") && app.includes("width:210mm!important;height:297mm!important"));
+check("bulk grid reserves four complete CR80 rows", app.includes("grid-template-rows:repeat(4,54mm)!important") && app.includes("width:190mm!important;height:231mm!important"));
+
+check("duplicate card records are resolved deterministically without deletion", server.includes("const chosen = entries.find(item => item.canonical) || entries[0]") && server.includes("duplicate: entries.length > 1"));
+check("one failing card cannot abort the rest of the bulk response", server.includes("Ihsan student card bulk item failed") && /cards\.push\(\{student,card:null/.test(server) && /failed\+\+/.test(server));
+check("client isolates group failures and de-duplicates cards across groups", /loadErrors\.push\(group\.name/.test(staffPage) && /seen\.has\(id\)/.test(staffPage));
+check("client never drops a card because a later group failed", /if\(!datasets\.length&&loadErrors\.length\)throw/.test(staffPage));
 
 const failed = checks.filter(item => !item.ok);
 console.log("\n" + (checks.length - failed.length) + "/" + checks.length + " source-layout checks passed.");

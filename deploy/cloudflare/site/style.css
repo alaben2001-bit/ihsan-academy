@@ -3268,6 +3268,8 @@ footer a{text-decoration:none}
 /* V75 — A4 card sheets: ten physical CR80 cards per page (2×5). */
 .cards-print-page{position:relative;margin:16px 0;padding:12px;border:1px dashed var(--line);border-radius:16px;background:var(--surface-2)}
 .cards-print-page-number{display:block;margin-top:6px;text-align:center;color:var(--muted);font-size:.68rem}
+.student-card-print-item.is-card-error{display:flex;align-items:center;justify-content:center;min-height:54mm;padding:10px;border:1px dashed var(--warning);border-radius:12px;background:var(--surface-2)}
+.student-card-print-item.is-card-error .notice{margin:0;font-size:.8rem;line-height:1.6}
 @media print{
  body[data-print="cards"] .cards-print-page{position:relative!important;display:block!important;width:100%!important;height:275mm!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;break-after:page!important;page-break-after:always!important;box-sizing:border-box!important}
  body[data-print="cards"] .cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}
