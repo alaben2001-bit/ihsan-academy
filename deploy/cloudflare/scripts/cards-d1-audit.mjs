@@ -8,12 +8,12 @@
  *   CLOUDFLARE_ACCOUNT_ID=... (اختياري إذا كان التوكن يرى حسابًا واحدًا)
  */
 const ACCOUNT_ID = String(process.env.CLOUDFLARE_ACCOUNT_ID || "").trim();
-const API_TOKEN = String(process.env.CLOUDFLARE_API_TOKEN || "").trim();
+const API_TOKEN = String(process.env.CLOUDFLARE_D1_READ_TOKEN || process.env.CLOUDFLARE_API_TOKEN || "").trim();
 const DATABASE_ID = "33123c73-73a0-4eba-9b48-d3ed5ac92266";
 const API = "https://api.cloudflare.com/client/v4";
 
 if (!API_TOKEN) {
-  console.error("CLOUDFLARE_API_TOKEN مطلوب (صلاحية D1 Read فقط).");
+  console.error("CLOUDFLARE_D1_READ_TOKEN مطلوب (صلاحية D1 Read فقط).");
   process.exit(2);
 }
 
@@ -34,10 +34,10 @@ async function api(path, init = {}) {
   return body;
 }
 
-async function accountIds() {
-  if (ACCOUNT_ID) return [ACCOUNT_ID];
+async function visibleAccounts() {
+  if (ACCOUNT_ID) return [{ id: ACCOUNT_ID, name: "(CLOUDFLARE_ACCOUNT_ID)" }];
   const body = await api("/accounts?per_page=50");
-  return (body.result || []).map((account) => account.id);
+  return (body.result || []).map((account) => ({ id: account.id, name: account.name }));
 }
 
 async function query(account, sql) {
@@ -71,20 +71,23 @@ const NAMED_SQL = `SELECT s.id, s.display_name, COALESCE(g.name,'') AS group_nam
   ORDER BY s.display_name LIMIT 20`;
 
 async function main() {
-  const accounts = await accountIds();
+  const accounts = await visibleAccounts();
   if (!accounts.length) throw new Error("لا يرى التوكن أي حساب؛ تحقق من صلاحياته أو مرّر CLOUDFLARE_ACCOUNT_ID.");
   let used = null, summary = null, named = null, lastError = null;
   for (const account of accounts) {
     try {
-      summary = (await query(account, SUMMARY_SQL))[0] || {};
-      named = await query(account, NAMED_SQL);
-      used = account;
+      summary = (await query(account.id, SUMMARY_SQL))[0] || {};
+      named = await query(account.id, NAMED_SQL);
+      used = account.id;
       break;
     } catch (error) {
       lastError = error;
     }
   }
-  if (!used) throw lastError || new Error("تعذر الاستعلام من كل الحسابات المتاحة للتوكن.");
+  if (!used) {
+    const seen = accounts.map((account) => account.name + " (" + account.id + ")").join(", ") || "لا شيء";
+    throw new Error((lastError?.message || "تعذر الاستعلام.") + " | الحسابات التي يراها التوكن: " + seen);
+  }
   console.log(JSON.stringify({
     read_only: true,
     database_id: DATABASE_ID,
