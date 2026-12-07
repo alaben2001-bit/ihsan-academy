@@ -570,9 +570,10 @@ assert.match(backend, /collection='student_cards'/, "student cards must reuse th
 assert.doesNotMatch(backend, /CREATE TABLE IF NOT EXISTS student_cards/, "student cards must not add a duplicate table");
 assert.match(backend, /async function ensureStudentCard\(env, student, actorId = null\)/, "every student must have an idempotent card ensure function");
 assert.match(backend, /id: student\.id, student_id: student\.id/, "the canonical card id and student_id must both use the immutable student id");
-assert.match(backend, /ORDER BY CASE WHEN id=\? THEN 0 ELSE 1 END LIMIT 2/, "card lookup must inspect enough matches to detect duplicate records");
-assert.match(backend, /if \(matches\.length > 1\) throw new Error\("student_card_duplicate_records"\)/, "duplicate cards must fail closed instead of choosing an arbitrary QR identity");
-assert.match(backend, /card\.id !== card\.student_id \|\| card\.id !== matches\[0\]\.id/, "card id and student id must match the immutable canonical student identity");
+assert.match(backend, /ORDER BY CASE WHEN id=\? THEN 0 ELSE 1 END, updated_at DESC, id LIMIT 20/, "card lookup must inspect all matching records in a deterministic order");
+assert.match(backend, /const chosen = entries\.find\(item => item\.canonical\) \|\| entries\[0\]/, "duplicate cards must prefer the canonical record deterministically");
+assert.doesNotMatch(backend, /if \(matches\.length > 1\) throw new Error\("student_card_duplicate_records"\)/, "a duplicate card record must not abort the whole card page");
+assert.match(backend, /card\.id !== id \|\| card\.student_id !== id/, "card id and student id must match the immutable canonical student identity");
 assert.match(backend, /const CARD_KINDS = \{/, "card QR kinds must be declared explicitly");
 assert.match(backend, /add_points: \{ label: "إضافة نقاط", requiresAuth: true \}/, "the add-points QR must remain a separate staff-only token kind");
 assert.match(backend, /profile: \{ label: "الملف الشخصي", requiresAuth: true \}/, "the profile QR must remain a separate authenticated token kind");
@@ -621,8 +622,8 @@ assert.match(app, /safeStore\.setSession\("ihsan_scan_notice"/, "an anonymous lo
 assert.match(app, /class="notice scan-notice"/, "the sign-in screen must display the scan notice");
 assert.match(app, /const missionStory=\(missions\?\.story/, "the world page must render mission story milestones");
 assert.match(app, /data-mission-claim=/, "the world page must let students claim completed daily missions");
-assert.match(app, /document\.body\.dataset\.print="cards"/, "bulk card printing must use the dedicated print mode");
-assert.match(app, /document\.body\.dataset\.print="card"/, "single card printing must use the dedicated print mode");
+assert.match(app, /printCardsIsolated\("cards",cardsPrintSections\(\$\("#cards-sheet"\)\)\)/, "bulk card printing must use the isolated print document");
+assert.match(app, /printCardsIsolated\("card",\[document\.querySelector\("\.printable"\)/, "single card printing must use the isolated print document");
 assert.match(style, /\.card-qr-grid\{/, "the three QR codes must have a responsive grid");
 assert.match(style, /\.student-card-print\{/, "bulk cards must have a print-friendly card style");
 assert.match(style, /body\[data-print="cards"\]/, "bulk card print mode must have dedicated print rules");

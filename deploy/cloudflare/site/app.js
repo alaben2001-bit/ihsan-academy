@@ -2286,14 +2286,61 @@ async function cardPage(v){
   '<div class="pass-stats"><div class="stat"><small>أيام القرآن</small><strong>'+Number(gam?.stats?.quran_days||0)+'</strong></div><div class="stat"><small>مرات الحضور</small><strong>'+Number(gam?.stats?.attendance||0)+'</strong></div><div class="stat"><small>الاختبارات</small><strong>'+Number(gam?.stats?.tests||0)+'</strong></div><div class="stat"><small>أيام القراءة</small><strong>'+Number(reading?.total_days||0)+'</strong></div></div>'+
   '<div class="card-page-grid"><section class="card"><div class="section-head"><div><h3>أوسمتك</h3><p>تُفتح تلقائيًا عند تحقق شرطها.</p></div></div><div class="pass-badges">'+(badges||'<p class="muted">لم تُفتح وسام بعد؛ ابدأ بورد اليوم.</p>')+'</div></section><section class="card"><div class="section-head"><div><h3>آخر حركات الرصيد</h3><p>كل حركة مسجّلة ولا تُحذف.</p></div><button class="btn secondary" type="button" data-card-go="points">كل الحركات</button></div><div class="list">'+(recent||'<p class="muted">لا توجد حركات نقاط بعد.</p>')+'</div></section></div>'+
   '</div>';
- $("#pass-print")?.addEventListener("click",()=>{document.body.dataset.print="card";window.print()});
- window.addEventListener("afterprint",()=>{delete document.body.dataset.print},{once:true});
+ $("#pass-print")?.addEventListener("click",()=>printCardsIsolated("card",[document.querySelector(".printable")?.outerHTML].filter(Boolean)));
  $("#card-qr-reissue")?.addEventListener("click",async event=>{
   const button=event.currentTarget;button.disabled=true;
   try{const updated=await api("/student-cards/"+encodeURIComponent(cardData?.card?.id||S.user.student_id)+"/reissue",{method:"POST",body:JSON.stringify({})});toast("أُصدرت رموز جديدة، والرموز السابقة لم تعد صالحة");if(updated?.links)cardData={...cardData,links:updated.links,card:updated.card};await cardPage(v)}
   catch(error){button.disabled=false;toast(error.message,true)}
  });
  v.querySelectorAll("[data-card-go]").forEach(btn=>btn.onclick=()=>go(btn.dataset.cardGo));
+}
+
+/* الطباعة المعزولة: نطبع صفحات البطاقات وحدها داخل إطار مستقل، فلا تتدخل
+   قائمة الجوال الثابتة أو هيكل التطبيق في تقسيم صفحات A4. */
+function buildCardsPrintDoc(mode,sections){
+ const links=[...document.querySelectorAll('link[rel="stylesheet"]')].map(link=>'<link rel="stylesheet" href="'+esc(link.getAttribute("href"))+'">').join("");
+ const identity=document.documentElement.dataset.identity||"ruby-night";
+ const printCss='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}'
+  +'body[data-print="cards"]>#cards-print-root{display:block}'
+  +'body[data-print="cards"] #cards-print-root .cards-print-page{width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;margin:0!important;padding:10mm!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:#fff!important;break-after:page!important;page-break-after:always!important}'
+  +'body[data-print="cards"] #cards-print-root .cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}'
+  +'body[data-print="cards"] #cards-print-root .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(4,54mm)!important;grid-auto-rows:54mm!important;gap:5mm 6mm!important;justify-content:center!important;align-content:start!important;width:190mm!important;height:231mm!important;overflow:visible!important}'
+  +'body[data-print="cards"] #cards-print-root .student-card-print-item{display:block!important;width:85.6mm!important;height:54mm!important;break-inside:avoid!important;page-break-inside:avoid!important}'
+  +'body[data-print="cards"] #cards-print-root .student-card-print-item .student-pass{width:85.6mm!important;height:54mm!important;min-height:54mm!important;max-width:none!important;aspect-ratio:85.6/54!important;padding:3.2mm!important;gap:1mm!important;border-radius:3mm!important;box-shadow:none!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
+  +'body[data-print="cards"] #cards-print-root .cards-print-page-number{display:none!important}'
+  +'body[data-print="cards"] #cards-print-root .is-card-error{padding:3mm;border:1px dashed #8a6d3b;border-radius:3mm;overflow:hidden;font-size:8pt;line-height:1.5}';
+ return '<!doctype html><html lang="ar" dir="rtl" data-identity="'+esc(identity)+'"><head><meta charset="utf-8"><title>طباعة البطاقات</title>'+links+'<style>'+printCss+'</style></head><body data-print="'+esc(mode)+'"><main id="cards-print-root">'+sections.join("")+'</main></body></html>';
+}
+function printCardsIsolated(mode,sections){
+ if(!sections.length)return;
+ const frame=document.createElement("iframe");
+ frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;
+ frame.style.cssText="position:fixed;inset:auto 0 0 auto;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
+ document.body.append(frame);
+ const doc=frame.contentDocument,win=frame.contentWindow;
+ doc.open();doc.write(buildCardsPrintDoc(mode,sections));doc.close();
+ const cleanup=()=>frame.remove();
+ const fire=()=>{try{win.focus();win.print()}catch{cleanup()}};
+ win.onafterprint=cleanup;
+ Promise.all([...doc.querySelectorAll('link[rel="stylesheet"]')].map(link=>new Promise(resolve=>{if(link.sheet)return resolve();link.addEventListener("load",resolve,{once:true});link.addEventListener("error",resolve,{once:true})})))
+  .then(()=>doc.fonts?.ready||null)
+  .then(()=>setTimeout(fire,120))
+  .catch(()=>setTimeout(fire,120));
+ setTimeout(cleanup,120000);
+}
+window.__ihsanCardsPrintDoc=(mode,studentId)=>buildCardsPrintDoc(mode||"cards",cardsPrintSections(document.querySelector("#cards-sheet"),studentId||""));
+function cardsPrintSections(host,studentId){
+ if(!host)return [];
+ const clean=page=>{const clone=page.cloneNode(true);clone.querySelectorAll(".cards-print-page-number,.student-card-print-actions,button").forEach(node=>node.remove());return clone.outerHTML};
+ const pages=[...host.querySelectorAll(".cards-print-page")];
+ if(!studentId)return pages.map(clean);
+ const item=[...host.querySelectorAll("[data-card-item]")].find(node=>node.dataset.cardItem===studentId);
+ const page=item?.closest(".cards-print-page");
+ if(!page)return [];
+ const clone=page.cloneNode(true);
+ clone.querySelectorAll(".student-card-print-item").forEach(node=>{if(node.dataset.cardItem!==studentId)node.remove()});
+ clone.querySelectorAll(".cards-print-page-number,.student-card-print-actions,button").forEach(node=>node.remove());
+ return [clone.outerHTML];
 }
 
 function staffStudentPassMarkup(row){
@@ -2307,11 +2354,11 @@ async function staffCardsPage(v){
  const groups=assignedGroups();
  if(!groups.length){v.innerHTML=head("بطاقات الطلاب","لا يوجد فوج ضمن صلاحيتك.");return}
  if(!S.cardsGroupId||!groups.some(g=>g.id===S.cardsGroupId))S.cardsGroupId=groups[0].id;
- const allValue="__all_managed_groups__";
- const demoCards=Array.from({length:10},(_,i)=>({student:{id:"demo-"+(i+1),name:"طالب تجريبي "+String(i+1).padStart(2,"0"),group_name:"فوج تجريبي",school_name:"عينة اختبار — لا تُحفظ"},links:{add_points:"https://a-ihsan.pages.dev/#demo-card-"+(i+1),profile:""}}));
+ const allValue="__all_managed_groups__",CARDS_PER_PAGE=8;
+ const demoCards=Array.from({length:8},(_,i)=>({student:{id:"demo-"+(i+1),name:"طالب تجريبي "+String(i+1).padStart(2,"0"),group_name:"فوج تجريبي",school_name:"عينة اختبار — لا تُحفظ"},links:{add_points:"https://a-ihsan.pages.dev/#demo-card-"+(i+1),profile:""}}));
  let trialOnly=false;
  v.innerHTML=head("بطاقات الطلاب","معاينة البطاقات والطباعة بالمقاس الحقيقي CR80.")+
-  '<div class="card cards-toolbar"><div class="student-actions"><button class="btn" type="button" id="cards-trial">عينة تصميم · 10 بطاقات</button><button class="btn secondary" type="button" id="cards-all">العودة إلى النطاق المعتاد</button><button class="btn secondary" type="button" id="cards-print">حفظ PDF / طباعة النطاق</button><span class="muted small" id="cards-count"></span></div><label class="field">نطاق البطاقات<select id="cards-group"><option value="'+allValue+'">جميع الطلاب ضمن صلاحيتي</option>'+groups.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===S.cardsGroupId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><p class="muted small">«عينة التصميم» تُبنى داخل المتصفح وحده: لا تُقرأ من بيانات الطلاب ولا تُحفظ ولا تدخل في العدّ أو الرموز. الطباعة الحقيقية تتبع النطاق المحدد وصلاحيتك. من نافذة الطباعة اختر «حفظ بصيغة PDF» للحصول على ملف A4 جاهز.</p></div>'+
+  '<div class="card cards-toolbar"><div class="student-actions"><button class="btn" type="button" id="cards-trial">عينة تصميم · 8 بطاقات</button><button class="btn secondary" type="button" id="cards-all">العودة إلى النطاق المعتاد</button><button class="btn secondary" type="button" id="cards-print">حفظ PDF / طباعة النطاق</button><span class="muted small" id="cards-count"></span></div><label class="field">نطاق البطاقات<select id="cards-group"><option value="'+allValue+'">جميع الطلاب ضمن صلاحيتي</option>'+groups.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===S.cardsGroupId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><p class="muted small">«عينة التصميم» تُبنى داخل المتصفح وحده: لا تُقرأ من بيانات الطلاب ولا تُحفظ ولا تدخل في العدّ أو الرموز. الطباعة الحقيقية تتبع النطاق المحدد وصلاحيتك. من نافذة الطباعة اختر «حفظ بصيغة PDF» للحصول على ملف A4 جاهز.</p></div>'+
   '<div id="cards-sheet" class="cards-sheet"><div class="loading">جار تجهيز معاينة البطاقات…</div></div>';
  const loadCards=async()=>{
   const host=$("#cards-sheet");if(!host)return;host.innerHTML='<div class="loading">جار تجهيز معاينة البطاقات…</div>';
@@ -2319,35 +2366,45 @@ async function staffCardsPage(v){
    const selected=$("#cards-group")?.value||S.cardsGroupId;
    const selectedGroups=selected===allValue?groups:groups.filter(g=>g.id===selected);
    if(!selectedGroups.length)throw new Error("لا يوجد فوج ضمن صلاحيتك");
-   const datasets=[];
+   const datasets=[],seen=new Set(),loadErrors=[];
    if(trialOnly){
     datasets.push(...demoCards.map(row=>({...row,card:{id:row.student.id},totals:{}})));
    }else{
     for(const group of selectedGroups){
      let offset=0;
-     while(true){
-      const data=await api("/student-cards/bulk",{method:"POST",body:JSON.stringify({group_id:group.id,offset,limit:200})});
-      datasets.push(...(data.cards||[]));
-      if(!data.has_more)break;
-      const next=Number(data.next_offset);
-      if(!Number.isInteger(next)||next<=offset)throw new Error("تعذر إكمال تحميل بطاقات الفوج بأمان");
-      offset=next;
-     }
+     try{
+      while(true){
+       const data=await api("/student-cards/bulk",{method:"POST",body:JSON.stringify({group_id:group.id,offset,limit:200})});
+       for(const row of data.cards||[]){
+        const id=String(row.student?.id||"");
+        if(!id||seen.has(id))continue;
+        seen.add(id);datasets.push(row);
+       }
+       if(!data.has_more)break;
+       const next=Number(data.next_offset);
+       if(!Number.isInteger(next)||next<=offset)throw new Error("تعذر إكمال تحميل بطاقات الفوج بأمان");
+       offset=next;
+      }
+     }catch(error){loadErrors.push(group.name+": "+error.message)}
     }
    }
+   if(!datasets.length&&loadErrors.length)throw new Error(loadErrors.join(" · "));
    const shownGroups=trialOnly?1:selectedGroups.length;
-   const count=$("#cards-count"),pageCount=Math.ceil(datasets.length/10);if(count)count.textContent=datasets.length+" بطاقة · "+shownGroups+" فوج · "+pageCount+" صفحات A4 · 10 بطاقات/صفحة";
+   const needsReview=datasets.filter(row=>row.error||row.needs_repair).length;
+   const count=$("#cards-count"),pageCount=Math.ceil(datasets.length/CARDS_PER_PAGE);if(count)count.textContent=datasets.length+" بطاقة · "+shownGroups+" فوج · "+pageCount+" صفحات A4 · "+CARDS_PER_PAGE+" بطاقات/صفحة"+(needsReview?" · "+needsReview+" تحتاج مراجعة":"")+(loadErrors.length?" · تعذر تحميل "+loadErrors.length+" فوج":"");
    const pages=[];
-   for(let offset=0;offset<datasets.length;offset+=10){
-    const items= datasets.slice(offset,offset+10).map(row=>
-     '<section class="student-card-print-item" data-card-item="'+esc(row.student.id)+'">'+staffStudentPassMarkup(row)+(trialOnly?'<div class="student-card-print-actions"><button class="btn secondary" type="button" data-card-print-one="'+esc(row.student.id)+'">طباعة هذه البطاقة</button></div>':'<div class="student-card-print-actions"><button class="btn secondary" type="button" data-card-print-one="'+esc(row.student.id)+'">طباعة هذه البطاقة</button><button class="btn secondary" type="button" data-card-qr-tools="'+esc(row.student.id)+'">رموز الشيخ</button><button class="btn secondary" type="button" data-card-reissue="'+esc(row.student.id)+'">إعادة إصدار الرموز</button><button class="btn danger" type="button" data-card-revoke="'+esc(row.student.id)+'">إلغاء الرموز</button><div class="staff-card-qr-tools hidden" data-card-qr-panel="'+esc(row.student.id)+'"><div><strong>QR الملف الشخصي</strong>'+qrSvg(row.links?.profile||"",112)+'</div><div><strong>QR إضافة النقاط</strong>'+qrSvg(row.links?.add_points||"",112)+'</div><small>المسح يتطلب دخول الشيخ وصلاحيته على الفوج.</small></div></div>')+'</section>'
-    );
+   for(let offset=0;offset<datasets.length;offset+=CARDS_PER_PAGE){
+    const items=datasets.slice(offset,offset+CARDS_PER_PAGE).map(row=>{
+     const id=esc(row.student?.id||""),name=esc(row.student?.name||"الطالب");
+     if(row.error)return '<section class="student-card-print-item is-card-error" data-card-item="'+id+'"><div class="notice error"><strong>'+name+'</strong><br>'+esc(row.error)+'</div></section>';
+     return '<section class="student-card-print-item" data-card-item="'+id+'">'+staffStudentPassMarkup(row)+(trialOnly?'<div class="student-card-print-actions"><button class="btn secondary" type="button" data-card-print-one="'+id+'">طباعة هذه البطاقة</button></div>':'<div class="student-card-print-actions"><button class="btn secondary" type="button" data-card-print-one="'+id+'">طباعة هذه البطاقة</button><button class="btn secondary" type="button" data-card-qr-tools="'+id+'">رموز الشيخ</button><button class="btn secondary" type="button" data-card-reissue="'+id+'">إعادة إصدار الرموز</button><button class="btn danger" type="button" data-card-revoke="'+id+'">إلغاء الرموز</button>'+(row.warning?'<p class="muted small">'+esc(row.warning)+'</p>':'')+'<div class="staff-card-qr-tools hidden" data-card-qr-panel="'+id+'"><div><strong>QR الملف الشخصي</strong>'+qrSvg(row.links?.profile||"",112)+'</div><div><strong>QR إضافة النقاط</strong>'+qrSvg(row.links?.add_points||"",112)+'</div><small>المسح يتطلب دخول الشيخ وصلاحيته على الفوج.</small></div></div>')+'</section>';
+    });
 
-    pages.push('<section class="cards-print-page"><div class="cards-sheet-grid">'+items.join("")+'</div><span class="cards-print-page-number">صفحة '+(Math.floor(offset/10)+1)+' من '+pageCount+'</span></section>');
+    pages.push('<section class="cards-print-page"><div class="cards-sheet-grid">'+items.join("")+'</div><span class="cards-print-page-number">صفحة '+(Math.floor(offset/CARDS_PER_PAGE)+1)+' من '+pageCount+'</span></section>');
    }
    host.innerHTML=pages.join("")||'<div class="notice">لا توجد بطاقات في النطاق المحدد.</div>';
    host.querySelectorAll("[data-card-print-one]").forEach(btn=>btn.onclick=()=>{
-    document.body.dataset.print="card-one";document.body.dataset.printStudent=btn.dataset.cardPrintOne;host.querySelectorAll(".student-card-print-item").forEach(item=>item.classList.toggle("is-print-target",item.dataset.cardItem===btn.dataset.cardPrintOne));window.print();
+    printCardsIsolated("cards",cardsPrintSections(host,btn.dataset.cardPrintOne));
    });
    host.querySelectorAll("[data-card-reissue]").forEach(btn=>btn.onclick=async()=>{
     btn.disabled=true;
@@ -2370,8 +2427,7 @@ async function staffCardsPage(v){
  $("#cards-trial")?.addEventListener("click",()=>{trialOnly=true;loadCards()});
  $("#cards-all")?.addEventListener("click",()=>{trialOnly=false;loadCards()});
  $("#cards-group")?.addEventListener("change",e=>{S.cardsGroupId=e.target.value;loadCards()});
- $("#cards-print")?.addEventListener("click",()=>{document.body.dataset.print="cards";window.print()});
- window.addEventListener("afterprint",()=>{delete document.body.dataset.print;delete document.body.dataset.printStudent;document.querySelectorAll(".student-card-print-item.is-print-target").forEach(item=>item.classList.remove("is-print-target"))});
+ $("#cards-print")?.addEventListener("click",()=>printCardsIsolated("cards",cardsPrintSections($("#cards-sheet"))));
  await loadCards();
 }
 
