@@ -15,7 +15,7 @@
 3. **بناء ونشر الأكاديمية**:
    `npm run prepare:assets && npx wrangler deploy`
 4. **إنشاء مشروع Pages للتيسير** (بموافقة المالك) ونشرها:
-   `npx wrangler pages deploy deploy/taysir/site --project-name=at-taysir`
+   `npx wrangler pages deploy deploy/taysir/site --project-name=a-taysir`
    ثم التأكد من `https://a-taysir.pages.dev/` واستجابة HTTP 200، وتحديث `TAYSIR_URL` في `deploy/cloudflare/site/app.js` إن اختلف النطاق، ثم `npm run prepare:assets && npx wrangler deploy` مرة ثانية.
 5. **فحص دخان (smoke test) بعد النشر** (10 دقائق على هاتف حقيقي):
    - فتح التيسير كمعاين: الخط والمتجهات والتنقل.
