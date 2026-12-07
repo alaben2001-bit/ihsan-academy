@@ -40,6 +40,15 @@ async function visibleAccounts() {
   return (body.result || []).map((account) => ({ id: account.id, name: account.name }));
 }
 
+async function d1Databases(account) {
+  try {
+    const body = await api(`/accounts/${account}/d1/database?per_page=100`);
+    return { databases: (body.result || []).map((item) => ({ id: item.id || item.uuid || item.database_id || "", name: item.name })) };
+  } catch (error) {
+    return { error: error.message, databases: [] };
+  }
+}
+
 async function query(account, sql) {
   const body = await api(`/accounts/${account}/d1/database/${DATABASE_ID}/query`, {
     method: "POST",
@@ -63,18 +72,43 @@ const SUMMARY_SQL = `SELECT
      AND (json_extract(r.payload_json,'$.id') IS NOT r.student_id
        OR json_extract(r.payload_json,'$.student_id') IS NOT r.student_id)) AS records_with_identity_mismatch`;
 
-const NAMED_SQL = `SELECT s.id, s.display_name, COALESCE(g.name,'') AS group_name, s.active
-  FROM students s LEFT JOIN groups g ON g.id=s.group_id
+const NAMED_SQL = `SELECT s.id, s.display_name, s.active,
+       COALESCE(g.name,'') AS group_name,
+       COALESCE(sc.name,'') AS school_name,
+       (SELECT COUNT(*) FROM academy_records r
+         WHERE r.collection='student_cards'
+           AND (r.id=s.id OR r.student_id=s.id)) AS card_records,
+       (SELECT MAX(r.id) FROM academy_records r
+         WHERE r.collection='student_cards' AND r.student_id=s.id AND r.id=s.id) AS canonical_card_id,
+       (SELECT MAX(r.id) FROM academy_records r
+         WHERE r.collection='student_cards' AND r.student_id=s.id AND r.id<>s.id) AS extra_card_id
+  FROM students s
+  LEFT JOIN groups g ON g.id=s.group_id
+  LEFT JOIN quran_schools sc ON sc.id=g.school_id
   WHERE s.display_name LIKE '%هب الريح%'
      OR s.display_name LIKE '%عبد اللطيف%'
-     OR s.display_name LIKE '%أنس محنان%'
+     OR s.display_name LIKE '%محنان%'
   ORDER BY s.display_name LIMIT 20`;
 
 async function main() {
   const accounts = await visibleAccounts();
   if (!accounts.length) throw new Error("لا يرى التوكن أي حساب؛ تحقق من صلاحياته أو مرّر CLOUDFLARE_ACCOUNT_ID.");
   let used = null, summary = null, named = null, lastError = null;
+  const diagnostics = [];
   for (const account of accounts) {
+    const listing = await d1Databases(account.id);
+    const targetVisible = listing.databases.some((item) => item.id === DATABASE_ID);
+    diagnostics.push({
+      account_id: account.id,
+      account_name: account.name,
+      target_database_visible: targetVisible,
+      database_listing_error: listing.error || null,
+      databases: listing.databases
+    });
+    if (!targetVisible) {
+      lastError = new Error("قاعدة الهدف " + DATABASE_ID + " غير ظاهرة ضمن قواعد D1 لهذا الحساب.");
+      continue;
+    }
     try {
       summary = (await query(account.id, SUMMARY_SQL))[0] || {};
       named = await query(account.id, NAMED_SQL);
@@ -85,12 +119,17 @@ async function main() {
     }
   }
   if (!used) {
-    const seen = accounts.map((account) => account.name + " (" + account.id + ")").join(", ") || "لا شيء";
-    throw new Error((lastError?.message || "تعذر الاستعلام.") + " | الحسابات التي يراها التوكن: " + seen);
+    const detail = diagnostics.map((item) =>
+      item.account_name + " (" + item.account_id + ") target=" + item.target_database_visible +
+      " databases=[" + item.databases.map((db) => db.name + " (" + db.id + ")").join(", ") + "]" +
+      (item.database_listing_error ? " error=" + item.database_listing_error : "")
+    ).join(" | ");
+    throw new Error((lastError?.message || "تعذر الاستعلام.") + " | " + detail);
   }
   console.log(JSON.stringify({
     read_only: true,
     database_id: DATABASE_ID,
+    database_visible: true,
     account_checked: used,
     summary,
     named_students: named
