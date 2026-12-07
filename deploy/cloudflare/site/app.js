@@ -1287,14 +1287,15 @@ function storeTermsMarkup(summary){
 function storeGoalId(){try{return localStorage.getItem("ihsan_store_goal")||""}catch{return ""}}
 function setStoreGoalId(id){try{if(id)localStorage.setItem("ihsan_store_goal",String(id));else localStorage.removeItem("ihsan_store_goal")}catch{}}
 function storeCategoryOf(item){
- const name=String(item?.name||"");
- const hay=name+" "+String(item?.description||"");
- if(/مصحف|قرآن|جزء|تفسير|سورة/.test(hay)) return {id:"quran",name:"القرآن والكتب",icon:"📖"};
- if(/سماع|سماعة|إلكترون|شاحن|جهاز|ساعة/.test(hay)) return {id:"tech",name:"إلكترونيات",icon:"🎧"};
- if(/قسيم|بطاقة|قسيمة|كوبون|هدية/.test(hay)) return {id:"gift",name:"قسائم وهدايا",icon:"🎫"};
- if(/حقيبة|قلم|دفتر|مكتبي|أدوات/.test(hay)) return {id:"tools",name:"مستلزمات",icon:"🎒"};
+ const hay=String(item?.name||"")+" "+String(item?.description||"");
+ // تصنيفات المتجر تحفظ التقسيم المعتمد في ملف واجهة المتجر الأصلي.
+ if(/مصحف|قرآن|جزء|تفسير|سورة|تجويد/.test(hay)) return {id:"quran",name:"مصحف وعلومه",icon:"📖"};
+ if(/إلكترون|الكترون|سماعة|سماع|شاحن|جهاز|ساعة|مصباح|إضاءة/.test(hay)) return {id:"electronics",name:"إلكترونيات وإكسسوارات",icon:"🎧"};
+ if(/رياضة|كرة|رياضي|ترفيه|نادي/.test(hay)) return {id:"sports",name:"رياضة وترفيه",icon:"🏆"};
+ if(/قرطاسية|دفتر|قلم|كتاب|كتب|مكتبة|مستلزمات الدراسة/.test(hay)) return {id:"stationery",name:"قرطاسية وكتب",icon:"📓"};
+ if(/رحلة|قسيم|بطاقة|كوبون|تذكرة|مقاعد/.test(hay)) return {id:"trips",name:"رحلات وقسائم",icon:"🎟️"};
  const icon=String(item?.icon||"🎁").trim()||"🎁";
- return {id:"cat-"+icon,name:"مكافآت",icon};
+ return {id:"other",name:"مكافآت أخرى",icon};
 }
 function storeStudentMarkup(store,summary,redemptions){
  const items=(store?.items||[]).filter(item=>Number(item.active)!==0);
