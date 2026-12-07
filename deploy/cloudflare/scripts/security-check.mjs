@@ -727,3 +727,29 @@ assert.match(taysirRobots, /Sitemap: https:\/\/a-taysir\.pages\.dev\/sitemap\.xm
 assert.match(taysirSitemap, /<loc>https:\/\/a-taysir\.pages\.dev\//, "the sitemap must list the canonical Taysir homepage");
 assert.doesNotMatch(taysirSitemap, /at-taysir\.alaben2001\.workers\.dev/, "the sitemap must not list the historical workers.dev URL");
 
+
+// P0 trust bundle: the store must stay usable after re-renders, approved
+// requests must be fulfillable, students must be able to cancel, and the
+// student Quran tab must keep its honest label and journey task.
+assert.match(app, /grid\.addEventListener\("click",async e=>\{/, "store redeem clicks must be delegated on the grid");
+assert.doesNotMatch(app, /document\.querySelectorAll\("\[data-redeem\]"\).forEach/, "the old one-time global redeem binding must be removed");
+assert.match(app, /data-store-cancel=/, "pending store requests must offer student cancellation");
+assert.match(app, /\/store\/redemptions\/"\+encodeURIComponent\(btn\.dataset\.storeCancel\)\+"\/cancel/, "student cancellation must call the cancel endpoint");
+assert.match(app, /canFulfill=canManage&&r\.status==="approved"/, "approved store requests must stay fulfillable in the UI");
+assert.match(app, /id="store-modal-note"/, "the redeem modal must collect an optional student note");
+assert.match(app, /item_id:p\.id,note,request_id/, "the redeem request must send the student note");
+assert.match(app, /quran:"القرآن"/, "the student Quran tab must be labelled Quran");
+assert.doesNotMatch(app, /quran:"المتابعة"/, "the student Quran tab must not be labelled follow-up");
+assert.match(app, /function journeyStageMarkup\(data, store\) \{\n  if \(!data\) return "";\n  if \(data\.status === "applied"\) return journeyStatusMarkup\(data\);/, "an approved journey must keep the start-task action");
+
+assert.ok(backend.includes("redemptionCancelMatch") && backend.includes("path.match(/^\\/api\\/store\\/redemptions\\/"), "the student cancel route must be parsed");
+assert.match(backend, /rateLimit\(env,"store-cancel",user\.student_id,30,600\)/, "student cancellation must be rate limited");
+assert.match(backend, /if\(row\.student_id!==user\.student_id\)return fail\(403/, "students may cancel only their own requests");
+assert.match(backend, /UPDATE store_redemptions SET status='cancelled'[^`]*status='pending'/, "cancellation must be conditional on a still-pending request");
+assert.match(backend, /reversal_reason=\? WHERE id=\? AND reversed_at IS NULL/, "cancellation must reverse the debit event once");
+assert.match(backend, /if\(item&&item\.stock!==null\)await env\.DB\.prepare\("UPDATE store_items SET stock=stock\+1/, "cancellation must return finite stock");
+assert.match(backend, /export function mergeQuranProgressRows/, "daily Quran rows must be merged on the read side");
+assert.match(backend, /export function quranDailyAsProgressRow/, "daily Quran rows must be adapted without rewriting records");
+assert.match(backend, /if\(user\.role==="student"\).*quranProgressWithDaily\(env,\{studentId\}\)/, "student Quran progress must include approved daily rows");
+assert.match(backend, /records\(env,"attendance"," AND group_id=\?",\[user\.group_id\]\),quranProgressWithDaily\(env,\{studentId:user\.student_id\}\)/, "home gamification must read merged Quran progress");
+assert.match(backend, /quranDailyProgressRows\(env,\{groupId:scopeAll\?"":groupId\}\)/, "group ranking must read approved daily Quran rows");

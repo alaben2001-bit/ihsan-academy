@@ -970,7 +970,7 @@ function mobilePrimaryItems(){
 function mobilePrimaryLabel(id,fallback){
  const role=S.user?.role||"";
  if(role==="student"){
-  const labels={home:"الرئيسية",quran:"المتابعة",leaderboard:"الترتيب",tasks:"مهامي",points:"النقاط"};
+  const labels={home:"الرئيسية",quran:"القرآن",leaderboard:"الترتيب",tasks:"مهامي",points:"النقاط"};
   return labels[id]||fallback;
  }
  const labels={students:"الطلاب",effort:"المتابعة","effort-ranking":"الترتيب",home:"الرئيسية"};
@@ -1342,14 +1342,14 @@ function storeStudentMarkup(store,summary,redemptions){
   html+='<div class="store-orders-list">'+myOrders.map(o=>{
    const status=String(o.status||"pending");
    const code=String(o.id||"").slice(-8).toUpperCase()||"—";
-   return '<article class="store-order-card"><div class="store-order-main"><div class="store-order-top"><span class="store-order-code">#'+esc(code)+'</span><span class="store-status store-status-'+esc(status)+'">'+esc(pointsStatusLabel(status))+'</span></div><strong>'+esc(o.item_name||"مكافأة")+'</strong><small class="muted">التكلفة: '+Number(o.cost||0)+' نقطة · '+pointsDate(o.requested_at)+'</small>'+(o.decision_note?'<small class="muted">ملاحظة: '+esc(o.decision_note)+'</small>':'')+'</div><div class="store-order-actions">'+(status!=="cancelled"&&status!=="rejected"?'<button class="btn secondary" type="button" data-store-receipt="'+esc(o.id)+'" data-receipt-name="'+esc(o.item_name||"")+'" data-receipt-code="'+esc(code)+'" data-receipt-date="'+esc(pointsDate(o.requested_at))+'">تذكرة الاستلام</button>':'')+'<span class="pill">'+Number(o.cost||0)+' نقطة</span></div></article>';
+   return '<article class="store-order-card"><div class="store-order-main"><div class="store-order-top"><span class="store-order-code">#'+esc(code)+'</span><span class="store-status store-status-'+esc(status)+'">'+esc(pointsStatusLabel(status))+'</span></div><strong>'+esc(o.item_name||"مكافأة")+'</strong><small class="muted">التكلفة: '+Number(o.cost||0)+' نقطة · '+pointsDate(o.requested_at)+'</small>'+(o.note?'<small class="muted">ملاحظتي: '+esc(o.note)+'</small>':'')+(o.decision_note?'<small class="muted">ملاحظة: '+esc(o.decision_note)+'</small>':'')+'</div><div class="store-order-actions">'+(status!=="cancelled"&&status!=="rejected"?'<button class="btn secondary" type="button" data-store-receipt="'+esc(o.id)+'" data-receipt-name="'+esc(o.item_name||"")+'" data-receipt-code="'+esc(code)+'" data-receipt-date="'+esc(pointsDate(o.requested_at))+'">تذكرة الاستلام</button>':'')+(status==="pending"?'<button class="btn danger" type="button" data-store-cancel="'+esc(o.id)+'">إلغاء الطلب</button>':'')+'<span class="pill">'+Number(o.cost||0)+' نقطة</span></div></article>';
   }).join("")+'</div>';
  }
  html+='</div>';
 
  html+=storeTermsMarkup(summary);
  // modals
- html+='<div id="store-modal" class="store-modal" hidden><div class="store-modal-card" role="dialog" aria-modal="true" aria-labelledby="store-modal-title"><div class="store-modal-head"><div><span class="eyebrow" id="store-modal-cat"></span><h3 id="store-modal-title" style="margin:4px 0 0"></h3></div><button type="button" class="btn secondary store-modal-close" id="store-modal-close" aria-label="إغلاق">✕</button></div><div id="store-modal-media" class="store-modal-media"></div><p id="store-modal-desc" class="muted" style="line-height:1.9;margin:0"></p><div class="store-modal-meta"><div><small class="muted">التكلفة</small><strong id="store-modal-cost" class="store-cost"></strong></div><div><small class="muted">المتوفر</small><strong id="store-modal-stock"></strong></div></div><div class="store-modal-actions"><button type="button" class="btn" id="store-modal-redeem">تأكيد الاستبدال</button><button type="button" class="btn secondary" id="store-modal-goal">تعيين كهدف</button></div></div></div>';
+ html+='<div id="store-modal" class="store-modal" hidden><div class="store-modal-card" role="dialog" aria-modal="true" aria-labelledby="store-modal-title"><div class="store-modal-head"><div><span class="eyebrow" id="store-modal-cat"></span><h3 id="store-modal-title" style="margin:4px 0 0"></h3></div><button type="button" class="btn secondary store-modal-close" id="store-modal-close" aria-label="إغلاق">✕</button></div><div id="store-modal-media" class="store-modal-media"></div><p id="store-modal-desc" class="muted" style="line-height:1.9;margin:0"></p><label class="field">ملاحظة للشيخ (اختيارية)<textarea id="store-modal-note" maxlength="300" rows="2" placeholder="مثال: أفضّل استلامها يوم السبت"></textarea></label><div class="store-modal-meta"><div><small class="muted">التكلفة</small><strong id="store-modal-cost" class="store-cost"></strong></div><div><small class="muted">المتوفر</small><strong id="store-modal-stock"></strong></div></div><div class="store-modal-actions"><button type="button" class="btn" id="store-modal-redeem">تأكيد الاستبدال</button><button type="button" class="btn secondary" id="store-modal-goal">تعيين كهدف</button></div></div></div>';
  html+='<div id="store-receipt-modal" class="store-modal" hidden><div class="store-modal-card store-receipt-card" role="dialog" aria-modal="true" aria-labelledby="store-receipt-title"><div class="store-modal-head"><div><span class="eyebrow">تذكرة استلام مكافأة</span><h3 id="store-receipt-title" style="margin:4px 0 0">إيصال الاستلام</h3></div><button type="button" class="btn secondary store-modal-close" id="store-receipt-close" aria-label="إغلاق">✕</button></div><div class="store-receipt-qr" id="store-receipt-qr"></div><div class="store-receipt-info"><strong id="store-receipt-code"></strong><p id="store-receipt-name" class="muted" style="margin:4px 0"></p><small id="store-receipt-date" class="muted"></small></div><p class="muted small" style="text-align:center;margin:0">أبرز هذا الرمز للمشرف أو الشيخ عند استلام جائزتك. الرمز للعرض فقط ويتطابق مع مرجع الطلب.</p></div></div>';
  html+='</section>';
  return html;
@@ -1404,10 +1404,11 @@ async function pointsPage(v){
  const rules=S.user.role==="admin"?await api("/points/rules"):[];
  const redemptionRows=(redemptions||[]).map(r=>{
   const canDecide=canManage&&r.status==="pending";
+  const canFulfill=canManage&&r.status==="approved";
   const noteInput=canDecide?'<input data-decision-note="'+esc(r.id)+'" placeholder="ملاحظة القرار (إلزامية للرفض)" maxlength="500" style="margin-top:6px">':"";
-  const buttons=canDecide?'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn secondary" type="button" data-decision="approved" data-redemption="'+esc(r.id)+'">اعتماد</button><button class="btn" type="button" data-decision="fulfilled" data-redemption="'+esc(r.id)+'">تنفيذ</button><button class="btn danger" type="button" data-decision="rejected" data-redemption="'+esc(r.id)+'">رفض</button></div>':"";
+  const buttons=canDecide?'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn secondary" type="button" data-decision="approved" data-redemption="'+esc(r.id)+'">اعتماد</button><button class="btn" type="button" data-decision="fulfilled" data-redemption="'+esc(r.id)+'">تنفيذ</button><button class="btn danger" type="button" data-decision="rejected" data-redemption="'+esc(r.id)+'">رفض</button></div>':canFulfill?'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" data-decision="fulfilled" data-redemption="'+esc(r.id)+'">تنفيذ</button></div>':"";
   const status=String(r.status||"pending");
-  return '<div class="store-order-card"><div class="store-order-main"><div class="store-order-top"><span class="store-status store-status-'+esc(status)+'">'+esc(pointsStatusLabel(status))+'</span><span class="pill">'+Number(r.cost)+' نقطة</span></div><strong>'+esc(r.item_name)+'</strong><small class="muted">'+esc(r.display_name||"")+' · '+pointsDate(r.requested_at)+(r.decision_note?' · ملاحظة: '+esc(r.decision_note):"")+'</small>'+noteInput+'</div>'+buttons+'</div>';
+  return '<div class="store-order-card"><div class="store-order-main"><div class="store-order-top"><span class="store-status store-status-'+esc(status)+'">'+esc(pointsStatusLabel(status))+'</span><span class="pill">'+Number(r.cost)+' نقطة</span></div><strong>'+esc(r.item_name)+'</strong><small class="muted">'+esc(r.display_name||"")+' · '+pointsDate(r.requested_at)+(r.note?' · ملاحظة الطالب: '+esc(r.note):"")+(r.decision_note?' · ملاحظة القرار: '+esc(r.decision_note):"")+'</small>'+noteInput+'</div>'+buttons+'</div>';
  }).join("");
  const eventRows=(summary.recent||[]).map(e=>'<div class="list-row"><div><strong>'+esc(e.reason||e.event_type)+'</strong><small>'+esc(e.kind_label)+' · '+pointsDate(e.created_at)+(e.reversed?' · معكوسة: '+esc(e.reversal_reason||""):"")+'</small></div><div style="display:flex;gap:8px;align-items:center"><span class="pill">'+(Number(e.points)>0?"+":"")+Number(e.points)+'</span>'+(S.user.role==="admin"&&!e.reversed&&e.event_type!=="store_redemption"?'<button class="btn secondary" type="button" data-reverse="'+esc(e.id)+'">عكس</button>':"")+'</div></div>').join("");
  let html=head("النقاط والمتجر",isStudent?"رصيدك وسجل حركاتك وطلبات الصرف.":"متابعة نقاط الطالب وإدارة المتجر وقواعد المنح.");
@@ -1438,6 +1439,14 @@ async function pointsPage(v){
  }
  v.innerHTML=html;
  $("#points-student-select")?.addEventListener("change",e=>{S.pointsStudentId=e.target.value;pointsPage(v)});
+
+ // إلغاء الطالب طلب الصرف قبل القرار: يعيد الرصيد والمخزون من جهة الخادم.
+ v.querySelectorAll("[data-store-cancel]").forEach(btn=>btn.onclick=async()=>{
+  if(!confirm("إلغاء طلب الصرف وإعادة رصيده ومخزونه؟"))return;
+  btn.disabled=true;
+  try{await api("/store/redemptions/"+encodeURIComponent(btn.dataset.storeCancel)+"/cancel",{method:"POST",body:JSON.stringify({})});toast("أُلغي الطلب وأُعيد رصيده");await pointsPage(v)}
+  catch(error){btn.disabled=false;toast(error.message,true)}
+ });
 
  // student store v2: filters + product details + goal + receipt
  const grid=$("#store-grid");
@@ -1515,6 +1524,7 @@ async function pointsPage(v){
    $("#store-modal-cat").textContent=cat.icon+" "+cat.name;
    $("#store-modal-title").textContent=p.name||"مكافأة";
    $("#store-modal-desc").textContent=p.description||"مكافأة معتمدة لطلاب أكاديمية الإحسان.";
+   const noteField=$("#store-modal-note"); if(noteField) noteField.value="";
    $("#store-modal-cost").textContent=Number(p.cost)+" نقطة";
    $("#store-modal-stock").textContent=state.stock===null?"غير محدود":(state.stock+" قطعة");
    const media=$("#store-modal-media"); if(media) media.innerHTML=storeItemImage(p);
@@ -1522,7 +1532,7 @@ async function pointsPage(v){
    const canRedeem=!state.soldOut && !state.maxed && state.missing===0;
    rBtn.disabled=!canRedeem;
    rBtn.textContent=state.soldOut?"نفدت الكمية":state.maxed?"بلغت الحد الأقصى":canRedeem?"تأكيد الاستبدال":"رصيدك لا يكفي الآن";
-   rBtn.onclick=async()=>{ if(rBtn.disabled) return; rBtn.disabled=true; rBtn.textContent="جارٍ تنفيذ الطلب..."; try{const result=await api("/store/redeem",{method:"POST",body:JSON.stringify({item_id:p.id,request_id:(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())})}); closeModal(); toast("تم إرسال طلب الصرف. الرصيد المتبقي: "+result.balance); await pointsPage(v);}catch(err){rBtn.disabled=false; rBtn.textContent="تأكيد الاستبدال"; toast(err.message,true);} };
+   rBtn.onclick=async()=>{ if(rBtn.disabled) return; rBtn.disabled=true; rBtn.textContent="جارٍ تنفيذ الطلب..."; try{const note=($("#store-modal-note")?.value||"").trim();const result=await api("/store/redeem",{method:"POST",body:JSON.stringify({item_id:p.id,note,request_id:(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())})}); closeModal(); toast("تم إرسال طلب الصرف. الرصيد المتبقي: "+result.balance); await pointsPage(v);}catch(err){rBtn.disabled=false; rBtn.textContent="تأكيد الاستبدال"; toast(err.message,true);} };
    const gBtn=$("#store-modal-goal"); gBtn.textContent=storeGoalId()===String(p.id)?"إزالة من الهدف":"تعيين كهدف";
    gBtn.onclick=()=>{ if(storeGoalId()===String(p.id)) setStoreGoalId(""); else setStoreGoalId(p.id); closeModal(); pointsPage(v); };
    modal.hidden=false;
@@ -1535,6 +1545,18 @@ async function pointsPage(v){
    if(e.key!=="Enter"&&e.key!==" ") return;
    const open=e.target.closest("[data-store-open]");
    if(open && !e.target.closest("[data-redeem]") && !e.target.closest("[data-store-goal]")){ e.preventDefault(); openModal(open.dataset.storeOpen); }
+  });
+  // تفويض الاستبدال على الشبكة نفسها: يبقى الزر يعمل بعد كل بحث/تصفية/فرز
+  // يعيد رسم البطاقات، بلا ربط عام يتكرر أو يتوقف بعد أول تحديث.
+  grid.addEventListener("click",async e=>{
+   const btn=e.target.closest("[data-redeem]");
+   if(!btn||btn.disabled) return;
+   btn.disabled=true;
+   try{
+    const result=await api("/store/redeem",{method:"POST",body:JSON.stringify({item_id:btn.dataset.redeem,request_id:(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())})});
+    toast("تم إرسال طلب الصرف. الرصيد المتبقي: "+result.balance);
+    await pointsPage(v);
+   }catch(error){btn.disabled=false;toast(error.message,true)}
   });
 
   // receipt modal (QR image)
@@ -1555,7 +1577,6 @@ async function pointsPage(v){
   });
  }
 
- document.querySelectorAll("[data-redeem]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{const result=await api("/store/redeem",{method:"POST",body:JSON.stringify({item_id:btn.dataset.redeem,request_id:(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())})});toast("تم إرسال طلب الصرف. الرصيد المتبقي: "+result.balance);await pointsPage(v)}catch(error){btn.disabled=false;toast(error.message,true)}});
  document.querySelectorAll("[data-decision]").forEach(btn=>btn.onclick=async()=>{
   const redemptionId=btn.dataset.redemption,decision=btn.dataset.decision;
   const noteInput=document.querySelector('[data-decision-note="'+redemptionId+'"]');
@@ -2062,7 +2083,6 @@ function journeyStatusMarkup(data) {
 }
 function journeyStageMarkup(data, store) {
   if (!data) return "";
-  if (data.status === "applied" && data.approval_status === "approved") return "";
   if (data.status === "applied") return journeyStatusMarkup(data);
   if (data.complete && data.recommendation) return journeyReviewMarkup(data, { variant: data.recommendation.recommended_variant });
   return journeyIntroMarkup(data, store);
