@@ -16,7 +16,7 @@ npx wrangler deploy
 # 3) ترحيل 0009 على الإنتاج — عبر زر «تطبيق الترحيل 0009 الآن» في صفحة «فحص النظام» (أنت مدير، فقط تأكد من التأكيد)
 
 # 4) إنشاء ونشر بوابة التيسير
-npx wrangler pages deploy ../taysir/site --project-name=at-taysir
+npx wrangler pages deploy ../taysir/site --project-name=a-taysir
 ```
 
 ## أ. أو: اعطني API Token بصلاحية Workers/Pages/D1 على هذا الحاسوب
@@ -34,4 +34,4 @@ npx wrangler pages deploy ../taysir/site --project-name=at-taysir
 - ❌ لم تُنشر التيسير ولا الأكاديمية بعد (لا تملك حسابي — لا يمكنني النشر بدونك).
 - ⚠️ النسخة الاحتياطية أمر إلزامي قبل أي `--remote` أو before-deploy migration.
 
-> ملاحظة: **بمجرد حصولك على الحساب**، إن تعذر إنشاء موقع at-taysir بنفس الاسم، أنشئ المشروع يدويًا من لوحة Cloudflare (Pages → Create → Direct Upload → ارفع `deploy/taysir/site`)، ثم حدّث رابط `TAYSIR_URL` في `src/` إن اختلف النطاق.
+> ملاحظة: **بمجرد حصولك على الحساب**، إن تعذر إنشاء موقع a-taysir بنفس الاسم، أنشئ المشروع يدويًا من لوحة Cloudflare (Pages → Create → Direct Upload → ارفع `deploy/taysir/site`)، ثم حدّث رابط `TAYSIR_URL` في `src/` إن اختلف النطاق.
