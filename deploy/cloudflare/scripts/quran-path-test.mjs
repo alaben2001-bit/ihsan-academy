@@ -200,6 +200,25 @@ async function main() {
   const wardStreak = (streakView.data?.streaks || []).find(row => row.activity === "ward");
   const fiveDayBadge = (streakView.data?.badges || []).find(row => row.activity === "ward" && Number(row.milestone_days) === 5);
   check("student sees a five-day ward streak and badge", streakView.status === 200 && wardStreak?.current_days === 5 && fiveDayBadge?.points_awarded === 0, JSON.stringify(streakView.data));
+
+  // Home indicators, badges, missions and ranking must read the approved daily
+  // path too. Add two older ward days so seven distinct approved days exist.
+  for (const offset of [-6, -5]) {
+    const oldWard = await call("/api/quran/daily", { method: "POST", token: studentA.token, body: { kind: "ward", day: academyDate(offset), amount: 1, unit: "حزب" } });
+    check("student logs an older ward day " + offset, oldWard.status === 201, JSON.stringify(oldWard.data));
+  }
+  const homeGamification = await call("/api/gamification", { token: studentA.token });
+  const homeBadges = homeGamification.data?.badges || [];
+  check("home counts seven approved daily Quran days from hifz and ward", homeGamification.status === 200 && Number(homeGamification.data?.stats?.quran_days) === 7, JSON.stringify(homeGamification.data?.stats));
+  check("home unlocks the steady badge from daily Quran work", homeBadges.some(row => row.id === "first-step") && homeBadges.some(row => row.id === "steady"), JSON.stringify(homeBadges));
+  const mergedStudentProgress = await call("/api/quran/progress", { token: studentA.token });
+  const todayMemorization = (mergedStudentProgress.data || []).filter(row => row.date === today && row.activity === "memorization");
+  check("student Quran progress merges daily rows without duplicating the same work", mergedStudentProgress.status === 200 && mergedStudentProgress.data.some(row => row.source === "quran_daily") && new Set(todayMemorization.map(row => row.id)).size === 1, JSON.stringify((mergedStudentProgress.data || []).slice(0, 8)));
+  const homeMissions = await call("/api/missions", { token: studentA.token });
+  check("home missions count approved daily Quran entries", homeMissions.status === 200 && Number(homeMissions.data?.stats?.quran_entries) >= 7 && homeMissions.data?.today === today, JSON.stringify(homeMissions.data?.stats));
+  const groupBoard = await call("/api/leaderboard", { token: studentA.token });
+  const selfBoard = (groupBoard.data || []).find(row => row.is_self);
+  check("group ranking includes approved daily Quran records", groupBoard.status === 200 && Number(selfBoard?.quran_records) >= 7, JSON.stringify(selfBoard));
   // Exercise the real 30-point Fajr ledger over four consecutive days.
   const fajrDays = [];
   for (const offset of [-5, -4, -3]) {

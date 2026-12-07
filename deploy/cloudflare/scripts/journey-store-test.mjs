@@ -347,6 +347,26 @@ async function main() {
   const refundRow = (refundCatalog.data?.items || []).find(item => item.id === refundItemId);
   check("rejection restores the item stock", Number(refundRow?.stock) === 2 && Number(refundRow?.used) === 0, JSON.stringify(refundRow));
 
+  // 6b) Student cancellation: owner only, pending only, refunds exactly once
+  const redeemB2 = await call("/api/store/redeem", { method: "POST", token: studentB.token, body: { item_id: refundItemId, note: "ملاحظة إلغاء" } });
+  check("second student requests the reward again for cancellation", redeemB2.status === 201 && redeemB2.data?.redemption?.status === "pending", JSON.stringify(redeemB2.data));
+  const cancelId = redeemB2.data?.redemption?.id;
+  const notesSeen = await call("/api/store/redemptions", { token: studentB.token });
+  check("student reads back their own note on the request", (notesSeen.data || []).some(row => row.id === cancelId && row.note === "ملاحظة إلغاء"), JSON.stringify(notesSeen.data));
+  const cancelOther = await call("/api/store/redemptions/" + encodeURIComponent(cancelId) + "/cancel", { method: "POST", token: studentA.token, body: {} });
+  check("another student cannot cancel someone else's request", cancelOther.status === 403, JSON.stringify(cancelOther.data));
+  const cancelPending = await call("/api/store/redemptions/" + encodeURIComponent(cancelId) + "/cancel", { method: "POST", token: studentB.token, body: {} });
+  check("student cancels their own pending request", cancelPending.status === 200 && cancelPending.data?.status === "cancelled", JSON.stringify(cancelPending.data));
+  const cancelAgain = await call("/api/store/redemptions/" + encodeURIComponent(cancelId) + "/cancel", { method: "POST", token: studentB.token, body: {} });
+  check("repeating the cancellation is idempotent", cancelAgain.status === 200 && cancelAgain.data?.already === true, JSON.stringify(cancelAgain.data));
+  const balanceAfterCancel = await call("/api/points/summary", { token: studentB.token });
+  check("cancellation returns the reserved store balance", Number(balanceAfterCancel.data?.totals?.store) === 20, JSON.stringify(balanceAfterCancel.data?.totals));
+  const stockAfterCancel = await call("/api/store/items", { token: studentB.token });
+  const cancelRow = (stockAfterCancel.data?.items || []).find(item => item.id === refundItemId);
+  check("cancellation restores stock and frees the per-student limit", Number(cancelRow?.stock) === 2 && Number(cancelRow?.used) === 0, JSON.stringify(cancelRow));
+  const cancelFulfilled = await call("/api/store/redemptions/" + encodeURIComponent(redemptionId) + "/cancel", { method: "POST", token: studentA.token, body: {} });
+  check("a fulfilled request cannot be cancelled", cancelFulfilled.status === 409, JSON.stringify(cancelFulfilled.data));
+
   // 7) Admin edit/hide lifecycle and student visibility
   const edit = await call("/api/store/items", { method: "POST", token: admin, body: { id: affordableId, name: "مصحف اختبار معدل " + RUN, description: "تعديل اختبار", cost: 30, stock: 5, max_per_student: 2, active: true, icon: "📖", sort_order: 1 } });
   check("admin edits an existing store item in place", edit.status === 200 && Number(edit.data?.item?.cost) === 30 && Number(edit.data?.item?.stock) === 5, JSON.stringify(edit.data));

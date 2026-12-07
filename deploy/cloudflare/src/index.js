@@ -654,7 +654,7 @@ async function studentMissionFacts(env, studentId) {
   const today = academyDate();
   const [attendanceRows, quranRows, readingRows, challenge, totals] = await Promise.all([
     records(env, "attendance", " AND student_id=?", [studentId]),
-    records(env, "quran_progress", " AND student_id=?", [studentId]),
+    quranProgressWithDaily(env, { studentId }),
     records(env, "reading_log", " AND student_id=?", [studentId]),
     env.DB.prepare("SELECT COUNT(*) AS n FROM point_events WHERE student_id=? AND event_type='daily_challenge' AND awarded_date=? AND reversed_at IS NULL").bind(studentId, today).first(),
     pointsTotals(env, studentId)
@@ -1381,6 +1381,80 @@ const QURAN_WARD = { 1: "حزب واحد", 2: "حزبان", 4: "أربعة أح�
 const QURAN_KIND_LABELS = { hifz: "الحفظ الجديد", thabit: "التثبيت", ward: "الورد" };
 const QURAN_MAKEUP_REASONS = { shortcoming: "تقصير", interruption: "انقطاع", incapacity: "عجز عن الإنجاز", circumstance: "ظرف يحتاج إلى معالجة" };
 const QURAN_RUBRIC = { accuracy: 50, steady: 20, flow: 15, time: 15 };
+
+// ---------------------------------------------------------------------------
+// توحيد قراءة مسار القرآن بلا ترحيل أو إعادة كتابة للسجلات:
+// مسار الورد اليومي يكتب في جدول quran_daily، بينما الصفحة الرئيسية والترتيب
+// والأوسمة والمهام تقرأ مجموعة quran_progress. ندمج على مستوى القراءة فقط،
+// ونُبقي سجل quran_progress هو الأصل عند وجود نفس اليوم والنوع حتى لا يتكرر
+// الإنجاز ولا يتغير أي سجل قديم أو نسخة احتياطية.
+// ---------------------------------------------------------------------------
+const QURAN_DAILY_ACTIVITY = { hifz: "memorization", thabit: "revision", ward: "recitation" };
+const QURAN_ACTIVITY_DAILY_KIND = { memorization: "hifz", revision: "thabit", recitation: "ward" };
+export function quranDailyAsProgressRow(row) {
+  const kind = String(row?.kind || "");
+  const activity = QURAN_DAILY_ACTIVITY[kind] || "recitation";
+  const amount = Number(row?.amount || 0);
+  const amountText = amount > 0 ? (String(amount) + " " + String(row?.unit || "")).trim() : "";
+  const approved = String(row?.approval_status || "approved") === "approved";
+  return {
+    id: "daily:" + String(row?.id || ""),
+    student_id: row?.student_id || "",
+    group_id: row?.group_id || null,
+    date: row?.day || "",
+    activity,
+    memorized: kind === "hifz" ? amountText : "",
+    reviewed: kind === "thabit" ? amountText : "",
+    recitation: kind === "ward" ? amountText : "",
+    errors: 0,
+    grade: null,
+    corrected: approved,
+    feedback: approved ? "" : String(row?.approval_note || ""),
+    notes: String(row?.notes || ""),
+    next_assignment: "",
+    repetitions: Number(row?.repetitions || 0),
+    source: "quran_daily",
+    daily_id: row?.id || "",
+    daily_kind: kind,
+    approval_status: String(row?.approval_status || "approved"),
+    created_at: row?.created_at || null,
+    updated_at: row?.reviewed_at || row?.created_at || null
+  };
+}
+export function mergeQuranProgressRows(progressRows, dailyRows) {
+  const progress = Array.isArray(progressRows) ? progressRows : [];
+  const covered = new Set();
+  for (const row of progress) {
+    const kind = QURAN_ACTIVITY_DAILY_KIND[String(row?.activity || "")];
+    if (kind && row?.date) covered.add(String(row.student_id || "") + ":" + String(row.date) + ":" + kind);
+  }
+  const extras = (Array.isArray(dailyRows) ? dailyRows : []).filter(row => {
+    const kind = String(row?.daily_kind || row?.kind || "");
+    const day = String(row?.date || row?.day || "");
+    return !covered.has(String(row?.student_id || "") + ":" + day + ":" + kind);
+  });
+  return [...progress, ...extras];
+}
+async function quranDailyProgressRows(env, { studentId = "", groupId = "" } = {}) {
+  const conditions = ["qd.approval_status='approved'"];
+  const binds = [];
+  if (studentId) { conditions.push("qd.student_id=?"); binds.push(studentId); }
+  if (groupId) { conditions.push("s.group_id=?"); binds.push(groupId); }
+  const result = await env.DB.prepare(
+    "SELECT qd.id,qd.student_id,qd.day,qd.kind,qd.amount,qd.unit,qd.repetitions,qd.notes,qd.approval_status,qd.approval_note,qd.reviewed_at,qd.created_at,s.group_id AS group_id FROM quran_daily qd LEFT JOIN students s ON s.id=qd.student_id WHERE " + conditions.join(" AND ") + " ORDER BY qd.day DESC,qd.created_at DESC"
+  ).bind(...binds).all();
+  return (result.results || []).map(quranDailyAsProgressRow);
+}
+async function quranProgressWithDaily(env, { studentId = "", groupId = "" } = {}) {
+  if (!studentId && !groupId) return mergeQuranProgressRows(await records(env, "quran_progress"), await quranDailyProgressRows(env));
+  const where = studentId ? " AND student_id=?" : " AND group_id=?";
+  const bind = studentId || groupId;
+  const [progressRows, dailyRows] = await Promise.all([
+    records(env, "quran_progress", where, [bind]),
+    quranDailyProgressRows(env, studentId ? { studentId } : { groupId })
+  ]);
+  return mergeQuranProgressRows(progressRows, dailyRows);
+}
 
 function quranSessionScore({ errors = 0, hesitations = 0, prompts = 0, minutes = 0, expected_minutes = 0 }) {
   const safe = value => Math.max(0, Number(value) || 0);
@@ -3460,9 +3534,13 @@ export default {
       await log(env,user.id,"attendance_save",{group_id:groupId,date,count:items.length});return json({ok:true,saved:items.length});
     }
     if(path==="/api/quran/progress"&&method==="GET"){
-      if(user.role==="student"){const rows=await records(env,"quran_progress"," AND student_id=?",[user.student_id||""]);return json(rows);}
+      // الطالب يقرأ دمجًا آمنًا: quran_daily + quran_progress، حتى تظهر متابعة
+      // الحفظ/التثبيت/الورد في الرئيسية والأوسمة والمهام دون ترحيل بيانات.
+      if(user.role==="student"){const studentId=user.student_id||"";const rows=studentId?await quranProgressWithDaily(env,{studentId}):[];return json(rows);}
       if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"غير مسموح");const studentId=clean(url.searchParams.get("student_id"),80);if(!studentId)return fail(400,"حدد الطالب");
       const s=await env.DB.prepare("SELECT group_id FROM students WHERE id=? AND active=1").bind(studentId).first();if(!s||!await canManageGroup(env,user,s.group_id))return fail(403,"لا تملك صلاحية هذا الطالب");
+      // شاشات الشيخ تحفظ تعديلاتها عبر معرّفات quran_progress الأصلية؛ لذلك
+      // يبقى هذا المسار خامًا لها بينما تقرأ بقية الواجهات النسخة المدمجة.
       return json(await records(env,"quran_progress"," AND student_id=?",[studentId]));
     }
     if(path==="/api/quran/progress"&&method==="POST"){
@@ -3873,7 +3951,7 @@ export default {
       const submissions=await records(env,"assignment_submissions"," AND student_id=?",[studentId]);
       const planRow=await env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection='quran_plan' AND student_id=? LIMIT 1").bind(studentId).first();
       let plan=null;if(planRow){try{plan=JSON.parse(planRow.payload_json)}catch{plan=null}}
-      const progress=await records(env,"quran_progress"," AND student_id=?",[studentId]);
+      const progress=await quranProgressWithDaily(env,{studentId});
       const attendance=await records(env,"attendance"," AND student_id=?",[studentId]);
       const tasks=buildStudentTasks(student,assignments,submissions,plan,progress,attendance);
       const counts={pending:0,submitted:0,done:0,late:0};
@@ -5062,7 +5140,7 @@ export default {
     if(path==="/api/gamification"&&method==="GET"){
       if(user.role!=="student"||!user.student_id||!user.group_id)return fail(403,"لوحة الإنجاز متاحة لحساب الطالب المرتبط بفوج");
       const [attendance,quran,attempts,plans,claims]=await Promise.all([
-        records(env,"attendance"," AND group_id=?",[user.group_id]),records(env,"quran_progress"," AND student_id=?",[user.student_id]),records(env,"test_attempts"," AND student_id=?",[user.student_id]),records(env,"quran_plan"," AND student_id=?",[user.student_id]),records(env,"daily_claims"," AND student_id=?",[user.student_id])
+        records(env,"attendance"," AND group_id=?",[user.group_id]),quranProgressWithDaily(env,{studentId:user.student_id}),records(env,"test_attempts"," AND student_id=?",[user.student_id]),records(env,"quran_plan"," AND student_id=?",[user.student_id]),records(env,"daily_claims"," AND student_id=?",[user.student_id])
       ]);
       const present=attendance.filter(a=>a.student_id===user.student_id&&a.status==="present").length;
       const days=new Set(quran.map(q=>q.date)).size,tests=attempts.length,score=attempts.reduce((n,a)=>n+(Number(a.score)||0),0);
@@ -5081,13 +5159,14 @@ export default {
       const students=scopeAll?await env.DB.prepare("SELECT s.id,s.display_name,s.group_id,g.name AS group_name FROM students s LEFT JOIN groups g ON g.id=s.group_id WHERE s.active=1 ORDER BY g.name,s.display_name").all():await env.DB.prepare("SELECT s.id,s.display_name,s.group_id,g.name AS group_name FROM students s LEFT JOIN groups g ON g.id=s.group_id WHERE s.group_id=? AND s.active=1 ORDER BY s.display_name").bind(groupId).all();
       const roster=students.results||[];
       const parseStored=rows=>(rows.results||[]).flatMap(row=>{try{return [JSON.parse(row.payload_json)]}catch{return []}});
-      const [attendanceResult,quranResult,testResult,claimResult]=await Promise.all([
+      const [attendanceResult,quranResult,testResult,claimResult,quranDailyRows]=await Promise.all([
         env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection='attendance'"+(scopeAll?"":" AND group_id=?")).bind(...(scopeAll?[]:[groupId])).all(),
         env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection='quran_progress'"+(scopeAll?"":" AND group_id=?")).bind(...(scopeAll?[]:[groupId])).all(),
         env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection='test_attempts'"+(scopeAll?"":" AND group_id=?")).bind(...(scopeAll?[]:[groupId])).all(),
-        env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection='daily_claims'"+(scopeAll?"":" AND group_id=?")).bind(...(scopeAll?[]:[groupId])).all()
+        env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection='daily_claims'"+(scopeAll?"":" AND group_id=?")).bind(...(scopeAll?[]:[groupId])).all(),
+        quranDailyProgressRows(env,{groupId:scopeAll?"":groupId})
       ]);
-      const attendanceRows=parseStored(attendanceResult),quranRows=parseStored(quranResult),testRows=parseStored(testResult),claimRows=parseStored(claimResult);
+      const attendanceRows=parseStored(attendanceResult),quranRows=mergeQuranProgressRows(parseStored(quranResult),quranDailyRows),testRows=parseStored(testResult),claimRows=parseStored(claimResult);
       const activeDays=new Set(attendanceRows.map(a=>String(a.date||"")).filter(Boolean)).size||1;
       const bestTests=new Map();
       for(const attempt of testRows){const key=String(attempt.student_id)+":"+String(attempt.test_id),ratio=Number(attempt.total)>0?Number(attempt.score)/Number(attempt.total):0;if(!bestTests.has(key)||ratio>bestTests.get(key))bestTests.set(key,ratio);}
@@ -5701,6 +5780,31 @@ export default {
       }
       await log(env,user.id,"store_redeem",{redemption_id:redemptionId,item_id:itemId,cost:item.cost,request_id:requestId||null});
       return json({ok:true,redemption:{id:redemptionId,item_id:itemId,item_name:item.name,cost:Number(item.cost),status:"pending",note},balance:balance-Number(item.cost)},201);
+    }
+    const redemptionCancelMatch=path.match(/^\/api\/store\/redemptions\/([^/]+)\/cancel$/);
+    if(redemptionCancelMatch&&method==="POST"){
+      if(user.role!=="student"||!user.student_id)return fail(403,"إلغاء الطلب متاح لحساب الطالب");
+      const limited=await rateLimit(env,"store-cancel",user.student_id,30,600);
+      if(!limited.allowed)return fail(429,"محاولات إلغاء كثيرة خلال وقت قصير. انتظر قليلًا ثم أعد المحاولة.");
+      const redemptionId=clean(redemptionCancelMatch[1],80);
+      const row=await env.DB.prepare("SELECT * FROM store_redemptions WHERE id=?").bind(redemptionId).first();
+      if(!row)return fail(404,"طلب الصرف غير موجود");
+      if(row.student_id!==user.student_id)return fail(403,"هذا الطلب ليس ضمن طلباتك");
+      if(row.status==="cancelled")return json({ok:true,status:"cancelled",already:true,totals:await pointsTotals(env,user.student_id)});
+      if(row.status!=="pending")return fail(409,"لا يمكن إلغاء طلب صُرِف أو اتُّخذ فيه قرار");
+      const now=nowIso();
+      // الحالة الشرطية هي الحارس: لا يُعاد الرصيد ولا المخزون إلا لمن غيّر الصف فعلًا.
+      const changed=await env.DB.prepare("UPDATE store_redemptions SET status='cancelled',decided_by=?,decided_at=?,decision_note=? WHERE id=? AND student_id=? AND status='pending'").bind(user.id,now,"ألغى الطالب الطلب",redemptionId,user.student_id).run();
+      if(!Number(changed?.meta?.changes||0)){
+        const current=await env.DB.prepare("SELECT status FROM store_redemptions WHERE id=?").bind(redemptionId).first();
+        if(current?.status==="cancelled")return json({ok:true,status:"cancelled",already:true,totals:await pointsTotals(env,user.student_id)});
+        return fail(409,"تغيّرت حالة الطلب قبل الإلغاء؛ أعد تحميل الصفحة");
+      }
+      if(row.debit_event_id)await env.DB.prepare("UPDATE point_events SET reversed_at=?,reversed_by=?,reversal_reason=? WHERE id=? AND reversed_at IS NULL").bind(now,user.id,"إلغاء الطالب طلب صرف: "+row.item_name,row.debit_event_id).run();
+      const item=await env.DB.prepare("SELECT stock FROM store_items WHERE id=?").bind(row.item_id).first();
+      if(item&&item.stock!==null)await env.DB.prepare("UPDATE store_items SET stock=stock+1,updated_at=? WHERE id=?").bind(now,row.item_id).run();
+      await log(env,user.id,"store_redemption_cancel",{redemption_id:row.id,student_id:row.student_id,cost:row.cost});
+      return json({ok:true,status:"cancelled",totals:await pointsTotals(env,user.student_id)});
     }
     if(path==="/api/store/redemptions"&&method==="GET"){
       const status=clean(url.searchParams.get("status"),20);
