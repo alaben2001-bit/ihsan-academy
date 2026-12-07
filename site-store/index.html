@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>أكاديمية الإحسان — متجر المكافآت</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Arabic Typography: Cairo & Tajawal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Tajawal', 'sans-serif'],
+            display: ['Tajawal', 'Cairo', 'sans-serif']
+          },
+          boxShadow: {
+            calm: '0 2px 14px -4px rgba(15, 23, 42, 0.05), 0 1px 3px 0 rgba(15, 23, 42, 0.03)',
+            elevated: '0 14px 32px -8px rgba(15, 23, 42, 0.08), 0 4px 12px -4px rgba(15, 23, 42, 0.04)'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Calm base surface & smooth Arabic rendering */
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom minimalist range slider */
+    input[type="range"].calm-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 9999px;
+      outline: none;
+    }
+
+    input[type="range"].calm-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #059669;
+      border: 3px solid #ffffff;
+      box-shadow: 0 1px 5px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"].calm-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #047857;
+    }
+
+    /* Subtle entrance transition */
+    @keyframes calmFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .view-enter {
+      animation: calmFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Clean scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+  <meta name="description" content="متجر مكافآت أكاديمية الإحسان — منارات العلم وبساتين الإحسان">
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3.5 min-h-[4.5rem]">
+
+        <!-- Academy Brand Title -->
+        <button type="button" onclick="switchTab('store')" class="flex items-center gap-3 text-right group focus:outline-none">
+          <div class="w-10 h-10 rounded-xl bg-slate-900 text-emerald-400 flex items-center justify-center shadow-calm group-hover:bg-slate-800 transition-colors shrink-0">
+            <i data-lucide="book-open" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-display font-extrabold text-base sm:text-lg text-slate-900 tracking-tight">
+                أكاديمية الإحسان — متجر المكافآت
+              </span>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                منظومة التحفيز
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 hidden md:block">
+              استبدل نقاط الحفظ والمراجعة بهدايا ومستلزمات قيّمة
+            </p>
+          </div>
+        </button>
+
+        <!-- Live Student Points Balance Pill + "+" Simulator -->
+        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200/90 rounded-2xl px-3 py-1.5 shadow-calm">
+          <div class="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-600 flex items-center justify-center shrink-0">
+            <i data-lucide="coins" class="w-4 h-4"></i>
+          </div>
+          <div class="px-1">
+            <div class="text-[10px] font-medium text-slate-400 leading-tight">رصيد الطالب الحالي</div>
+            <div class="flex items-baseline gap-1">
+              <span id="header-points-balance" class="font-display font-extrabold text-sm sm:text-base text-slate-900 tabular-nums">1,200</span>
+              <span class="text-xs font-bold text-emerald-600">نقطة</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="simulateEarnPoints(150)"
+            title="محاكاة كسب +150 نقطة إنجاز"
+            aria-label="محاكاة كسب 150 نقطة"
+            class="w-8 h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white flex items-center justify-center transition-all shadow-xs shrink-0"
+          >
+            <i data-lucide="plus" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Navigation Tabs Bar -->
+      <nav aria-label="أقسام المتجر" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-3 pt-1">
+        <button
+          type="button"
+          id="tab-btn-store"
+          onclick="switchTab('store')"
+          class="nav-tab inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0"
+        >
+          <i data-lucide="store" class="w-4 h-4"></i>
+          <span>المتجر</span>
+        </button>
+
+        <button
+          type="button"
+          id="tab-btn-categories"
+          onclick="switchTab('categories')"
+          class="nav-tab inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0"
+        >
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span>التصنيفات</span>
+        </button>
+
+        <button
+          type="button"
+          id="tab-btn-orders"
+          onclick="switchTab('orders')"
+          class="nav-tab inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0"
+        >
+          <i data-lucide="package-check" class="w-4 h-4"></i>
+          <span>طلباتي</span>
+          <span id="orders-count-pill" class="px-2 py-0.5 text-[11px] font-extrabold rounded-full bg-slate-200 text-slate-700 tabular-nums">0</span>
+        </button>
+
+        <button
+          type="button"
+          id="tab-btn-admin"
+          onclick="switchTab('admin')"
+          class="nav-tab inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0"
+        >
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span>إدارة المتجر</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- Pinned "هدفي القادم" (Next Goal) Progress Banner -->
+    <section id="next-goal-banner" aria-label="هدفي القادم" class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-calm">
+      <!-- Rendered dynamically -->
+    </section>
+
+    <!-- ================================================= -->
+    <!-- TAB 1: المتجر (Store Catalog & Filters)          -->
+    <!-- ================================================= -->
+    <section id="view-store" class="view-enter space-y-6">
+
+      <!-- Calm Catalog Header & Filter Toolbar -->
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-calm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <div>
+            <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">كتالوج المكافآت المتاحة</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">اختر المكافأة المناسبة لرصيدك أو حدد هدفاً قادماً لتتابعه</p>
+          </div>
+          <div class="flex items-center gap-3 self-start sm:self-auto">
+            <span class="text-xs text-slate-500">
+              النتائج: <strong id="catalog-results-count" class="text-slate-900 font-extrabold tabular-nums">0</strong>
+            </span>
+            <button
+              type="button"
+              onclick="resetCatalogFilters()"
+              class="text-xs font-semibold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200/70 px-3 py-1.5 rounded-xl transition-colors"
+            >
+              إعادة ضبط
+            </button>
+          </div>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="store-category-pills" class="flex items-center gap-2 overflow-x-auto pb-1">
+          <!-- Rendered dynamically -->
+        </div>
+
+        <!-- Search, Max Points Slider, Affordable Toggle, Sort -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <!-- Search Input -->
+          <div class="md:col-span-4 relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              type="text"
+              id="catalog-search-input"
+              oninput="handleSearchChange(this.value)"
+              placeholder="ابحث عن مكافأة أو وصف..."
+              class="w-full pr-10 pl-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all"
+            />
+          </div>
+
+          <!-- Max Points Slider -->
+          <div class="md:col-span-4 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-2.5">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-slate-500 font-medium">الحد الأقصى للنقاط</span>
+              <span class="font-display font-extrabold text-slate-900 tabular-nums">
+                <span id="max-points-label">2,500</span> نقطة
+              </span>
+            </div>
+            <input
+              type="range"
+              id="max-points-slider"
+              class="calm-slider"
+              min="100"
+              max="2500"
+              step="50"
+              value="2500"
+              oninput="handleMaxPointsChange(this.value)"
+            />
+          </div>
+
+          <!-- Toggle: المتاح لرصيدي فقط -->
+          <div class="md:col-span-2">
+            <label class="flex items-center justify-between md:justify-start gap-2.5 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                id="affordable-only-toggle"
+                onchange="handleAffordableToggle(this.checked)"
+                class="sr-only peer"
+              />
+              <span class="relative w-10 h-5 bg-slate-300 peer-checked:bg-emerald-600 rounded-full transition-colors after:content-[''] after:absolute after:top-0.5 after:right-0.5 after:w-4 after:h-4 after:bg-white after:rounded-full after:transition-transform peer-checked:after:-translate-x-5 shrink-0"></span>
+              <span class="text-xs font-bold text-slate-700 leading-snug">المتاح لرصيدي فقط</span>
+            </label>
+          </div>
+
+          <!-- Sort Dropdown -->
+          <div class="md:col-span-2">
+            <select
+              id="catalog-sort-select"
+              onchange="handleSortChange(this.value)"
+              aria-label="ترتيب المكافآت"
+              class="w-full py-2.5 px-3 bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-xl text-xs sm:text-sm font-bold text-slate-700 focus:outline-none cursor-pointer transition-all"
+            >
+              <option value="recommended">الموصى به</option>
+              <option value="points-asc">الأقل نقاطاً</option>
+              <option value="points-desc">الأكثر نقاطاً</option>
+              <option value="stock-desc">الأكثر توفراً</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Products Grid -->
+      <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Empty Catalog State -->
+      <div id="empty-catalog-state" class="hidden bg-white border border-slate-200/90 rounded-2xl p-12 text-center shadow-calm">
+        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="package-search" class="w-7 h-7"></i>
+        </div>
+        <h2 class="font-display font-extrabold text-lg text-slate-900 mb-1">لا توجد مكافآت مطابقة للفلاتر الحالية</h2>
+        <p class="text-sm text-slate-500 mb-5">جرّب رفع الحد الأقصى للنقاط أو إلغاء تفعيل خيار "المتاح لرصيدي فقط".</p>
+        <button
+          type="button"
+          onclick="resetCatalogFilters()"
+          class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition-colors"
+        >
+          عرض جميع المكافآت
+        </button>
+      </div>
+
+    </section>
+
+    <!-- ================================================= -->
+    <!-- TAB 2: التصنيفات (Categories Grid)                -->
+    <!-- ================================================= -->
+    <section id="view-categories" class="hidden view-enter space-y-6">
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-calm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">تصنيفات المكافآت</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">اختر تصنيفاً للانتقال مباشرة إلى المكافآت المصنفة تحته</p>
+        </div>
+        <button
+          type="button"
+          onclick="openCategoryInStore('all')"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition-colors self-start sm:self-auto"
+        >
+          <span>عرض كل المكافآت</span>
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="categories-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- ================================================= -->
+    <!-- TAB 3: طلباتي (My Orders & Digital QR Receipt)     -->
+    <!-- ================================================= -->
+    <section id="view-orders" class="hidden view-enter space-y-6">
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-calm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">سجل طلباتي</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">تابع حالة طلباتك واعرض إيصال الاستلام عند مراجعة الإدارة أو المشرف</p>
+        </div>
+        <button
+          type="button"
+          onclick="switchTab('store')"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition-colors self-start sm:self-auto"
+        >
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>استبدال مكافأة جديدة</span>
+        </button>
+      </div>
+
+      <div id="orders-list" class="space-y-4">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <div id="empty-orders-state" class="hidden bg-white border border-slate-200/90 rounded-2xl p-12 text-center shadow-calm">
+        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="inbox" class="w-7 h-7"></i>
+        </div>
+        <h2 class="font-display font-extrabold text-lg text-slate-900 mb-1">لا توجد طلبات مسجلة حتى الآن</h2>
+        <p class="text-sm text-slate-500 mb-5">ابدأ باستبدال نقاطك من المتجر وستظهر طلباتك وإيصالاتها هنا.</p>
+        <button
+          type="button"
+          onclick="switchTab('store')"
+          class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors"
+        >
+          تصفح المتجر الآن
+        </button>
+      </div>
+    </section>
+
+    <!-- ================================================= -->
+    <!-- TAB 4: إدارة المتجر (Admin Preview Manager)      -->
+    <!-- ================================================= -->
+    <section id="view-admin" class="hidden view-enter space-y-6">
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-calm">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200/70 mb-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              <span>معاينة صلاحيات الإدارة</span>
+            </span>
+            <h1 class="font-display font-extrabold text-xl sm:text-2xl text-slate-900">إدارة المنتجات وحالات الطلبات</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">أضف مكافآت جديدة إلى الحالة المباشرة أو حدّث حالة طلبات الطلاب</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Add New Reward Form -->
+        <div class="lg:col-span-5 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-calm">
+          <h2 class="font-display font-extrabold text-lg text-slate-900 mb-4 flex items-center gap-2">
+            <i data-lucide="package-plus" class="w-5 h-5 text-emerald-600"></i>
+            <span>إضافة مكافأة جديدة</span>
+          </h2>
+
+          <form id="admin-add-product-form" onsubmit="handleAdminAddProductSubmit(event)" class="space-y-4">
+            <div>
+              <label for="admin-prod-title" class="block text-xs font-bold text-slate-700 mb-1.5">اسم المكافأة *</label>
+              <input
+                type="text"
+                id="admin-prod-title"
+                required
+                placeholder="مثال: مصحف الحفظ الميسر"
+                class="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-xl text-sm text-slate-900 focus:outline-none transition-all"
+              />
+            </div>
+
+            <div>
+              <label for="admin-prod-category" class="block text-xs font-bold text-slate-700 mb-1.5">التصنيف *</label>
+              <select
+                id="admin-prod-category"
+                class="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer transition-all"
+              >
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="admin-prod-points" class="block text-xs font-bold text-slate-700 mb-1.5">السعر بالنقاط *</label>
+                <input
+                  type="number"
+                  id="admin-prod-points"
+                  required
+                  min="50"
+                  step="10"
+                  value="400"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-xl text-sm font-bold text-slate-900 tabular-nums focus:outline-none transition-all"
+                />
+              </div>
+
+              <div>
+                <label for="admin-prod-stock" class="block text-xs font-bold text-slate-700 mb-1.5">المخزون المتاح *</label>
+                <input
+                  type="number"
+                  id="admin-prod-stock"
+                  required
+                  min="0"
+                  step="1"
+                  value="10"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-xl text-sm font-bold text-slate-900 tabular-nums focus:outline-none transition-all"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="admin-prod-badge" class="block text-xs font-bold text-slate-700 mb-1.5">الشارة التعريفية</label>
+              <select
+                id="admin-prod-badge"
+                class="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer transition-all"
+              >
+                <option value="جديد">جديد</option>
+                <option value="الأكثر طلباً">الأكثر طلباً</option>
+                <option value="كمية محدودة">كمية محدودة</option>
+                <option value="">بدون شارة</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="admin-prod-desc" class="block text-xs font-bold text-slate-700 mb-1.5">وصف المكافأة *</label>
+              <textarea
+                id="admin-prod-desc"
+                rows="3"
+                required
+                placeholder="اكتب وصفاً مختصراً وواضحاً للمكافأة..."
+                class="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-xl text-sm text-slate-900 focus:outline-none transition-all resize-none"
+              ></textarea>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-bold shadow-calm transition-all flex items-center justify-center gap-2"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>إضافة المكافأة إلى المتجر</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Admin Orders Status Manager -->
+        <div class="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-calm">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <h2 class="font-display font-extrabold text-lg text-slate-900 flex items-center gap-2">
+              <i data-lucide="clipboard-list" class="w-5 h-5 text-sky-700"></i>
+              <span>متابعة وتحديث طلبات الطلاب</span>
+            </h2>
+            <span id="admin-orders-total" class="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full tabular-nums">0 طلب</span>
+          </div>
+
+          <div id="admin-orders-list" class="space-y-3">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Calm Footer -->
+  <footer class="bg-white border-t border-slate-200/80 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <span class="font-display font-bold text-slate-800">أكاديمية الإحسان</span>
+        <span>•</span>
+        <span>واجهة متجر المكافآت (نموذج بصري وتفاعلي)</span>
+      </div>
+      <span>بيانات تجريبية معزولة في ذاكرة الجلسة</span>
+    </div>
+  </footer>
+
+  <!-- ================================================= -->
+  <!-- MODAL 1: Product Details & Redemption Modal       -->
+  <!-- ================================================= -->
+  <div
+    id="product-detail-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="detail-modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs"
+    onclick="handleBackdropClick(event, 'product-detail-modal', closeProductModal)"
+  >
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-lg w-full overflow-hidden shadow-elevated view-enter">
+      <!-- Top Visual Banner -->
+      <div class="relative h-44 bg-gradient-to-b from-slate-50 to-slate-100/80 border-b border-slate-100 flex items-center justify-center p-6">
+        <button
+          type="button"
+          onclick="closeProductModal()"
+          aria-label="إغلاق نافذة التفاصيل"
+          class="absolute top-4 left-4 w-9 h-9 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center transition-colors"
+        >
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+
+        <span id="detail-modal-badge" class="hidden absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-bold border"></span>
+
+        <div id="detail-modal-icon" class="w-20 h-20 rounded-2xl bg-white border border-slate-200/80 shadow-calm flex items-center justify-center text-emerald-600">
+          <!-- Icon rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- Modal Content -->
+      <div class="p-6 space-y-5">
+        <div class="flex items-center justify-between text-xs">
+          <span id="detail-modal-category" class="font-bold text-sky-700 bg-sky-50 border border-sky-200/60 px-2.5 py-1 rounded-lg"></span>
+          <span id="detail-modal-stock" class="font-semibold text-slate-500"></span>
+        </div>
+
+        <div>
+          <h2 id="detail-modal-title" class="font-display font-extrabold text-xl text-slate-900 mb-1.5"></h2>
+          <p id="detail-modal-desc" class="text-sm text-slate-600 leading-relaxed"></p>
+        </div>
+
+        <!-- Points Summary Box -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2.5 text-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500">تكلفة المكافأة:</span>
+            <span id="detail-modal-cost" class="font-display font-extrabold text-slate-900 tabular-nums"></span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-500">رصيدك الحالي:</span>
+            <span id="detail-modal-balance" class="font-bold text-slate-700 tabular-nums"></span>
+          </div>
+          <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between">
+            <span class="font-semibold text-slate-700">الرصيد المتبقي بعد الاستبدال:</span>
+            <span id="detail-modal-after" class="font-display font-extrabold tabular-nums"></span>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex items-center gap-3 pt-1">
+          <button
+            type="button"
+            id="detail-modal-redeem-btn"
+            class="flex-1 py-3 px-4 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2"
+          >
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>استبدال الآن</span>
+          </button>
+          <button
+            type="button"
+            onclick="closeProductModal()"
+            class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-sm font-bold transition-colors"
+          >
+            إغلاق
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================= -->
+  <!-- MODAL 2: Digital Pickup Receipt & QR Modal        -->
+  <!-- ================================================= -->
+  <div
+    id="receipt-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="receipt-modal-title"
+    class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs"
+    onclick="handleBackdropClick(event, 'receipt-modal', closeReceiptModal)"
+  >
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-md w-full overflow-hidden shadow-elevated view-enter">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="qr-code" class="w-5 h-5 text-emerald-400"></i>
+          <h2 id="receipt-modal-title" class="font-display font-bold text-base">إيصال استلام المكافأة</h2>
+        </div>
+        <button
+          type="button"
+          onclick="closeReceiptModal()"
+          aria-label="إغلاق الإيصال"
+          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors"
+        >
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="receipt-modal-body" class="p-6 space-y-5 text-center">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2.5 max-w-sm pointer-events-none"></div>
+
+  <script>
+    /**
+     * =========================================================================
+     * CENTRAL STORE STATE (Isolated for clean future Cloudflare D1 / Functions wiring)
+     * =========================================================================
+     */
+    const ORDER_STATUSES = {
+      pending: {
+        key: 'pending',
+        label: 'قيد المراجعة',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/80',
+        dotClass: 'bg-amber-500'
+      },
+      ready: {
+        key: 'ready',
+        label: 'جاهز للاستلام',
+        badgeClass: 'bg-sky-50 text-sky-800 border-sky-200/80',
+        dotClass: 'bg-sky-500'
+      },
+      delivered: {
+        key: 'delivered',
+        label: 'تم التسليم',
+        badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
+        dotClass: 'bg-emerald-600'
+      },
+      cancelled: {
+        key: 'cancelled',
+        label: 'ملغى',
+        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        dotClass: 'bg-rose-500'
+      }
+    };
+
+    const STORE_STATE = {
+      activeTab: 'store',
+      student: {
+        name: 'أنس بن مالك',
+        circle: 'حلقة الإتقان — الفوج الأول',
+        pointsBalance: 1200,
+        nextGoalProductId: 2
+      },
+      categories: [
+        {
+          id: 'quran',
+          name: 'مصحف وعلومه',
+          description: 'مصاحف التجويد والحفظ، حوامل القراءة، وكتب التفسير الميسر.',
+          icon: 'book-open'
+        },
+        {
+          id: 'electronics',
+          name: 'إلكترونيات وإكسسوارات',
+          description: 'سماعات للاستماع للمصحف المعلم، ساعات ذكية، ومصابيح قراءة.',
+          icon: 'headphones'
+        },
+        {
+          id: 'sports',
+          name: 'رياضة وترفيه',
+          description: 'مستلزمات الأنشطة البدنية، كرات، وحقائب رياضية عملية.',
+          icon: 'trophy'
+        },
+        {
+          id: 'stationery',
+          name: 'قرطاسية وكتب',
+          description: 'دفاتر متابعة الحفظ، أقلام فاخرة، ومستلزمات الدراسة.',
+          icon: 'notebook-pen'
+        },
+        {
+          id: 'trips',
+          name: 'رحلات وقسائم',
+          description: 'مقاعد الرحلات التعليمية والترفيهية وقسائم شراء الكتب.',
+          icon: 'ticket'
+        }
+      ],
+      products: [
+        {
+          id: 1,
+          title: 'مصحف التجويد الملون (حجم وسط)',
+          categoryId: 'quran',
+          pointsCost: 350,
+          stock: 14,
+          badge: 'الأكثر طلباً',
+          icon: 'book-open-check',
+          recommendedRank: 1,
+          description: 'مصحف بترميز لوني لأحكام التجويد يساعد على إتقان النطق والوقف أثناء الحفظ والمراجعة اليومية.'
+        },
+        {
+          id: 2,
+          title: 'سماعة رأس لاسلكية للمراجعة',
+          categoryId: 'electronics',
+          pointsCost: 1450,
+          stock: 5,
+          badge: 'الأكثر طلباً',
+          icon: 'headphones',
+          recommendedRank: 2,
+          description: 'سماعة مريحة خفيفة الوزن مناسبة للاستماع للتلاوات والمقرأة الصوتية بهدوء وتركيز.'
+        },
+        {
+          id: 3,
+          title: 'حامل مصحف خشبي قابل للطي',
+          categoryId: 'quran',
+          pointsCost: 450,
+          stock: 9,
+          badge: 'جديد',
+          icon: 'bookmark',
+          recommendedRank: 3,
+          description: 'حامل خشبي أنيق يثبت المصحف بزاوية مريحة للعين خلال الجلسات الطويلة.'
+        },
+        {
+          id: 4,
+          title: 'ساعة ذكية لتنظيم أوقات الحفظ',
+          categoryId: 'electronics',
+          pointsCost: 1800,
+          stock: 3,
+          badge: 'كمية محدودة',
+          icon: 'watch',
+          recommendedRank: 4,
+          description: 'ساعة عملية مزودة بمنبهات للمهام اليومية ومؤقت لمراجعة الأوراد والصلوات.'
+        },
+        {
+          id: 5,
+          title: 'كرة قدم احترافية للأنشطة',
+          categoryId: 'sports',
+          pointsCost: 750,
+          stock: 7,
+          badge: 'الأكثر طلباً',
+          icon: 'circle-dot',
+          recommendedRank: 5,
+          description: 'كرة قدم متينة مخصصة للأنشطة الرياضية الأسبوعية ولقاءات طلاب الأكاديمية.'
+        },
+        {
+          id: 6,
+          title: 'طقم دفتر متابعة الحفظ وأقلام',
+          categoryId: 'stationery',
+          pointsCost: 250,
+          stock: 22,
+          badge: 'جديد',
+          icon: 'pen-tool',
+          recommendedRank: 6,
+          description: 'دفتر منظم لتدوين الحفظ والمراجعة اليومية مع مجموعة أقلام كتابة ناعمة.'
+        },
+        {
+          id: 7,
+          title: 'قسيمة شراء كتب ومستلزمات',
+          categoryId: 'trips',
+          pointsCost: 900,
+          stock: 8,
+          badge: 'جديد',
+          icon: 'badge-percent',
+          recommendedRank: 7,
+          description: 'قسيمة معتمدة لاختيار الكتب العلمية والأدبية والقرطاسية من المكتبة المعتمدة.'
+        },
+        {
+          id: 8,
+          title: 'مقعد في الرحلة الفصلية للأكاديمية',
+          categoryId: 'trips',
+          pointsCost: 1100,
+          stock: 4,
+          badge: 'كمية محدودة',
+          icon: 'compass',
+          recommendedRank: 8,
+          description: 'مشاركة كاملة في الرحلة الترفيهية والتعليمية المخصصة لطلاب الحلقات المتميزين.'
+        },
+        {
+          id: 9,
+          title: 'حقيبة ظهر رياضية مقاومة للماء',
+          categoryId: 'sports',
+          pointsCost: 850,
+          stock: 6,
+          badge: '',
+          icon: 'backpack',
+          recommendedRank: 9,
+          description: 'حقيبة متينة متعددة الجيوب لحمل المصحف، الدفاتر، وأدوات النادي بكل سهولة.'
+        },
+        {
+          id: 10,
+          title: 'مصباح مكتب للقراءة الهادئة',
+          categoryId: 'electronics',
+          pointsCost: 650,
+          stock: 0,
+          badge: 'نفدت الكمية',
+          icon: 'lamp-desk',
+          recommendedRank: 10,
+          description: 'إضاءة مكتبية ناعمة قابلة للشحن ومريحة للعين أثناء القراءة والمذاكرة المسائية.'
+        }
+      ],
+      filters: {
+        categoryId: 'all',
+        search: '',
+        maxPoints: 2500,
+        affordableOnly: false,
+        sortBy: 'recommended'
+      },
+      orders: [
+        {
+          id: 'IHS-2026-104',
+          productId: 1,
+          productTitle: 'مصحف التجويد الملون (حجم وسط)',
+          pointsSpent: 350,
+          status: 'ready',
+          createdAt: 'قبل يومين',
+          pickupNote: 'إدارة الأكاديمية — مكتب الاستلام'
+        },
+        {
+          id: 'IHS-2026-091',
+          productId: 6,
+          productTitle: 'طقم دفتر متابعة الحفظ وأقلام',
+          pointsSpent: 250,
+          status: 'delivered',
+          createdAt: 'قبل أسبوع',
+          pickupNote: 'تم التسليم عبر مشرف الحلقة'
+        }
+      ],
+      modal: {
+        selectedProductId: null,
+        selectedOrderId: null
+      },
+      nextProductId: 11,
+      nextOrderSequence: 105
+    };
+
+    /**
+     * =========================================================================
+     * CORE MODULAR FUNCTIONS
+     * =========================================================================
+     */
+
+    /**
+     * Switches active top-level view tab and renders corresponding view.
+     */
+    function switchTab(tabName) {
+      const validTabs = ['store', 'categories', 'orders', 'admin'];
+      if (!validTabs.includes(tabName)) return;
+
+      STORE_STATE.activeTab = tabName;
+
+      validTabs.forEach((t) => {
+        const viewEl = document.getElementById(`view-${t}`);
+        const btnEl = document.getElementById(`tab-btn-${t}`);
+
+        if (viewEl) {
+          viewEl.classList.toggle('hidden', t !== tabName);
+          if (t === tabName) {
+            viewEl.classList.remove('view-enter');
+            void viewEl.offsetWidth;
+            viewEl.classList.add('view-enter');
+          }
+        }
+
+        if (btnEl) {
+          const isActive = t === tabName;
+          btnEl.className = isActive
+            ? 'nav-tab inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white shadow-xs transition-all shrink-0'
+            : 'nav-tab inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200/80 text-slate-600 hover:text-slate-900 transition-all shrink-0';
+        }
+      });
+
+      renderActiveTab();
+      refreshIcons();
+    }
+
+    /**
+     * Toggles or sets a product as the student's pinned "هدفي القادم" (Next Goal).
+     */
+    function toggleGoal(productId, event) {
+      if (event) {
+        event.stopPropagation();
+      }
+
+      const product = STORE_STATE.products.find((p) => p.id === productId);
+      if (!product) return;
+
+      if (STORE_STATE.student.nextGoalProductId === productId) {
+        STORE_STATE.student.nextGoalProductId = null;
+        showToast('تمت إزالة الهدف المثبت من شريط "هدفي القادم".', 'info');
+      } else {
+        STORE_STATE.student.nextGoalProductId = productId;
+        showToast(`تم تثبيت "${product.title}" كهدفك القادم!`, 'success');
+      }
+
+      renderNextGoalBanner();
+      if (STORE_STATE.activeTab === 'store') {
+        renderProductsGrid();
+      }
+      refreshIcons();
+    }
+
+    /**
+     * Redeems a product for the student if balance and stock allow.
+     */
+    function redeemProduct(productId) {
+      const product = STORE_STATE.products.find((p) => p.id === productId);
+      if (!product) {
+        showToast('المكافأة غير موجودة.', 'error');
+        return { ok: false };
+      }
+
+      if (product.stock <= 0) {
+        showToast('عذراً، نفدت الكمية المتوفرة من هذه المكافأة.', 'error');
+        return { ok: false };
+      }
+
+      if (STORE_STATE.student.pointsBalance < product.pointsCost) {
+        const missing = product.pointsCost - STORE_STATE.student.pointsBalance;
+        showToast(`رصيدك الحالي لا يكفي، ينقصك ${formatNumber(missing)} نقطة.`, 'error');
+        return { ok: false };
+      }
+
+      // Deduct balance & decrement stock
+      STORE_STATE.student.pointsBalance -= product.pointsCost;
+      product.stock -= 1;
+      if (product.stock === 0 && !product.badge) {
+        product.badge = 'نفدت الكمية';
+      }
+
+      // Create new order with 'pending' status
+      const orderId = `IHS-2026-${String(STORE_STATE.nextOrderSequence++).padStart(3, '0')}`;
+      const newOrder = {
+        id: orderId,
+        productId: product.id,
+        productTitle: product.title,
+        pointsSpent: product.pointsCost,
+        status: 'pending',
+        createdAt: 'الآن',
+        pickupNote: 'إدارة الأكاديمية — بانتظار الاعتماد'
+      };
+      STORE_STATE.orders.unshift(newOrder);
+
+      updateHeaderBalance();
+      updateOrdersCountPill();
+      renderNextGoalBanner();
+      closeProductModal();
+
+      if (STORE_STATE.activeTab === 'store') {
+        renderProductsGrid();
+      } else if (STORE_STATE.activeTab === 'orders') {
+        renderOrdersList();
+      } else if (STORE_STATE.activeTab === 'admin') {
+        renderAdminOrdersList();
+      }
+
+      showToast(`تم استبدال "${product.title}" بنجاح! رقم الطلب: ${orderId}`, 'success');
+      refreshIcons();
+      return { ok: true, order: newOrder };
+    }
+
+    /**
+     * Cancels a pending order and restores student points + product stock.
+     */
+    function cancelPendingOrder(orderId) {
+      const order = STORE_STATE.orders.find((o) => o.id === orderId);
+      if (!order) return;
+
+      if (order.status !== 'pending') {
+        showToast('يمكن إلغاء الطلبات التي تكون في حالة "قيد المراجعة" فقط.', 'error');
+        return;
+      }
+
+      order.status = 'cancelled';
+      STORE_STATE.student.pointsBalance += order.pointsSpent;
+
+      const product = STORE_STATE.products.find((p) => p.id === order.productId);
+      if (product) {
+        product.stock += 1;
+        if (product.badge === 'نفدت الكمية' && product.stock > 0) {
+          product.badge = '';
+        }
+      }
+
+      updateHeaderBalance();
+      updateOrdersCountPill();
+      renderNextGoalBanner();
+      renderOrdersList();
+      if (STORE_STATE.activeTab === 'store') {
+        renderProductsGrid();
+      } else if (STORE_STATE.activeTab === 'admin') {
+        renderAdminOrdersList();
+      }
+
+      if (STORE_STATE.modal.selectedOrderId === orderId) {
+        openReceiptModal(orderId);
+      }
+
+      showToast(`تم إلغاء الطلب ${orderId} واسترجاع ${formatNumber(order.pointsSpent)} نقطة.`, 'info');
+      refreshIcons();
+    }
+
+    /**
+     * Adds a new reward item into STORE_STATE.products from the Admin view.
+     */
+    function adminAddProduct(payload) {
+      const cleanTitle = (payload.title || '').trim();
+      const cleanDesc = (payload.description || '').trim();
+      const pointsCost = Number(payload.pointsCost);
+      const stock = Number(payload.stock);
+      const categoryId = payload.categoryId;
+      const badge = payload.badge || '';
+
+      if (!cleanTitle || !cleanDesc || Number.isNaN(pointsCost) || pointsCost <= 0 || Number.isNaN(stock) || stock < 0) {
+        showToast('يرجى التحقق من صحة بيانات المكافأة المدخلة.', 'error');
+        return { ok: false };
+      }
+
+      const categoryObj = STORE_STATE.categories.find((c) => c.id === categoryId) || STORE_STATE.categories[0];
+      const finalBadge = stock === 0 ? 'نفدت الكمية' : badge;
+
+      const newProduct = {
+        id: STORE_STATE.nextProductId++,
+        title: cleanTitle,
+        categoryId: categoryObj.id,
+        pointsCost,
+        stock,
+        badge: finalBadge,
+        icon: categoryObj.icon || 'gift',
+        recommendedRank: 0,
+        description: cleanDesc
+      };
+
+      STORE_STATE.products.unshift(newProduct);
+
+      // Ensure maxPoints slider includes the new product if needed
+      if (pointsCost > STORE_STATE.filters.maxPoints) {
+        STORE_STATE.filters.maxPoints = Math.min(2500, Math.ceil(pointsCost / 50) * 50);
+        const sliderEl = document.getElementById('max-points-slider');
+        if (sliderEl) sliderEl.value = STORE_STATE.filters.maxPoints;
+        updateMaxPointsLabel();
+      }
+
+      renderCategoryPills();
+      renderProductsGrid();
+      renderCategoriesGrid();
+      showToast(`تمت إضافة "${newProduct.title}" إلى المتجر.`, 'success');
+      refreshIcons();
+      return { ok: true, product: newProduct };
+    }
+
+    /**
+     * Updates an order's status ("pending" -> "ready" -> "delivered" -> "cancelled").
+     * Refunds points & restores stock automatically if transitioning into "cancelled"
+     * from an active non-cancelled state.
+     */
+    function adminUpdateOrderStatus(orderId, nextStatus) {
+      if (!ORDER_STATUSES[nextStatus]) return;
+      const order = STORE_STATE.orders.find((o) => o.id === orderId);
+      if (!order) return;
+
+      const prevStatus = order.status;
+      if (prevStatus === nextStatus) return;
+
+      // If admin cancels an active non-cancelled order, refund points & restore stock cleanly
+      if (nextStatus === 'cancelled' && prevStatus !== 'cancelled') {
+        STORE_STATE.student.pointsBalance += order.pointsSpent;
+        const product = STORE_STATE.products.find((p) => p.id === order.productId);
+        if (product) {
+          product.stock += 1;
+          if (product.badge === 'نفدت الكمية' && product.stock > 0) {
+            product.badge = '';
+          }
+        }
+        updateHeaderBalance();
+        renderNextGoalBanner();
+        if (STORE_STATE.activeTab === 'store') {
+          renderProductsGrid();
+        }
+      }
+
+      // If admin un-cancels back to an active status, re-verify balance & stock
+      if (prevStatus === 'cancelled' && nextStatus !== 'cancelled') {
+        const product = STORE_STATE.products.find((p) => p.id === order.productId);
+        if (!product || product.stock <= 0) {
+          showToast('لا يمكن إعادة تفعيل الطلب لعدم توفر مخزون كافٍ.', 'error');
+          return;
+        }
+        if (STORE_STATE.student.pointsBalance < order.pointsSpent) {
+          showToast('رصيد الطالب الحالي غير كافٍ لإعادة تفعيل الطلب.', 'error');
+          return;
+        }
+        STORE_STATE.student.pointsBalance -= order.pointsSpent;
+        product.stock -= 1;
+        updateHeaderBalance();
+        renderNextGoalBanner();
+        if (STORE_STATE.activeTab === 'store') {
+          renderProductsGrid();
+        }
+      }
+
+      order.status = nextStatus;
+      if (nextStatus === 'ready') {
+        order.pickupNote = 'جاهز للاستلام من مكتب المكافآت';
+      } else if (nextStatus === 'delivered') {
+        order.pickupNote = 'تم تسليم المكافأة وتوثيق الاستلام';
+      } else if (nextStatus === 'cancelled') {
+        order.pickupNote = 'تم إلغاء الطلب واسترجاع النقاط';
+      } else {
+        order.pickupNote = 'إدارة الأكاديمية — قيد المراجعة';
+      }
+
+      updateOrdersCountPill();
+      renderAdminOrdersList();
+      if (STORE_STATE.activeTab === 'orders') {
+        renderOrdersList();
+      }
+      if (STORE_STATE.modal.selectedOrderId === orderId) {
+        openReceiptModal(orderId);
+      }
+
+      showToast(`تم تحديث حالة الطلب ${orderId} إلى "${ORDER_STATUSES[nextStatus].label}".`, 'success');
+      refreshIcons();
+    }
+
+    /**
+     * =========================================================================
+     * UI RENDERERS & INTERACTION HANDLERS
+     * =========================================================================
+     */
+
+    function simulateEarnPoints(amount) {
+      STORE_STATE.student.pointsBalance += amount;
+      updateHeaderBalance();
+      renderNextGoalBanner();
+      if (STORE_STATE.activeTab === 'store') {
+        renderProductsGrid();
+      }
+      showToast(`أحسنت! تمت إضافة +${formatNumber(amount)} نقطة إلى رصيدك.`, 'success');
+      refreshIcons();
+    }
+
+    function updateHeaderBalance() {
+      const el = document.getElementById('header-points-balance');
+      if (el) {
+        el.textContent = formatNumber(STORE_STATE.student.pointsBalance);
+      }
+    }
+
+    function updateOrdersCountPill() {
+      const pill = document.getElementById('orders-count-pill');
+      const adminTotal = document.getElementById('admin-orders-total');
+      const activeCount = STORE_STATE.orders.filter((o) => o.status !== 'cancelled').length;
+
+      if (pill) {
+        pill.textContent = formatNumber(activeCount);
+      }
+      if (adminTotal) {
+        adminTotal.textContent = `${formatNumber(STORE_STATE.orders.length)} طلب`;
+      }
+    }
+
+    function renderNextGoalBanner() {
+      const container = document.getElementById('next-goal-banner');
+      if (!container) return;
+
+      const goalProduct = STORE_STATE.products.find(
+        (p) => p.id === STORE_STATE.student.nextGoalProductId
+      );
+
+      if (!goalProduct) {
+        container.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
+                <i data-lucide="target" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-400">هدفي القادم</div>
+                <p class="text-sm font-semibold text-slate-700">لم تقم بتثبيت هدف بعد — اضغط على أيقونة النجمة في أي مكافأة لتتبع تقدمك نحوها.</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onclick="switchTab('store')"
+              class="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 px-3.5 py-2 rounded-xl transition-colors self-start sm:self-auto shrink-0"
+            >
+              اختر هدفاً من المتجر
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const balance = STORE_STATE.student.pointsBalance;
+      const cost = goalProduct.pointsCost;
+      const pct = Math.min(100, Math.round((balance / cost) * 100));
+      const remaining = Math.max(0, cost - balance);
+      const isReached = balance >= cost;
+
+      container.innerHTML = `
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-start sm:items-center gap-3.5">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
+              <i data-lucide="target" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                  هدفي القادم
+                </span>
+                <h2 class="font-display font-extrabold text-sm sm:text-base text-slate-900">${escapeHtml(goalProduct.title)}</h2>
+                <span class="text-xs font-bold text-slate-500 tabular-nums">(${formatNumber(cost)} نقطة)</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">
+                ${
+                  isReached
+                    ? 'مبارك! رصيدك الحالي يغطي هذا الهدف ويمكنك استبداله الآن.'
+                    : `رصيدك ${formatNumber(balance)} نقطة — متبقي لك ${formatNumber(remaining)} نقطة لتحقيق الهدف.`
+                }
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 lg:w-80 shrink-0">
+            <div class="flex-1">
+              <div class="flex items-center justify-between text-xs font-bold mb-1.5 tabular-nums">
+                <span class="text-slate-600">${pct}%</span>
+                <span class="${isReached ? 'text-emerald-600' : 'text-sky-700'}">
+                  ${isReached ? 'مكتمل' : `متبقي ${formatNumber(remaining)} نقطة`}
+                </span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
+                <div
+                  class="h-full rounded-full transition-all duration-300 ${isReached ? 'bg-emerald-600' : 'bg-sky-600'}"
+                  style="width: ${pct}%"
+                ></div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="toggleGoal(${goalProduct.id})"
+              title="إلغاء تثبيت الهدف"
+              aria-label="إلغاء تثبيت الهدف"
+              class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors shrink-0"
+            >
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCategoryPills() {
+      const container = document.getElementById('store-category-pills');
+      if (!container) return;
+
+      const totalCount = STORE_STATE.products.length;
+      const isAllSelected = STORE_STATE.filters.categoryId === 'all';
+
+      const allButtonHtml = `
+        <button
+          type="button"
+          onclick="setCategoryFilter('all')"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 ${
+            isAllSelected
+              ? 'bg-emerald-600 text-white shadow-xs'
+              : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80'
+          }"
+        >
+          <span>الكل</span>
+          <span class="px-1.5 py-0.2 rounded-full text-[11px] tabular-nums ${
+            isAllSelected ? 'bg-emerald-700 text-emerald-50' : 'bg-slate-200/80 text-slate-600'
+          }">${formatNumber(totalCount)}</span>
+        </button>
+      `;
+
+      const categoryButtonsHtml = STORE_STATE.categories
+        .map((cat) => {
+          const count = STORE_STATE.products.filter((p) => p.categoryId === cat.id).length;
+          const active = STORE_STATE.filters.categoryId === cat.id;
+          return `
+            <button
+              type="button"
+              onclick="setCategoryFilter('${cat.id}')"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all shrink-0 ${
+                active
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80'
+              }"
+            >
+              <i data-lucide="${cat.icon}" class="w-3.5 h-3.5 ${active ? 'text-emerald-100' : 'text-slate-400'}"></i>
+              <span>${escapeHtml(cat.name)}</span>
+              <span class="px-1.5 py-0.2 rounded-full text-[11px] tabular-nums ${
+                active ? 'bg-emerald-700 text-emerald-50' : 'bg-slate-200/80 text-slate-600'
+              }">${formatNumber(count)}</span>
+            </button>
+          `;
+        })
+        .join('');
+
+      container.innerHTML = allButtonHtml + categoryButtonsHtml;
+    }
+
+    function setCategoryFilter(categoryId) {
+      STORE_STATE.filters.categoryId = categoryId;
+      renderCategoryPills();
+      renderProductsGrid();
+      refreshIcons();
+    }
+
+    function handleSearchChange(value) {
+      STORE_STATE.filters.search = value.trim().toLowerCase();
+      renderProductsGrid();
+      refreshIcons();
+    }
+
+    function handleMaxPointsChange(value) {
+      STORE_STATE.filters.maxPoints = Number(value);
+      updateMaxPointsLabel();
+      renderProductsGrid();
+      refreshIcons();
+    }
+
+    function updateMaxPointsLabel() {
+      const label = document.getElementById('max-points-label');
+      if (label) {
+        label.textContent = formatNumber(STORE_STATE.filters.maxPoints);
+      }
+    }
+
+    function handleAffordableToggle(checked) {
+      STORE_STATE.filters.affordableOnly = Boolean(checked);
+      renderProductsGrid();
+      refreshIcons();
+    }
+
+    function handleSortChange(sortValue) {
+      STORE_STATE.filters.sortBy = sortValue;
+      renderProductsGrid();
+      refreshIcons();
+    }
+
+    function resetCatalogFilters() {
+      STORE_STATE.filters = {
+        categoryId: 'all',
+        search: '',
+        maxPoints: 2500,
+        affordableOnly: false,
+        sortBy: 'recommended'
+      };
+
+      const searchEl = document.getElementById('catalog-search-input');
+      const sliderEl = document.getElementById('max-points-slider');
+      const toggleEl = document.getElementById('affordable-only-toggle');
+      const sortEl = document.getElementById('catalog-sort-select');
+
+      if (searchEl) searchEl.value = '';
+      if (sliderEl) sliderEl.value = 2500;
+      if (toggleEl) toggleEl.checked = false;
+      if (sortEl) sortEl.value = 'recommended';
+
+      updateMaxPointsLabel();
+      renderCategoryPills();
+      renderProductsGrid();
+      refreshIcons();
+    }
+
+    function getFilteredSortedProducts() {
+      const { categoryId, search, maxPoints, affordableOnly, sortBy } = STORE_STATE.filters;
+      const balance = STORE_STATE.student.pointsBalance;
+
+      const filtered = STORE_STATE.products.filter((product) => {
+        if (categoryId !== 'all' && product.categoryId !== categoryId) return false;
+        if (product.pointsCost > maxPoints) return false;
+        if (affordableOnly && (product.pointsCost > balance || product.stock <= 0)) return false;
+
+        if (search) {
+          const catName = getCategoryName(product.categoryId).toLowerCase();
+          const haystack = `${product.title} ${product.description} ${catName}`.toLowerCase();
+          if (!haystack.includes(search)) return false;
+        }
+        return true;
+      });
+
+      const sorted = [...filtered];
+      if (sortBy === 'points-asc') {
+        sorted.sort((a, b) => a.pointsCost - b.pointsCost);
+      } else if (sortBy === 'points-desc') {
+        sorted.sort((a, b) => b.pointsCost - a.pointsCost);
+      } else if (sortBy === 'stock-desc') {
+        sorted.sort((a, b) => b.stock - a.stock);
+      } else {
+        sorted.sort((a, b) => (a.recommendedRank || 99) - (b.recommendedRank || 99));
+      }
+
+      return sorted;
+    }
+
+    function renderProductsGrid() {
+      const grid = document.getElementById('products-grid');
+      const emptyState = document.getElementById('empty-catalog-state');
+      const countEl = document.getElementById('catalog-results-count');
+      if (!grid || !emptyState) return;
+
+      const items = getFilteredSortedProducts();
+      if (countEl) countEl.textContent = formatNumber(items.length);
+
+      if (items.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      const balance = STORE_STATE.student.pointsBalance;
+
+      grid.innerHTML = items
+        .map((product) => {
+          const isOutOfStock = product.stock <= 0;
+          const canAfford = balance >= product.pointsCost && !isOutOfStock;
+          const isGoal = STORE_STATE.student.nextGoalProductId === product.id;
+          const pct = Math.min(100, Math.round((balance / product.pointsCost) * 100));
+          const missingPoints = Math.max(0, product.pointsCost - balance);
+
+          const badgeText = isOutOfStock ? 'نفدت الكمية' : product.badge;
+          const badgeHtml = badgeText ? renderBadgePill(badgeText) : '';
+
+          const footerActionHtml = isOutOfStock
+            ? `
+              <button
+                type="button"
+                disabled
+                class="w-full py-2.5 px-3.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold cursor-not-allowed"
+              >
+                نفدت الكمية
+              </button>
+            `
+            : canAfford
+            ? `
+              <button
+                type="button"
+                onclick="event.stopPropagation(); redeemProduct(${product.id})"
+                class="w-full py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold shadow-xs transition-all flex items-center justify-center gap-1.5"
+              >
+                <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                <span>استبدال الآن</span>
+              </button>
+            `
+            : `
+              <div class="space-y-1.5 pt-0.5">
+                <div class="flex items-center justify-between text-[11px] font-semibold tabular-nums">
+                  <span class="text-slate-500">تقدم الرصيد (${pct}%)</span>
+                  <span class="text-sky-700">متبقي ${formatNumber(missingPoints)} نقطة</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full bg-sky-600 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            `;
+
+          return `
+            <article
+              onclick="openProductModal(${product.id})"
+              class="bg-white border border-slate-200/90 hover:border-slate-300 rounded-2xl overflow-hidden shadow-calm hover:shadow-elevated transition-all duration-200 flex flex-col justify-between cursor-pointer group ${
+                isOutOfStock ? 'opacity-80' : ''
+              }"
+            >
+              <div>
+                <!-- Visual Card Header -->
+                <div class="relative h-36 bg-gradient-to-b from-slate-50 to-slate-100/70 border-b border-slate-100 flex items-center justify-center p-4">
+                  <div class="absolute top-3 right-3">
+                    ${badgeHtml}
+                  </div>
+
+                  <button
+                    type="button"
+                    onclick="toggleGoal(${product.id}, event)"
+                    title="${isGoal ? 'إزالة من هدفي القادم' : 'تعيين كهدفي القادم'}"
+                    aria-label="${isGoal ? 'إزالة من هدفي القادم' : 'تعيين كهدفي القادم'}"
+                    class="w-8 h-8 rounded-xl bg-white/95 hover:bg-white border border-slate-200/80 flex items-center justify-center transition-colors ${
+                      isGoal ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
+                    }"
+                  >
+                    <i data-lucide="star" class="w-4 h-4 ${isGoal ? 'fill-amber-400' : ''}"></i>
+                  </button>
+
+                  <div class="w-14 h-14 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-center text-slate-700 group-hover:text-emerald-600 group-hover:scale-105 transition-all">
+                    <i data-lucide="${product.icon || 'gift'}" class="w-7 h-7"></i>
+                  </div>
+                </div>
+
+                <!-- Card Body -->
+                <div class="p-4 sm:p-5">
+                  <div class="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-400 mb-1.5">
+                    <span class="text-sky-700">${escapeHtml(getCategoryName(product.categoryId))}</span>
+                    <span class="tabular-nums">${isOutOfStock ? 'غير متوفر' : `المخزون: ${formatNumber(product.stock)}`}</span>
+                  </div>
+
+                  <h3 class="font-display font-extrabold text-base text-slate-900 group-hover:text-emerald-700 transition-colors line-clamp-1 mb-1">
+                    ${escapeHtml(product.title)}
+                  </h3>
+
+                  <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                    ${escapeHtml(product.description)}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Card Footer -->
+              <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-3 border-t border-slate-100 space-y-3">
+                <div class="flex items-baseline justify-between">
+                  <span class="text-xs font-medium text-slate-400">السعر بالنقاط</span>
+                  <div class="flex items-baseline gap-1 tabular-nums">
+                    <span class="font-display font-extrabold text-lg text-slate-900">${formatNumber(product.pointsCost)}</span>
+                    <span class="text-xs font-bold text-emerald-600">نقطة</span>
+                  </div>
+                </div>
+
+                ${footerActionHtml}
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function renderBadgePill(badgeText) {
+      let styleClass = 'bg-slate-100 text-slate-700 border-slate-200';
+      if (badgeText === 'الأكثر طلباً') {
+        styleClass = 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
+      } else if (badgeText === 'جديد') {
+        styleClass = 'bg-sky-50 text-sky-700 border-sky-200/80';
+      } else if (badgeText === 'كمية محدودة') {
+        styleClass = 'bg-amber-50 text-amber-800 border-amber-200/80';
+      } else if (badgeText === 'نفدت الكمية') {
+        styleClass = 'bg-rose-50 text-rose-700 border-rose-200/80';
+      }
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${styleClass}">${escapeHtml(badgeText)}</span>`;
+    }
+
+    function renderCategoriesGrid() {
+      const grid = document.getElementById('categories-grid');
+      if (!grid) return;
+
+      grid.innerHTML = STORE_STATE.categories
+        .map((cat) => {
+          const items = STORE_STATE.products.filter((p) => p.categoryId === cat.id);
+          const availableItemsCount = items.filter((p) => p.stock > 0).length;
+
+          return `
+            <button
+              type="button"
+              onclick="openCategoryInStore('${cat.id}')"
+              class="text-right bg-white border border-slate-200/90 hover:border-emerald-400 rounded-2xl p-5 sm:p-6 shadow-calm hover:shadow-elevated transition-all flex flex-col justify-between group focus:outline-none"
+            >
+              <div>
+                <div class="flex items-start justify-between gap-3 mb-4">
+                  <div class="w-12 h-12 rounded-2xl bg-slate-50 group-hover:bg-emerald-50 border border-slate-200/80 group-hover:border-emerald-200/80 text-slate-700 group-hover:text-emerald-600 flex items-center justify-center transition-colors">
+                    <i data-lucide="${cat.icon}" class="w-6 h-6"></i>
+                  </div>
+                  <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-100 group-hover:bg-emerald-50 text-slate-700 group-hover:text-emerald-700 transition-colors tabular-nums">
+                    ${formatNumber(items.length)} مكافآت
+                  </span>
+                </div>
+
+                <h2 class="font-display font-extrabold text-lg text-slate-900 group-hover:text-emerald-700 transition-colors mb-1.5">
+                  ${escapeHtml(cat.name)}
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  ${escapeHtml(cat.description)}
+                </p>
+              </div>
+
+              <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold">
+                <span class="text-slate-400 tabular-nums">متوفر حالياً: ${formatNumber(availableItemsCount)}</span>
+                <span class="text-emerald-600 inline-flex items-center gap-1 group-hover:-translate-x-1 transition-transform">
+                  <span>تصفح القسم</span>
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                </span>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function openCategoryInStore(categoryId) {
+      STORE_STATE.filters.categoryId = categoryId;
+      switchTab('store');
+      renderCategoryPills();
+      renderProductsGrid();
+      refreshIcons();
+    }
+
+    function renderOrdersList() {
+      const listEl = document.getElementById('orders-list');
+      const emptyEl = document.getElementById('empty-orders-state');
+      if (!listEl || !emptyEl) return;
+
+      if (STORE_STATE.orders.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+
+      listEl.innerHTML = STORE_STATE.orders
+        .map((order) => {
+          const statusMeta = ORDER_STATUSES[order.status] || ORDER_STATUSES.pending;
+          const canCancel = order.status === 'pending';
+
+          return `
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-calm flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <span class="font-mono text-xs font-extrabold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">${escapeHtml(order.id)}</span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold border ${statusMeta.badgeClass}">
+                    <span class="w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}"></span>
+                    <span>${escapeHtml(statusMeta.label)}</span>
+                  </span>
+                  <span class="text-xs text-slate-400">${escapeHtml(order.createdAt)}</span>
+                </div>
+
+                <h3 class="font-display font-extrabold text-base sm:text-lg text-slate-900">
+                  ${escapeHtml(order.productTitle)}
+                </h3>
+
+                <div class="flex items-center gap-4 text-xs text-slate-500 flex-wrap tabular-nums">
+                  <span>الخصم: <strong class="text-slate-800">${formatNumber(order.pointsSpent)} نقطة</strong></span>
+                  <span>•</span>
+                  <span>${escapeHtml(order.pickupNote)}</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2.5 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
+                <button
+                  type="button"
+                  onclick="openReceiptModal('${order.id}')"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+                >
+                  <i data-lucide="qr-code" class="w-4 h-4 text-emerald-400"></i>
+                  <span>إيصال ورمز QR</span>
+                </button>
+
+                ${
+                  canCancel
+                    ? `
+                      <button
+                        type="button"
+                        onclick="cancelPendingOrder('${order.id}')"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-xs font-bold transition-colors"
+                      >
+                        <i data-lucide="x-circle" class="w-4 h-4"></i>
+                        <span>إلغاء الطلب</span>
+                      </button>
+                    `
+                    : ''
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function populateAdminCategorySelect() {
+      const selectEl = document.getElementById('admin-prod-category');
+      if (!selectEl) return;
+
+      selectEl.innerHTML = STORE_STATE.categories
+        .map((cat) => `<option value="${cat.id}">${escapeHtml(cat.name)}</option>`)
+        .join('');
+    }
+
+    function handleAdminAddProductSubmit(event) {
+      event.preventDefault();
+
+      const titleInput = document.getElementById('admin-prod-title');
+      const categorySelect = document.getElementById('admin-prod-category');
+      const pointsInput = document.getElementById('admin-prod-points');
+      const stockInput = document.getElementById('admin-prod-stock');
+      const badgeSelect = document.getElementById('admin-prod-badge');
+      const descInput = document.getElementById('admin-prod-desc');
+
+      const result = adminAddProduct({
+        title: titleInput.value,
+        categoryId: categorySelect.value,
+        pointsCost: pointsInput.value,
+        stock: stockInput.value,
+        badge: badgeSelect.value,
+        description: descInput.value
+      });
+
+      if (result.ok) {
+        event.target.reset();
+        pointsInput.value = '400';
+        stockInput.value = '10';
+        badgeSelect.value = 'جديد';
+      }
+    }
+
+    function renderAdminOrdersList() {
+      const container = document.getElementById('admin-orders-list');
+      if (!container) return;
+
+      if (STORE_STATE.orders.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center bg-slate-50 border border-slate-200/70 rounded-2xl text-sm text-slate-500">
+            لا توجد طلبات طلابية للمتابعة حالياً.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = STORE_STATE.orders
+        .map((order) => {
+          const statusMeta = ORDER_STATUSES[order.status] || ORDER_STATUSES.pending;
+
+          return `
+            <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono text-xs font-extrabold text-slate-600">${escapeHtml(order.id)}</span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${statusMeta.badgeClass}">
+                    <span class="w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}"></span>
+                    <span>${escapeHtml(statusMeta.label)}</span>
+                  </span>
+                  <span class="text-xs font-bold text-slate-500 tabular-nums">${formatNumber(order.pointsSpent)} نقطة</span>
+                </div>
+                <div class="font-display font-bold text-sm text-slate-900">${escapeHtml(order.productTitle)}</div>
+                <div class="text-xs text-slate-500">الطالب: ${escapeHtml(STORE_STATE.student.name)}</div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <label for="status-select-${order.id}" class="sr-only">تغيير حالة الطلب ${order.id}</label>
+                <select
+                  id="status-select-${order.id}"
+                  onchange="adminUpdateOrderStatus('${order.id}', this.value)"
+                  class="px-3 py-2 bg-white border border-slate-200 focus:border-emerald-500 rounded-xl text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+                >
+                  <option value="pending" ${order.status === 'pending' ? 'selected' : ''}>قيد المراجعة</option>
+                  <option value="ready" ${order.status === 'ready' ? 'selected' : ''}>جاهز للاستلام</option>
+                  <option value="delivered" ${order.status === 'delivered' ? 'selected' : ''}>تم التسليم</option>
+                  <option value="cancelled" ${order.status === 'cancelled' ? 'selected' : ''}>ملغى</option>
+                </select>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    /**
+     * =========================================================================
+     * MODALS (Product Detail & Digital Pickup Receipt)
+     * =========================================================================
+     */
+
+    function openProductModal(productId) {
+      const product = STORE_STATE.products.find((p) => p.id === productId);
+      if (!product) return;
+
+      STORE_STATE.modal.selectedProductId = productId;
+      const balance = STORE_STATE.student.pointsBalance;
+      const isOutOfStock = product.stock <= 0;
+      const canAfford = balance >= product.pointsCost && !isOutOfStock;
+      const remainingAfter = balance - product.pointsCost;
+
+      document.getElementById('detail-modal-category').textContent = getCategoryName(product.categoryId);
+      document.getElementById('detail-modal-stock').textContent = isOutOfStock
+        ? 'نفدت الكمية'
+        : `المخزون المتاح: ${formatNumber(product.stock)}`;
+      document.getElementById('detail-modal-title').textContent = product.title;
+      document.getElementById('detail-modal-desc').textContent = product.description;
+      document.getElementById('detail-modal-cost').textContent = `${formatNumber(product.pointsCost)} نقطة`;
+      document.getElementById('detail-modal-balance').textContent = `${formatNumber(balance)} نقطة`;
+
+      const afterEl = document.getElementById('detail-modal-after');
+      if (isOutOfStock) {
+        afterEl.textContent = 'غير متوفر';
+        afterEl.className = 'font-display font-extrabold text-slate-400 tabular-nums';
+      } else if (remainingAfter >= 0) {
+        afterEl.textContent = `${formatNumber(remainingAfter)} نقطة`;
+        afterEl.className = 'font-display font-extrabold text-emerald-700 tabular-nums';
+      } else {
+        afterEl.textContent = `ينقصك ${formatNumber(Math.abs(remainingAfter))} نقطة`;
+        afterEl.className = 'font-display font-extrabold text-rose-600 tabular-nums';
+      }
+
+      const badgeEl = document.getElementById('detail-modal-badge');
+      const badgeLabel = isOutOfStock ? 'نفدت الكمية' : product.badge;
+      if (badgeLabel) {
+        badgeEl.textContent = badgeLabel;
+        badgeEl.className = 'absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-extrabold border bg-white text-slate-800 border-slate-200';
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.classList.add('hidden');
+      }
+
+      document.getElementById('detail-modal-icon').innerHTML = `<i data-lucide="${product.icon || 'gift'}" class="w-10 h-10"></i>`;
+
+      const redeemBtn = document.getElementById('detail-modal-redeem-btn');
+      redeemBtn.onclick = () => redeemProduct(product.id);
+
+      if (isOutOfStock) {
+        redeemBtn.disabled = true;
+        redeemBtn.className = 'flex-1 py-3 px-4 rounded-xl text-sm font-bold bg-slate-100 text-slate-400 cursor-not-allowed flex items-center justify-center gap-2';
+        redeemBtn.innerHTML = `<span>الكمية نفدت</span>`;
+      } else if (!canAfford) {
+        redeemBtn.disabled = true;
+        redeemBtn.className = 'flex-1 py-3 px-4 rounded-xl text-sm font-bold bg-slate-100 text-slate-400 cursor-not-allowed flex items-center justify-center gap-2';
+        redeemBtn.innerHTML = `<span>الرصيد غير كافٍ</span>`;
+      } else {
+        redeemBtn.disabled = false;
+        redeemBtn.className = 'flex-1 py-3 px-4 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center justify-center gap-2';
+        redeemBtn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>تأكيد الاستبدال</span>`;
+      }
+
+      const modal = document.getElementById('product-detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
+    }
+
+    function closeProductModal() {
+      const modal = document.getElementById('product-detail-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      STORE_STATE.modal.selectedProductId = null;
+    }
+
+    function openReceiptModal(orderId) {
+      const order = STORE_STATE.orders.find((o) => o.id === orderId);
+      const bodyEl = document.getElementById('receipt-modal-body');
+      const modalEl = document.getElementById('receipt-modal');
+      if (!order || !bodyEl || !modalEl) return;
+
+      STORE_STATE.modal.selectedOrderId = orderId;
+      const statusMeta = ORDER_STATUSES[order.status] || ORDER_STATUSES.pending;
+      const qrSvg = generateDeterministicQrSvg(`${order.id}|${STORE_STATE.student.name}|${order.pointsSpent}`);
+
+      bodyEl.innerHTML = `
+        <div class="flex flex-col items-center">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border mb-3 ${statusMeta.badgeClass}">
+            <span class="w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}"></span>
+            <span>${escapeHtml(statusMeta.label)}</span>
+          </span>
+
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 shadow-inner mb-3">
+            ${qrSvg}
+          </div>
+
+          <div class="font-mono text-sm font-extrabold text-slate-900 tracking-wider bg-slate-100 px-3.5 py-1 rounded-xl">
+            ${escapeHtml(order.id)}
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-right space-y-2 text-xs sm:text-sm">
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">المكافأة:</span>
+            <span class="font-extrabold text-slate-900">${escapeHtml(order.productTitle)}</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">الطالب:</span>
+            <span class="font-bold text-slate-800">${escapeHtml(STORE_STATE.student.name)}</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">النقاط المستبدلة:</span>
+            <span class="font-extrabold text-emerald-700 tabular-nums">${formatNumber(order.pointsSpent)} نقطة</span>
+          </div>
+          <div class="flex justify-between gap-2">
+            <span class="text-slate-500">جهة الاستلام:</span>
+            <span class="font-semibold text-slate-700">${escapeHtml(order.pickupNote)}</span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="closeReceiptModal()"
+          class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition-colors"
+        >
+          تم
+        </button>
+      `;
+
+      modalEl.classList.remove('hidden');
+      modalEl.classList.add('flex');
+      refreshIcons();
+    }
+
+    function closeReceiptModal() {
+      const modalEl = document.getElementById('receipt-modal');
+      if (!modalEl) return;
+      modalEl.classList.add('hidden');
+      modalEl.classList.remove('flex');
+      STORE_STATE.modal.selectedOrderId = null;
+    }
+
+    function handleBackdropClick(event, modalId, closeFn) {
+      if (event.target && event.target.id === modalId) {
+        closeFn();
+      }
+    }
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        closeProductModal();
+        closeReceiptModal();
+      }
+    });
+
+    /**
+     * Generates a clean deterministic SVG QR matrix pattern from order text.
+     */
+    function generateDeterministicQrSvg(seedText) {
+      const size = 13;
+      const cell = 9;
+      const totalPx = size * cell;
+      let hash = 2166136261;
+      for (let i = 0; i < seedText.length; i++) {
+        hash ^= seedText.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+
+      let rects = '';
+      const isFinder = (r, c) =>
+        (r < 3 && c < 3) || (r < 3 && c >= size - 3) || (r >= size - 3 && c < 3);
+
+      const drawFinder = (startR, startC) => {
+        const x = startC * cell;
+        const y = startR * cell;
+        rects += `<rect x="${x}" y="${y}" width="${3 * cell}" height="${3 * cell}" rx="2" fill="none" stroke="#0f172a" stroke-width="2"/>`;
+        rects += `<rect x="${x + cell}" y="${y + cell}" width="${cell}" height="${cell}" fill="#059669"/>`;
+      };
+
+      drawFinder(0, 0);
+      drawFinder(0, size - 3);
+      drawFinder(size - 3, 0);
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (isFinder(r, c)) continue;
+          const bitMix = (hash >>> ((r * size + c) % 24)) ^ (r * 31 + c * 17);
+          if ((bitMix & 1) === 1) {
+            rects += `<rect x="${c * cell + 1}" y="${r * cell + 1}" width="${cell - 2}" height="${cell - 2}" rx="1.5" fill="#0f172a"/>`;
+          }
+        }
+      }
+
+      return `
+        <svg width="${totalPx}" height="${totalPx}" viewBox="0 0 ${totalPx} ${totalPx}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="رمز QR للطلب">
+          <rect width="${totalPx}" height="${totalPx}" fill="#ffffff"/>
+          ${rects}
+        </svg>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * HELPERS, TOASTS & BOOTSTRAP
+     * =========================================================================
+     */
+
+    function getCategoryName(categoryId) {
+      const cat = STORE_STATE.categories.find((c) => c.id === categoryId);
+      return cat ? cat.name : 'مكافآت';
+    }
+
+    function formatNumber(num) {
+      return Number(num || 0).toLocaleString('en-US');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      let iconName = 'check-circle-2';
+      let iconColor = 'text-emerald-400';
+
+      if (type === 'error') {
+        iconName = 'alert-circle';
+        iconColor = 'text-rose-400';
+      } else if (type === 'info') {
+        iconName = 'info';
+        iconColor = 'text-sky-400';
+      }
+
+      toast.className =
+        'bg-slate-900 text-white border border-slate-800 px-4 py-3 rounded-2xl shadow-elevated flex items-center gap-2.5 text-xs sm:text-sm font-bold view-enter';
+      toast.innerHTML = `
+        <i data-lucide="${iconName}" class="w-4 h-4 ${iconColor} shrink-0"></i>
+        <span>${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+      refreshIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 3000);
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function renderActiveTab() {
+      switch (STORE_STATE.activeTab) {
+        case 'store':
+          renderCategoryPills();
+          renderProductsGrid();
+          break;
+        case 'categories':
+          renderCategoriesGrid();
+          break;
+        case 'orders':
+          renderOrdersList();
+          break;
+        case 'admin':
+          populateAdminCategorySelect();
+          renderAdminOrdersList();
+          break;
+      }
+    }
+
+    function initApp() {
+      updateHeaderBalance();
+      updateOrdersCountPill();
+      updateMaxPointsLabel();
+      renderNextGoalBanner();
+      populateAdminCategorySelect();
+      switchTab('store');
+      refreshIcons();
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
