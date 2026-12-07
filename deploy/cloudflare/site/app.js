@@ -2021,7 +2021,7 @@ async function staffCardsPage(v){
  if(!S.cardsGroupId||!groups.some(g=>g.id===S.cardsGroupId))S.cardsGroupId=groups[0].id;
  const allValue="__all_managed_groups__";
  v.innerHTML=head("بطاقات الطلاب","معاينة جميع البطاقات قبل الطباعة. من نافذة الطباعة اختر «حفظ بصيغة PDF» لإنشاء ملف للطباعة بالمقاس الحقيقي.")+
-  '<div class="card cards-toolbar"><label class="field">نطاق البطاقات<select id="cards-group"><option value="'+allValue+'">جميع الطلاب ضمن صلاحيتي</option>'+groups.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===S.cardsGroupId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><div class="student-actions"><button class="btn secondary" type="button" id="cards-print">حفظ PDF / طباعة النطاق</button><span class="muted small" id="cards-count"></span></div><p class="muted small">كل بطاقة تضم رمز QR الخاص بالطالب داخل تصميمها. المقاس CR80 الحقيقي؛ 10 بطاقات في ورقة A4 عند حفظ PDF أو الطباعة.</p></div>'+
+  '<div class="card cards-toolbar"><label class="field">نطاق البطاقات<select id="cards-group"><option value="'+allValue+'">جميع الطلاب ضمن صلاحيتي</option>'+groups.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===S.cardsGroupId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><div class="student-actions"><button class="btn secondary" type="button" id="cards-print">حفظ PDF / طباعة النطاق</button><span class="muted small" id="cards-count"></span></div><p class="muted small">كل بطاقة تضم رمز QR الخاص بالطالب داخل تصميمها. المقاس CR80 الحقيقي؛ 8 بطاقات في كل صفحة A4 عند حفظ PDF أو الطباعة.</p></div>'+
   '<section class="card temp-cards-panel"><div class="section-head"><div><h3>البطاقات العشر — تنزيل مؤقت</h3><p class="muted small">قائمة مؤقتة لا تنشئ طلابًا ولا تغيّر انتماءاتهم. لا يُتاح PDF إلا بعد مطابقة الأسماء العشرة بسجلات فريدة.</p></div><div class="student-actions"><button class="btn secondary" type="button" id="temporary-cards-load">مطابقة البطاقات العشر</button><button class="btn" type="button" id="temporary-cards-print" disabled>تنزيل PDF / طباعة</button></div></div><div id="temporary-cards-status" class="muted small" role="status">لم تبدأ المطابقة بعد.</div><div id="temporary-cards-sheet" class="temporary-cards-sheet"></div></section>'+
   '<div id="cards-sheet" class="cards-sheet"><div class="loading">جار تجهيز معاينة البطاقات…</div></div>';
  const loadCards=async()=>{
@@ -2044,13 +2044,13 @@ async function staffCardsPage(v){
    }
    const schoolRows=await api("/public/quran-schools"),schoolMap=new Map((Array.isArray(schoolRows)?schoolRows:[]).map(x=>[String(x.id),String(x.name||"")])),groupMap=new Map(groups.map(g=>[String(g.id),g]));
    for(const row of datasets){const g=groupMap.get(String(row.student?.group_id||""));row.school_name=schoolMap.get(String(g?.school_id||""))||"—";}
-   const count=$("#cards-count"),pageCount=Math.ceil(datasets.length/10);if(count)count.textContent=datasets.length+" بطاقة · "+selectedGroups.length+" فوج · "+pageCount+" صفحات A4 · 10 بطاقات/صفحة";
+   const count=$("#cards-count"),pageCount=Math.ceil(datasets.length/8);if(count)count.textContent=datasets.length+" بطاقة · "+selectedGroups.length+" فوج · "+pageCount+" صفحات A4 · 10 بطاقات/صفحة";
    const pages=[];
-   for(let offset=0;offset<datasets.length;offset+=10){
-    const items=datasets.slice(offset,offset+10).map(row=>
+   for(let offset=0;offset<datasets.length;offset+=8){
+    const items=datasets.slice(offset,offset+8).map(row=>
      '<section class="student-card-print-item" data-card-item="'+esc(row.student.id)+'">'+staffStudentPassMarkup(row)+'<div class="student-card-print-actions"><button class="btn secondary" type="button" data-card-print-one="'+esc(row.student.id)+'">طباعة هذه البطاقة</button><button class="btn secondary" type="button" data-card-qr-tools="'+esc(row.student.id)+'">رموز الشيخ</button><button class="btn secondary" type="button" data-card-reissue="'+esc(row.student.id)+'">إعادة إصدار الرموز</button><button class="btn danger" type="button" data-card-revoke="'+esc(row.student.id)+'">إلغاء الرموز</button><div class="staff-card-qr-tools hidden" data-card-qr-panel="'+esc(row.student.id)+'"><div><strong>QR الملف الشخصي</strong>'+qrSvg(row.links?.profile||"",112)+'</div><div><strong>QR إضافة النقاط</strong>'+qrSvg(row.links?.add_points||"",112)+'</div><small>المسح يتطلب دخول الشيخ وصلاحيته على الفوج.</small></div></div></section>'
     );
-    pages.push('<section class="cards-print-page"><div class="cards-sheet-grid">'+items.join("")+'</div><span class="cards-print-page-number">صفحة '+(Math.floor(offset/10)+1)+' من '+pageCount+'</span></section>');
+    pages.push('<section class="cards-print-page"><div class="cards-sheet-grid">'+items.join("")+'</div><span class="cards-print-page-number">صفحة '+(Math.floor(offset/8)+1)+' من '+pageCount+'</span></section>');
    }
    host.innerHTML=pages.join("")||'<div class="notice">لا توجد بطاقات في النطاق المحدد.</div>';
    host.querySelectorAll("[data-card-print-one]").forEach(btn=>btn.onclick=()=>{
@@ -2080,7 +2080,7 @@ async function staffCardsPage(v){
   {name:"ياسين بن ذيب"},
   {name:"أنس كعوان",studentId:"78520f17-c024-48b6-88ff-65bfb3b26bb7"},
   {name:"أمير بوقزولة",aliases:["أمير"],groupIncludes:["أبو عبيدة"]},
-  {name:"زكرياء هب الريح",aliases:["زكرياء"],groupIncludes:["أبو عبيدة"]},
+  {name:"زكرياء هب الريح",aliases:["زكرياء","هب الريح"],groupIncludes:["أبو عبيدة"]},
   {name:"سراج كراش",aliases:["سراج"],groupIncludes:["الإرشاد"]},
   {name:"عبد الرحمن صالحي",aliases:["عبد الرحمان"],groupIncludes:["الإرشاد"]},
   {name:"مقالة عبد اللطيف"},
@@ -2099,7 +2099,7 @@ async function staffCardsPage(v){
    for(const group of groups){
     let offset=0;
     while(true){
-     const data=await api("/student-cards/bulk",{method:"POST",body:JSON.stringify({group_id:group.id,offset,limit:200})});
+     const data=await api("/student-cards/preview-bulk?group_id="+encodeURIComponent(group.id)+"&offset="+offset+"&limit=200");
      for(const row of (data.cards||[])){const g=groupMap.get(String(row.student?.group_id||group.id));row.school_name=schoolMap.get(String(g?.school_id||""))||"—";records.push(row)}
      if(!data.has_more)break;
      const next=Number(data.next_offset);if(!Number.isInteger(next)||next<=offset)throw new Error("تعذر إكمال قراءة سجلات الأفواج بأمان");offset=next;
@@ -2122,7 +2122,7 @@ async function staffCardsPage(v){
     }else issues.push({name:wanted.name,reason:matches.length?"توجد مطابقة متعددة؛ يلزم حسمها":"لم يُعثر على سجل مطابق"});
    }
    tempStatus.innerHTML='<strong>نتيجة المطابقة: '+resolved.length+'/10</strong>'+(issues.length?'<ul class="temp-card-issues">'+issues.map(x=>'<li><strong>'+esc(x.name)+'</strong> — '+esc(x.reason)+'</li>').join("")+'</ul>':'<p>اكتملت المطابقة الفريدة للأسماء العشرة.</p>');
-   tempSheet.innerHTML=resolved.map(row=>'<section class="temp-card-item">'+staffStudentPassMarkup(row)+'</section>').join("");
+   const tempPages=[];for(let offset=0;offset<resolved.length;offset+=8){const cards=resolved.slice(offset,offset+8).map(row=>'<section class="temp-card-item">'+staffStudentPassMarkup(row)+'</section>').join("");tempPages.push('<section class="temp-cards-print-page"><div class="temp-cards-page-grid">'+cards+'</div><span class="cards-print-page-number">صفحة '+(Math.floor(offset/8)+1)+' من '+Math.ceil(resolved.length/8)+'</span></section>')};tempSheet.innerHTML=tempPages.join("");
    if(issues.length)tempStatus.insertAdjacentHTML("beforeend",'<p class="muted small">لن يُنشأ PDF ناقص أو ببيانات تخمينية. عالج المطابقات أعلاه أولًا.</p>');
    tempPrint.disabled=resolved.length!==10||issues.length!==0;
   }catch(error){tempStatus.textContent=error.message||"تعذرت مطابقة البطاقات.";tempSheet.innerHTML=""}
