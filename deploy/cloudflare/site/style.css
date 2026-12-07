@@ -4315,12 +4315,12 @@ body:has(.auth-layout) .brand .brand-structure{font-size:10px!important;color:#b
 /* Temporary ten-card batch: preserve the original burgundy CR80 design. */
 .pass-brand-logo{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:contain;border-radius:8px;background:#fff;border:1px solid rgba(232,196,119,.55);padding:2px}
 .pass-school-name{max-width:58%;overflow-wrap:anywhere;text-align:left;font-size:9px;font-weight:800;color:#ffe4a9}
-.temporary-cards-sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;justify-items:center;margin-top:14px}
+.temporary-cards-sheet{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;justify-items:stretch;margin-top:14px}.temp-cards-print-page{padding:12px;border:1px dashed var(--line);border-radius:14px;background:var(--surface-2)}.temp-cards-page-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;justify-items:center}
 .temp-card-item{width:100%;max-width:560px;min-width:0}
 .temp-card-item .student-pass{width:100%;max-width:560px}
 .temp-card-issues{margin:8px 0;padding-inline-start:22px;line-height:1.9}
 .temp-card-issues li{margin:3px 0}
-@media(max-width:720px){.temporary-cards-sheet{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.temp-cards-page-grid{grid-template-columns:minmax(0,1fr)}}
 @media print{
  @page{size:A4 portrait;margin:10mm}
  body[data-print="cards-temp"] *{visibility:hidden!important}
