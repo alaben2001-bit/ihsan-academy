@@ -29,13 +29,13 @@ check("printed card contains no balance and no level-one label", !/pass-grid|ا�
 check("printed card uses smart QR and keeps legacy staff QR tools separate", /const qr=qrSvg\(row\.links\?\.login/.test(staffPage) && /QR الملف الشخصي/.test(staffPage));
 check("individual print action exists", /data-card-print-one/.test(staffPage));
 check("all permitted groups option exists", /__all_managed_groups__/.test(staffPage));
-check("group and all-scope printing use the existing authorized bulk endpoint", /api\("\/student-cards\/bulk"/.test(staffPage));
+check("group and all-scope printing use the authorized read-only preview endpoint", /api\("\/student-cards\/preview-bulk\?group_id=/.test(staffPage));
 check("all-scope printing follows every paginated batch", /while\(true\)[^]*?data\.has_more[^]*?data\.next_offset/.test(staffPage));
 check("existing bulk endpoint paginates with bounded limits and offset", /LIMIT \? OFFSET \?/.test(server) && /Math\.min\(200/.test(server));
 check("bulk card API still supplies authoritative totals without printing balances on the card", /pointsTotals\(env,row\.id\)/.test(server) && /totals\}\)/.test(server) && !/pass-grid|الرصيد الحالي|رصيد المتجر|نقاط الإنجاز/.test(staffPage));
-check("bulk print is split into explicit sheets of ten cards with page numbering", /offset\+=10/.test(staffPage) && /cards-print-page-number/.test(staffPage));
-check("each A4 sheet actually renders ten cards rather than eight", /datasets\.slice\(offset,offset\+10\)/.test(staffPage));
-check("page count is derived from the same ten-card batch size", /Math\.ceil\(datasets\.length\/10\)/.test(staffPage));
+check("bulk print is split into explicit sheets of eight cards with page numbering", /offset\+=8/.test(staffPage) && /cards-print-page-number/.test(staffPage));
+check("each A4 sheet renders at most eight cards", /datasets\.slice\(offset,offset\+8\)/.test(staffPage));
+check("page count is derived from the eight-card batch size", /Math\.ceil\(datasets\.length\/8\)/.test(staffPage));
 check("A4 sheet boundaries force page breaks", css.includes('body[data-print="cards"] .cards-print-page{position:relative!important;display:block!important') && css.includes("break-after:page!important;page-break-after:always!important"));
 check("physical card dimensions are defined as 85.6 × 54 mm", /width:85\.6mm!important;height:54mm!important/.test(css));
 check("QR has a dedicated print-safe white surface and crisp SVG", /\.pass-qr svg\{display:block;width:100%;height:100%;shape-rendering:crispEdges\}/.test(css));
@@ -52,8 +52,8 @@ check("printed QR links use the canonical production origin", server.includes('C
 check("student card does not print an automatic expiry date", !/صالحة حتى/.test(app));
 
 check("bulk print clears scroll/height clipping from every app-shell ancestor", css.includes('body[data-print="cards"] #app') && css.includes("max-height:none!important") && css.includes("overflow:visible!important"));
-check("bulk print preserves a full five-row 2×5 CR80 sheet per A4 page", css.includes("grid-template-rows:repeat(5,54mm)!important") && css.includes("height:273mm!important") && css.includes("height:275mm!important") && css.includes("@page{size:A4 portrait;margin:10mm}"));
-check("final overriding print rules also use five rows, not the legacy four-row layout", /V76[^]*?grid-template-rows:repeat\(5,54mm\)!important[^]*?height:273mm!important/.test(css) && !/V76[^]*?grid-template-rows:repeat\(4,54mm\)!important/.test(css));
+check("bulk print preserves a four-row 2×4 CR80 sheet on A4", css.includes("grid-template-rows:repeat(4,54mm)!important") && css.includes("height:219mm!important") && css.includes("height:275mm!important") && css.includes("@page{size:A4 portrait;margin:10mm}"));
+check("final overriding print rules use four rows and 219mm card-grid height", /V76[^]*?grid-template-rows:repeat\(4,54mm\)!important[^]*?height:219mm!important/s.test(css));
 check("bulk print offers Save as PDF from the browser print dialog", /حفظ PDF \/ طباعة النطاق/.test(app) && /حفظ بصيغة PDF/.test(app));
 check("bulk print prevents page splitting inside a sheet or card", css.includes("break-inside:avoid!important") && css.includes("page-break-inside:avoid!important"));
 
@@ -61,13 +61,14 @@ check("bulk print prevents page splitting inside a sheet or card", css.includes(
 check("staff card uses the academy emblem SVG instead of the Arabic letter mark", /pass-brand-logo[^]*?src="\/ihsan-emblem\.svg"/.test(staffPage) && !staffPage.includes("pass-brand-mark"));
 check("staff card footer uses the resolved school name and never substitutes the group name", /pass-school-name/.test(staffPage) && /schoolName=String\(row\.school_name\|\|"—"\)/.test(staffPage));
 check("all printed cards resolve the official school name from the group school ID", /api\("\/public\/quran-schools"\)/.test(staffPage) && /row\.school_name=schoolMap\.get\(String\(g\?\.school_id\|\|""\)\)\|\|"—"/.test(staffPage));
-check("temporary ten-card list contains the ten requested names", /const temporaryNames=\["ياسين بن ذيب","أنس كعوان","أمير بوقزولة","زكرياء هب الريح","سراج كراش","عبد الرحمن صالحي","مقالة عبد اللطيف","أنس محنان","علي ونوغي","إسحاق سواك"\]/.test(app));
+check("temporary ten-card list contains all ten approved names", ["ياسين بن ذيب","أنس كعوان","أمير بوقزولة","زكرياء هب الريح","سراج كراش","عبد الرحمن صالحي","مقالة عبد اللطيف","أنس محنان","علي ونوغي","إسحاق سواك"].every(name=>app.includes(name)));
 check("temporary batch refuses ambiguous or missing students and enables print only for ten unique matches", /matches\.length===1/.test(app) && /tempPrint\.disabled=resolved\.length!==10\|\|issues\.length!==0/.test(app));
 check("temporary ten-card preview uses a read-only GET endpoint and never calls card creation", /path==="\/api\/student-cards\/preview-bulk"&&method==="GET"/.test(server) && !server.slice(server.indexOf('if(path==="/api/student-cards/preview-bulk"'),server.indexOf('if(path==="/api/student-cards/bulk"')).includes("ensureStudentCard"));
+check("temporary batch UI also uses GET preview and never POSTs card creation", /api\("\/student-cards\/preview-bulk\?group_id=/.test(staffPage) && !/api\("\/student-cards\/bulk"/.test(staffPage));
 check("temporary ten-card preview does not write audit events", !server.slice(server.indexOf('if(path==="/api/student-cards/preview-bulk"'),server.indexOf('if(path==="/api/student-cards/bulk"')).includes("log(env"));
 check("temporary ten-card matching honors explicit newer Anas record and approved short-name aliases", /studentId:"78520f17-c024-48b6-88ff-65bfb3b26bb7"/.test(app) && /aliases:\["أمير"\]/.test(app) && /aliases:\["عبد الرحمان"\]/.test(app));
 check("temporary batch uses the current smart login QR, not add-points QR", /qrSvg\(row\.links\?\.login\|\|""\,180\)/.test(staffPage));
-check("temporary A4 print isolates one 2×5 sheet of CR80 cards", /body\[data-print="cards-temp"\] #temporary-cards-sheet/.test(css) && /grid-template-columns:repeat\(2,85\.6mm\)!important;grid-template-rows:repeat\(5,54mm\)!important/.test(css) && /width:85\.6mm!important;height:54mm!important/.test(css));
+check("temporary A4 print paginates ten CR80 cards as 8+2 across 2×4 sheets", /temp-cards-print-page/.test(app) && /temp-cards-page-grid/.test(css) && /grid-template-columns:repeat\(2,85\.6mm\)!important;grid-template-rows:repeat\(4,54mm\)!important/.test(css) && /width:85\.6mm!important;height:54mm!important/.test(css));
 check("original academy emblem is deployed beside the Cloudflare site", fs.existsSync(path.join(root, "site/ihsan-emblem.svg")));
 
 const failed = checks.filter(item => !item.ok);
