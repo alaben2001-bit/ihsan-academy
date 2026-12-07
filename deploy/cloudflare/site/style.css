@@ -3265,17 +3265,17 @@ footer a{text-decoration:none}
  body[data-print="card"] .pass-grid strong{font-size:8pt!important}
 }
 
-/* V75 — A4 card sheets: ten physical CR80 cards per page (2×5). */
+/* V75 — A4 card sheets: eight physical CR80 cards per page (2×4). */
 .cards-print-page{position:relative;margin:16px 0;padding:12px;border:1px dashed var(--line);border-radius:16px;background:var(--surface-2)}
 .cards-print-page-number{display:block;margin-top:6px;text-align:center;color:var(--muted);font-size:.68rem}
 @media print{
  body[data-print="cards"] .cards-print-page{position:relative!important;display:block!important;width:100%!important;height:275mm!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;break-after:page!important;page-break-after:always!important;box-sizing:border-box!important}
  body[data-print="cards"] .cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}
- body[data-print="cards"] .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;justify-content:center!important;align-content:start!important;align-items:start!important;gap:.7mm 6mm!important;width:100%!important;height:273mm!important}
+ body[data-print="cards"] .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(4,54mm)!important;grid-auto-rows:54mm!important;justify-content:center!important;align-content:start!important;align-items:start!important;gap:.7mm 6mm!important;width:100%!important;height:219mm!important}
  body[data-print="cards"] .cards-print-page-number{position:absolute!important;inset-inline:0!important;bottom:0!important;margin:0!important;text-align:center!important;font-size:5pt!important;line-height:2mm!important;color:#555!important}
 }
 
-/* V76 — bulk card print: prevent clipping and keep a complete 2×5 CR80 sheet on A4. */
+/* V76 — bulk card print: prevent clipping and keep a complete 2×4 CR80 sheet on A4. */
 @media print {
   body[data-print="cards"],
   body[data-print="cards"] #app,
@@ -3323,7 +3323,7 @@ footer a{text-decoration:none}
     display:grid!important;
     box-sizing:border-box!important;
     grid-template-columns:repeat(2,85.6mm)!important;
-    grid-template-rows:repeat(5,54mm)!important;
+    grid-template-rows:repeat(4,54mm)!important;
     grid-auto-rows:54mm!important;
     grid-auto-flow:row!important;
     justify-content:center!important;
@@ -3331,9 +3331,9 @@ footer a{text-decoration:none}
     align-items:start!important;
     gap:.7mm 6mm!important;
     width:100%!important;
-    height:273mm!important;
-    min-height:273mm!important;
-    max-height:273mm!important;
+    height:219mm!important;
+    min-height:219mm!important;
+    max-height:219mm!important;
     margin:0 auto!important;
     padding:0!important;
     overflow:visible!important;
@@ -4326,15 +4326,22 @@ body:has(.auth-layout) .brand .brand-structure{font-size:10px!important;color:#b
  body[data-print="cards-temp"] *{visibility:hidden!important}
  body[data-print="cards-temp"] #temporary-cards-sheet,
  body[data-print="cards-temp"] #temporary-cards-sheet *{visibility:visible!important}
- body[data-print="cards-temp"] .temp-cards-panel,
  body[data-print="cards-temp"] .cards-toolbar,
  body[data-print="cards-temp"] #cards-sheet{display:none!important}
  body[data-print="cards-temp"] #temporary-cards-sheet{
-  position:fixed!important;inset:0 auto auto 0!important;z-index:2147483647!important;
-  display:grid!important;width:190mm!important;height:270mm!important;margin:0!important;padding:0!important;
-  grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;
-  column-gap:6mm!important;row-gap:0!important;justify-content:center!important;align-content:center!important;
+  position:static!important;display:block!important;width:190mm!important;height:auto!important;margin:0!important;padding:0!important;
   overflow:visible!important;background:#fff!important
+ }
+ body[data-print="cards-temp"] .temp-cards-print-page{
+  display:block!important;box-sizing:border-box!important;width:190mm!important;height:275mm!important;
+  margin:0!important;padding:0!important;break-after:page!important;page-break-after:always!important;overflow:visible!important
+ }
+ body[data-print="cards-temp"] .temp-cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}
+ body[data-print="cards-temp"] .temp-cards-page-grid{
+  display:grid!important;box-sizing:border-box!important;width:190mm!important;height:219mm!important;
+  grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(4,54mm)!important;
+  grid-auto-rows:54mm!important;column-gap:6mm!important;row-gap:.7mm!important;
+  justify-content:center!important;align-content:start!important;overflow:visible!important
  }
  body[data-print="cards-temp"] #temporary-cards-sheet .temp-card-item{
   display:block!important;width:85.6mm!important;height:54mm!important;min-width:0!important;max-width:none!important;
@@ -4356,6 +4363,24 @@ body:has(.auth-layout) .brand .brand-structure{font-size:10px!important;color:#b
  body[data-print="cards-temp"] #temporary-cards-sheet .pass-serial{font-size:6.5pt!important}
  body[data-print="cards-temp"] #temporary-cards-sheet .pass-foot{font-size:5.5pt!important;padding-top:1mm!important;flex-wrap:nowrap!important}
  body[data-print="cards-temp"] #temporary-cards-sheet .pass-school-name{font-size:5.5pt!important;max-width:58%!important}
+ body[data-print="cards-temp"] .cards-print-page-number{display:block!important;margin:0!important;padding-top:2mm!important}
+}
+/* Keep the temporary batch wrapper visible while isolating only its eight-card pages. */
+@media print{
+ body[data-print="cards-temp"] .temp-cards-panel{display:block!important;position:static!important;visibility:hidden!important}
+ body[data-print="cards-temp"] .temp-cards-panel>.section-head,
+ body[data-print="cards-temp"] #temporary-cards-status{display:none!important}
+}
+/* Isolate the card sheets during print: never print the application chrome, toolbar, or side imagery. */
+@media print{
+ body[data-print="cards"] *{visibility:hidden!important}
+ body[data-print="cards"] #cards-sheet,
+ body[data-print="cards"] #cards-sheet *{visibility:visible!important}
+ body[data-print="cards"] #cards-sheet{position:static!important;display:block!important;width:100%!important;height:auto!important;overflow:visible!important}
+ body[data-print="cards"] .cards-print-page{break-after:page!important;page-break-after:always!important}
+ body[data-print="cards"] .cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}
+ body[data-print="cards"] .student-card-print-actions,
+ body[data-print="cards"] .cards-print-page-number{visibility:hidden!important}
 }
 /* Keep the temporary batch wrapper visible while isolating only its ten-card sheet. */
 @media print{
