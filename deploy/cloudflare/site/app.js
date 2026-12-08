@@ -2465,9 +2465,173 @@ function quranEightMonthMarkup(pathData){
   +'<h4>الورد اليومي (مستقل عن الحفظ والتثبيت)</h4><div class="quran-path-chips">'+wardChips+'</div><p class="muted small">الورد قراءة يومية مستقلة لا تُغني عن الحفظ الجديد ولا عن التثبيت، ولا يُحسب إنجازه بدلًا عنهما. تُسجّل الثلاثة مفصولة في حسابك، ولا تُخلط نقاطها بعضها ببعض.</p></section>';
 }
 
-// ---- جدولي: بطاقة البرنامج + مسيرة 8 أشهر + شهري + أسبوعي + تقويم + طباعة ----
+// ---- رحلتي القرآنية: عرض منظم للتقدم فوق النموذج المعتمد (a/b/c · ورد 1/2/4 · استدراك اختياري) ----
+const QURAN_POSITION_UNAVAILABLE="الموضع غير متوفر في الجدول المعتمد";
+const QURAN_OWNER_DECISIONS=[
+  {id:"thabit-final",title:"معيار التثبيت النهائي",detail:"المقادير الحالية (ثمن/ربع/ثلاثة أثمان/نصف حزب) وعدد التكرارات مرجع عمل في الواجهة، ولم يُعتمد معيار نهائي."},
+  {id:"written-test",title:"صيغة الاختبار الكتابي",detail:"لا توجد صيغة معتمدة للاختبار الكتابي؛ لا تعرض الواجهة اختبارًا كتابيًا ولا درجة له."},
+  {id:"friday-recitation",title:"منهج تسميع الجمعة",detail:"لم يُحدد منهج تسميع الجمعة؛ لا يُنشئ النظام تكليف جمعة تلقائيًا."},
+  {id:"monthly-ward-test",title:"مساحة اختبار الورد الشهري",detail:"لا توجد مساحة معتمدة لاختبار الورد الشهري؛ الورد يُسجَّل قراءةً يومية مستقلة."}
+];
+function quranKhatmaDays(wardAhzab){
+  const ward=Number(wardAhzab);
+  return [1,2,4].includes(ward)?60/ward:null;
+}
+function quranMonthKey(offset=0){
+  const now=new Date();
+  const date=new Date(now.getFullYear(),now.getMonth()+Number(offset||0),1);
+  return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
+}
+function quranMonthLabel(key){
+  return new Date(String(key)+"-02T12:00:00").toLocaleDateString("ar-DZ",{month:"long",year:"numeric"});
+}
+function quranWeekRanges(monthKey){
+  const [year,month]=String(monthKey).split("-").map(Number);
+  const days=new Date(year,month,0).getDate();
+  const weeks=[];
+  for(let start=1,n=1;start<=days;start+=7,n+=1)weeks.push({n,from:start,to:Math.min(days,start+6)});
+  return weeks;
+}
+function quranIsoInMonth(monthKey,day){
+  return monthKey+"-"+String(day).padStart(2,"0");
+}
+function quranApprovalCounts(rows){
+  const list=rows||[];
+  const count=status=>list.filter(row=>(row.approval_status||"approved")===status).length;
+  return {registered:list.length,approved:count("approved"),pending:count("pending"),rejected:count("rejected")};
+}
+function quranRowsOfKind(rows,kind){
+  return (rows||[]).filter(row=>row.kind===kind);
+}
+function quranApprovedRows(rows){
+  return (rows||[]).filter(row=>(row.approval_status||"approved")==="approved");
+}
+function quranDaysCount(rows){
+  return new Set((rows||[]).map(row=>row.day).filter(Boolean)).size;
+}
+function quranAmountsByUnit(rows){
+  const totals=new Map();
+  for(const row of rows||[]){
+    const unit=String(row.unit||"").trim();
+    totals.set(unit,(totals.get(unit)||0)+Number(row.amount||0));
+  }
+  return [...totals.entries()].map(([unit,amount])=>quranFmtAmount(amount,unit)).join(" · ")||"—";
+}
+function quranRepetitions(rows){
+  const values=[...new Set((rows||[]).map(row=>Number(row.repetitions||0)).filter(value=>value>0))];
+  return values.length?values.join(" / "):"—";
+}
+function quranWeeklyPlan(info){
+  const workDays=Number(info?.work_days||5);
+  const ward=Number(info?.ward_ahzab||0);
+  const thabit=Number(info?.thabit_amount||0);
+  return {
+    workDays,
+    ward:ward?quranFmtAmount(ward*workDays,"حزب"):"—",
+    thabit:thabit&&info?.thabit_label?String(info.thabit_label)+" × "+workDays+" أيام":"—",
+    hifz:info?.hifz_amount?String(info.hifz_amount)+" "+String(info.hifz_unit||"")+" يوميًا":QURAN_POSITION_UNAVAILABLE
+  };
+}
+function quranKindCell(rows,kind,withReps){
+  const list=quranRowsOfKind(rows,kind);
+  const counts=quranApprovalCounts(list);
+  if(!counts.registered)return '<span class="quran-journey-na">لا سجل</span>';
+  const approved=quranApprovedRows(list);
+  return '<span><b>معتمد</b> '+quranDaysCount(approved)+' يوم · '+esc(quranAmountsByUnit(approved))+'</span>'
+    +(withReps&&quranRepetitions(approved)!=="—"?'<small>تكرارات: '+esc(quranRepetitions(approved))+'</small>':"")
+    +(counts.pending?'<small class="quran-journey-pending">بانتظار الاعتماد: '+counts.pending+'</small>':"")
+    +(counts.rejected?'<small class="quran-journey-rejected">مرفوض: '+counts.rejected+'</small>':"");
+}
+function quranJourneyMetric(label,value,hint){
+  return '<div class="quran-journey-metric"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><span>'+esc(hint)+'</span></div>';
+}
+function quranJourneyIdentityMarkup(info,todayData,summary,plan,levels){
+  const ward=Number(info.ward_ahzab||0);
+  const khatma=quranKhatmaDays(ward);
+  const restName=info.rest_day===null||info.rest_day===undefined?"":(QURAN_WEEKDAYS[Number(info.rest_day)]||"");
+  const streak=Number(todayData?.streak??summary?.streak??0);
+  const planEntry=(levels||[]).find(level=>level.id===plan?.path_id);
+  return '<section class="card quran-journey-hero" id="quran-journey">'
+    +'<div class="section-head"><div><span class="eyebrow">رحلتي القرآنية · '+esc(info.hifz_category_label||"فئة المحفوظ")+'</span><h3>'+esc(info.hifz_plan_label||"خطتي")+'</h3><p>عرض منظم لتقدمك مبني على النموذج المعتمد: خطة الحفظ، فئة المحفوظ، الورد، ويوم الاستدراك الاختياري. لا يضيف هذا العرض مقدارًا جديدًا.</p></div><span class="quran-streak">🔥 '+streak+'</span></div>'
+    +'<div class="quran-path-chips">'
+    +'<span class="world-chip"><b>الخطة</b> '+esc(info.hifz_plan_label||"—")+'</span>'
+    +'<span class="world-chip"><b>فئة المحفوظ</b> '+esc(info.hifz_category_label||"—")+'</span>'
+    +'<span class="world-chip"><b>الحفظ</b> '+esc(info.hifz_amount||"—")+' '+esc(info.hifz_unit||"")+'</span>'
+    +'<span class="world-chip"><b>التثبيت</b> '+esc(info.thabit_label||"—")+'</span>'
+    +'<span class="world-chip"><b>الورد</b> '+esc(info.ward_label||"—")+'</span>'
+    +'<span class="world-chip"><b>الاستدراك</b> '+(restName?esc(restName):"بدون يوم محدد")+'</span>'
+    +'<span class="world-chip"><b>البداية</b> '+esc(info.start_date||"—")+'</span>'
+    +'</div>'
+    +'<p class="muted small">حدود النموذج المعتمد: خطة الحفظ plan_a أو plan_b أو plan_c · الورد 1 أو 2 أو 4 أحزاب · يوم الاستدراك اختياري (0–6).</p>'
+    +'<div class="quran-journey-metrics">'
+    +quranJourneyMetric("الورد اليومي",info.ward_label||"—","القيم المعتمدة: حزب أو حزبان أو أربعة أحزاب، والورد مستقل عن الحفظ والتثبيت.")
+    +quranJourneyMetric("أيام الختمة",khatma?khatma+" يوم قراءة":"غير متاح",khatma?"60 حزبًا ÷ "+ward+" حزب يوميًا = "+khatma+" يومًا.":"قيمة الورد خارج 1 أو 2 أو 4.")
+    +quranJourneyMetric("التثبيت",info.thabit_label||"—","مشتق من فئة المحفوظ "+String(info.hifz_category_label||"—")+"، وليس من الورد.")
+    +quranJourneyMetric("التكرارات","تُسجَّل مع كل تثبيت","لا يوجد معيار نهائي معتمد لعددها.")
+    +'</div>'
+    +'<div class="quran-journey-equation"><strong>حساب أيام الختمة الموثقة:</strong> المصحف 60 حزبًا ÷ الورد اليومي ('+esc(String(ward||"—"))+') = <b>'+(khatma||"—")+'</b> يوم قراءة.'
+    +'<small>حساب رياضي من الورد المعتمد، وليس موعدًا معتمدًا للختمة. لا يحتسب يوم الاستدراك'+(restName?' ('+esc(restName)+')':"")+'، ولا يحدد النموذج كيف يُدمج يوم الاستدراك في موعد الختمة.</small></div>'
+    +(planEntry?'<p class="muted small">مسار الختمة المسجّل في خطتك: <strong>'+esc(planEntry.name)+'</strong>'+(planEntry.duration_days?' · '+Number(planEntry.duration_days)+' يومًا':' · مدة مرنة')+'. هذه مدة المسار الاختياري، وليست مشتقة من الورد.</p>':"")
+    +'</section>';
+}
+function quranJourneyStatusMarkup(todayData,summary,monthLogs,available=true){
+  const logs=monthLogs||[];
+  const today=todayData?.logs||{};
+  const link=today.hifz?.linked_scope||"";
+  const linkStatus=today.hifz?.approval_status||"";
+  const counts=kind=>quranApprovalCounts(quranRowsOfKind(logs,kind));
+  const statusRow=(label,c)=>'<div class="quran-journey-status-row"><strong>'+esc(label)+'</strong><span>مسجّل '+c.registered+' · معتمد '+c.approved+' · بانتظار الاعتماد '+c.pending+' · مرفوض '+c.rejected+'</span></div>';
+  const totals=summary?.totals||{},stations=summary?.stations||{},makeups=summary?.makeups||{};
+  return '<section class="card quran-journey-status"><div class="section-head"><div><span class="eyebrow">المسجّل والمعتمد</span><h3>ما سجّلته وما اعتمده الشيخ</h3><p>الحفظ والتثبيت اللذان يسجلهما الطالب يبقيان معلّقين حتى قرار الشيخ، أما الورد فيُعتمد فور تسجيله. الأعداد من سجلات الشهر الحالي.</p></div></div>'
+    +'<div class="quran-journey-status-grid">'
+    +(available?statusRow("الحفظ الجديد",counts("hifz"))+statusRow("التثبيت",counts("thabit"))+statusRow("الورد",counts("ward")):'<div class="notice error">تعذر تحميل سجلات الشهر الحالي؛ لا تُعرض أعداد ناقصة على أنها صفر.</div>')
+    +'</div>'
+    +'<div class="quran-journey-link"><strong>الرابط التراكمي (ربط الجديد بما سبقه):</strong> '
+    +(link?esc(link)+(linkStatus?' <span class="pill '+(linkStatus==="approved"?"is-good":"is-warn")+'">'+(linkStatus==="approved"?"معتمد":"بانتظار الاعتماد")+'</span>':""):"لم يُسجَّل رابط لهذا اليوم.")
+    +'<small>السجل التاريخي لا يعيد حقل الرابط؛ '+QURAN_POSITION_UNAVAILABLE+' للسجل القديم، ويظهر فقط ما في سجل اليوم الحالي.</small></div>'
+    +'<p class="muted small">الإجمالي التراكمي المعتمد (كل الفترات):</p><div class="quran-journey-cumulative"><span>الحفظ المعتمد: '+Number(totals.hifz?.days||0)+' يومًا</span><span>التثبيت المعتمد: '+Number(totals.thabit?.days||0)+' يومًا</span><span>الورد المعتمد: '+Number(totals.ward?.days||0)+' يومًا</span><span>المحطات المعتمدة: '+Number(stations.approved||0)+' / 4</span><span>استدراكات مفتوحة: '+Number((makeups.open||0)+(makeups.planned||0))+'</span></div>'
+    +'<p class="muted small">الموضع في المصحف (السورة/الجزء/الحزب) لكل سجل: '+QURAN_POSITION_UNAVAILABLE+'. الجدول المعتمد يسجّل المقدار والوحدة والتكرارات وحالة الاعتماد، لا الموضع. والمقادير التراكمية لا تُجمع في رقم واحد لأن وحداتها قد تختلف؛ راجعها مفصلة في الجدول الشهري.</p>'
+    +'</section>';
+}
+function quranJourneyWeeklyTable(info,logs,monthKey){
+  const rows=quranWeekRanges(monthKey).map(week=>{
+    const from=quranIsoInMonth(monthKey,week.from),to=quranIsoInMonth(monthKey,week.to);
+    const list=(logs||[]).filter(row=>String(row.day||"")>=from&&String(row.day||"")<=to);
+    const restDays=[];
+    if(info?.rest_day!==null&&info?.rest_day!==undefined){
+      for(let day=week.from;day<=week.to;day+=1){
+        const iso=quranIsoInMonth(monthKey,day);
+        if(new Date(iso+"T12:00:00").getDay()===Number(info.rest_day))restDays.push(QURAN_WEEKDAYS[Number(info.rest_day)]);
+      }
+    }
+    return '<tr><td><strong>الأسبوع '+week.n+'</strong><br><small>'+from+' → '+to+'</small>'+(restDays.length?'<br><span class="pill is-warn">استدراك: '+esc(restDays[0])+'</span>':"")+'</td>'
+      +'<td>'+quranKindCell(list,"hifz",false)+'</td>'
+      +'<td>'+quranKindCell(list,"thabit",true)+'</td>'
+      +'<td>'+quranKindCell(list,"ward",false)+'</td>'
+      +'<td><span class="quran-journey-na">'+QURAN_POSITION_UNAVAILABLE+'</span></td></tr>';
+  }).join("");
+  return '<div class="table-wrap"><table class="quran-journey-table"><thead><tr><th>الأسبوع</th><th>الحفظ الجديد</th><th>التثبيت</th><th>الورد</th><th>الموضع</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function quranJourneyMonthlyTable(monthHistory){
+  const rows=Object.keys(monthHistory||{}).map(key=>{
+    const logs=monthHistory[key];
+    if(logs===null||logs===undefined)return '<tr><td><strong>'+esc(quranMonthLabel(key))+'</strong></td><td colspan="5" class="quran-journey-na">تعذر تحميل سجل هذا الشهر</td></tr>';
+    const counts=quranApprovalCounts(logs);
+    return '<tr><td><strong>'+esc(quranMonthLabel(key))+'</strong></td>'
+      +'<td>'+quranKindCell(logs,"hifz",false)+'</td>'
+      +'<td>'+quranKindCell(logs,"thabit",true)+'</td>'
+      +'<td>'+quranKindCell(logs,"ward",false)+'</td>'
+      +'<td>'+counts.pending+'</td>'
+      +'<td><span class="quran-journey-na">'+QURAN_POSITION_UNAVAILABLE+'</span></td></tr>';
+  }).join("");
+  return '<div class="table-wrap"><table class="quran-journey-table"><thead><tr><th>الشهر</th><th>الحفظ الجديد</th><th>التثبيت</th><th>الورد</th><th>بانتظار الاعتماد</th><th>الموضع</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function quranJourneyDecisionsMarkup(){
+  return '<section class="quran-journey-decisions" aria-labelledby="quran-owner-decisions"><h3 id="quran-owner-decisions">قرارات مطلوبة من المالك</h3><p class="muted small">معايير لم تُعتمد بعد؛ لا تعرضها الواجهة كمعيار نهائي ولا تُنشئ تكليفًا عليها.</p>'
+    +'<div class="quran-journey-decision-list">'+QURAN_OWNER_DECISIONS.map(item=>'<article class="quran-journey-decision"><div><strong>'+esc(item.title)+'</strong><p>'+esc(item.detail)+'</p></div><span class="pill is-warn">معلّق</span></article>').join("")+'</div></section>';
+}
 function quranPhCardStyles(){
-  return 'body{font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;direction:rtl;color:#111;margin:0;padding:20px;background:#fff}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:22px 0 8px;border-bottom:2px solid #14532d;padding-bottom:6px;color:#14532d}p{margin:4px 0;font-size:13px}table{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0 16px}th,td{border:1px solid #999;padding:7px 8px;text-align:right;vertical-align:top}th{background:#eef5ee;color:#14532d}.meta{color:#444;font-size:12px}.chip{display:inline-block;border:1px solid #14532d;border-radius:999px;padding:2px 10px;font-size:12px;margin:2px}.blank{border-bottom:1px solid #777;display:inline-block;min-width:180px}.page{page-break-after:always}@page{size:A4;margin:14mm}.muted{color:#555}.tafew{text-align:center}.small{font-size:11px}';
+  return 'body{font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;direction:rtl;color:#111;margin:0;padding:20px;background:#fff}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:22px 0 8px;border-bottom:2px solid #14532d;padding-bottom:6px;color:#14532d}p{margin:4px 0;font-size:13px}table{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0 16px}th,td{border:1px solid #999;padding:7px 8px;text-align:right;vertical-align:top}th{background:#eef5ee;color:#14532d}.meta{color:#444;font-size:12px}.chip{display:inline-block;border:1px solid #14532d;border-radius:999px;padding:2px 10px;font-size:12px;margin:2px}.blank{border-bottom:1px solid #777;display:inline-block;min-width:180px}.page{page-break-after:always}@page{size:A4;margin:14mm}.muted{color:#555}.tafew{text-align:center}.small{font-size:11px}.pill{display:inline-block;border:1px solid #777;border-radius:999px;padding:1px 8px;font-size:10px}.quran-journey-na{color:#555;font-size:10px}.quran-journey-table td span,.quran-journey-table td small{display:block}.quran-journey-table td small{color:#555;font-size:10px}.quran-journey-metrics,.quran-journey-status-grid,.quran-journey-decision-list{display:grid;grid-template-columns:1fr 1fr;gap:6px}.quran-journey-metric,.quran-journey-status-row,.quran-journey-decision{border:1px solid #bbb;border-radius:8px;padding:6px 8px}.quran-journey-metric small,.quran-journey-metric span{display:block;color:#555;font-size:10px}.quran-journey-equation{border:1px dashed #777;padding:8px;margin:8px 0;font-size:12px}.quran-journey-week-plan span{display:inline-block;border:1px solid #999;border-radius:999px;padding:1px 8px;margin:2px;font-size:11px}';
 }
 function quranScheduleTasks(pathInfo){
   const info=pathInfo||{};
@@ -2477,147 +2641,117 @@ function quranScheduleTasks(pathInfo){
   const ward=String(info.ward_label||"").trim()||"الورد المقرر";
   return [
     {kind:"hifz",label:"الحفظ الجديد: "+hifzAmount+(hifzUnit?" "+hifzUnit:"")+" — مع الربط بما سبقه"},
-    {kind:"thabit",label:"التثبيت: "+thabit+" — 15 تكرارًا مع مراجعة الربط"},
+    {kind:"thabit",label:"التثبيت: "+thabit+" — سجّل عدد التكرارات الذي أديته مع مراجعة الربط"},
     {kind:"ward",label:"الورد اليومي: "+ward+" — قراءة مستقلة عن الحفظ والتثبيت"}
   ];
 }
-function quranScheduleMarkup(pathData, todayData, summary, monthLogs){
-  const enrolled=Boolean(pathData&&pathData.enrolled);
-  const info=(pathData&&pathData.path)||{};
-  const logs=(monthLogs&&Array.isArray(monthLogs))?monthLogs:[];
-  const totals=(summary&&summary.totals)||{};
-  const stations=(summary&&summary.stations)||{};
-  const weekdayName=(d)=>QURAN_WEEKDAYS[Number(d)]||"";
-  const restName=(info.rest_day!==null&&info.rest_day!==undefined)?weekdayName(info.rest_day):"";
-  const nineMonths=[
-    {m:1,title:"الانطلاق من خطتك",note:"ثبت إيقاعك اليومي: الحفظ، ثم التثبيت مع الربط، ثم الورد، والزم يوم الاستراحة.",gate:"—"},
-    {m:2,title:"الاستمرار والمراجعة التراكمية",note:"ركّز على ما مضى مع المتشابهات بين السور.",gate:"—"},
-    {m:3,title:"المحطة الأولى",note:"اعرض على الشيخ ما بلغت من الحفظ، واطلب اعتماد محطة 15 حزبًا.",gate:"محطة 15 حزبًا"},
-    {m:4,title:"التثبيت والعزم",note:"واصل بخطتك؛ لا تزد على مقدارك قبل اعتماد الشيخ.",gate:"—"},
-    {m:5,title:"المحطة الثانية",note:"اعرض على الشيخ ما بلغت، وأكمل تثبيت ما سبقها من الأحزاب.",gate:"محطة 30 حزبًا"},
-    {m:6,title:"نحو التمكين",note:"ربط متشابهات المراحل وتكرار المعاني والمتشابهات.",gate:"—"},
-    {m:7,title:"التمكين والمراجعة الشاملة",note:"سرد وتمكين قبل الختمة، على وتيرة خطتك نفسها.",gate:"محطة 45 حزبًا"},
-    {m:8,title:"الختم والاختبار الختامي",note:"المحطة الرابعة والاختبار الختامي مع الشيخ؛ النجاح بالإتقان لا بالسرعة.",gate:"محطة 60 حزبًا — الختم"}
-  ];
-  if(!enrolled){
-    return '<section class="card quran-program-card"><div class="section-head"><div><span class="eyebrow">جدولي</span><h3>لم تُنشئ مسارك بعد</h3><p>أنشئ خطتك أولًا من تبويب «يومي» أو «خطتي»، ثم ارجع إلى «جدولي» لتظهر لك البطاقة كاملة مع المسيرة والتقويم والطباعة.</p></div></div></section>';
-  }
-  const chips='<div class="quran-path-chips">'
-    +'<span class="world-chip"><b>المسار</b> '+esc(info.hifz_plan_label||"—")+'</span>'
-    +'<span class="world-chip"><b>الفئة</b> '+esc(info.hifz_category_label||"—")+'</span>'
-    +'<span class="world-chip"><b>الحفظ</b> '+esc(info.hifz_amount||"—")+' '+esc(info.hifz_unit||"")+'</span>'
-    +'<span class="world-chip"><b>التثبيت</b> '+esc(info.thabit_label||"—")+'</span>'
-    +'<span class="world-chip"><b>الورد</b> '+esc(info.ward_label||"—")+'</span>'
-    +(restName?'<span class="world-chip"><b>الاستدراك</b> '+esc(restName)+'</span>':"")
-    +'</div>';
-  const totalsRow='<div class="quran-program-stats">'
-    +'<div><small>أيام الحفظ</small><strong>'+Number(totals.hifz?.days||0)+'</strong></div>'
-    +'<div><small>أيام التثبيت</small><strong>'+Number(totals.thabit?.days||0)+'</strong></div>'
-    +'<div><small>أحزاب التثبيت</small><strong>'+quranFmtAmount(totals.thabit?.total||0,"حزب")+'</strong></div>'
-    +'<div><small>أيام الورد</small><strong>'+Number(totals.ward?.days||0)+'</strong></div>'
-    +'<div><small>بانتظار اعتماد الشيخ</small><strong>'+Number((summary?.pending?.hifz||0)+(summary?.pending?.thabit||0))+'</strong></div>'
-    +'<div><small>محطات معتمدة</small><strong>'+Number(stations.approved||0)+' / 4</strong></div>'
-    +'</div>';
-  const journeyRows=nineMonths.map(row=>'<tr><td class="tafew"><strong>الشهر '+row.m+'</strong></td><td><strong>'+esc(row.title)+'</strong><br><small class="muted">'+esc(row.note)+'</small></td><td class="tafew">'+esc(row.gate)+'</td></tr>').join("");
-  const now=new Date();
-  const monthStr=localDateISO().slice(0,7);
-  const monthLabel=new Date(monthStr+"-02T12:00:00").toLocaleDateString("ar-DZ",{month:"long",year:"numeric"});
-  const monthName=monthLabel;
-  const daysInMonth=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-  const weeks=[];
-  for(let start=1,w=1;start<=daysInMonth;start+=7,w++){const end=Math.min(daysInMonth,start+6);weeks.push({n:w,from:start,to:end});}
-  const monthRows=weeks.map(w=>'<tr><td class="tafew"><strong>الأسبوع '+w.n+'</strong></td><td class="tafew">من '+monthStr+'-'+String(w.from).padStart(2,"0")+' إلى '+monthStr+'-'+String(w.to).padStart(2,"0")+'</td><td>الحفظ: '+esc(info.hifz_amount||"—")+' '+esc(info.hifz_unit||"")+' يوميًا × 5 أيام · التثبيت: '+esc(info.thabit_label||"—")+' · الورد: '+esc(info.ward_label||"—")+'</td></tr>').join("");
-  const tasks=quranScheduleTasks(info);
-  const weekRows=QURAN_WEEKDAYS.map((name,i)=>{
-    const rest=Number(info.rest_day)===i;
-    return '<tr'+(rest?' class="quran-week-rest"':"")+'><th>'+esc(name)+(rest?' <small>استدراك</small>':"")+'</th><td>'+(rest?'راحة محددة في خطتك — يستعاض عنها بيوم آخر مع الشيخ عند الحاجة.':tasks.map(t=>'• '+esc(t.label)).join("<br>"))+'</td><td class="tafew">'+(rest?'—':'<span class="quran-check"></span>')+'</td></tr>';
-  }).join("");
-  const done={};
-  for(const row of logs){done[row.day]=done[row.day]||{};done[row.day][row.kind]=row;}
-  const todayIso=localDateISO();
-  const firstWeekday=new Date(monthStr+"-01T12:00:00").getDay();
-  const cellCount=firstWeekday+daysInMonth;
-  const trailing=(7-(cellCount%7))%7;
-  let cells="";
-  for(let i=0;i<firstWeekday;i++)cells+='<div class="qcal-cell is-empty" aria-hidden="true"></div>';
-  for(let d=1;d<=daysInMonth;d++){
-    const iso=monthStr+"-"+String(d).padStart(2,"0");
-    const wd=new Date(iso+"T12:00:00").getDay();
-    const isRest=Number(info.rest_day)===wd;
-    const dLogs=done[iso]||{};
-    const doneCount=["hifz","thabit","ward"].filter(k=>dLogs[k]&&dLogs[k].approval_status!=="pending"&&dLogs[k].approval_status!=="rejected").length;
-    const pendingCount=["hifz","thabit","ward"].filter(k=>dLogs[k]&&dLogs[k].approval_status==="pending").length;
-    const isToday=iso===todayIso;
-    cells+='<button type="button" class="qcal-cell'+(isRest?" is-rest":"")+(isToday?" is-today":"")+(doneCount===3?" is-complete":"")+'" data-qcal-day="'+iso+'" aria-label="'+iso+' — '+doneCount+' منجز، '+pendingCount+' بانتظار اعتماد الشيخ"><span class="qcal-daynum">'+d+'</span><span class="qcal-marks">'+(isRest?'<i class="qcal-rest-dot" title="استدراك"></i>':"")+["hifz","thabit","ward"].map(k=>'<i class="qcal-dot qcal-dot-'+k+(dLogs[k]?.approval_status==="pending"?" is-pending":dLogs[k]?.approval_status==="rejected"?" is-rejected":dLogs[k]?" is-done":"")+'" title="'+({hifz:"حفظ",thabit:"تثبيت",ward:"ورد"}[k])+(dLogs[k]?.approval_status==="pending"?" · بانتظار الشيخ":dLogs[k]?.approval_status==="rejected"?" · يحتاج تصحيحًا":"")+'"></i>').join("")+'</span></button>';
-  }
-  for(let i=0;i<trailing;i++)cells+='<div class="qcal-cell is-empty" aria-hidden="true"></div>';
-  return '<section class="card quran-program-card"><div class="section-head"><div><span class="eyebrow">جدولي</span><h3>بطاقة برنامجي</h3><p>ملخص مسارك كما هو سارٍ الآن؛ اطبعه وعلّقه حتى يبقى أمام عينيك.</p></div><div class="student-actions"><button class="btn" type="button" data-sch-print="all">طباعة جدولي كاملًا</button></div></div>'
-   +chips+totalsRow+'</section>'
-   +'<section class="card quran-eight-journey"><div class="section-head"><div><span class="eyebrow">تصور تجريبي للمسيرة</span><h3>مراحل مقترحة من الآن إلى الختم</h3><p>المدد والمحطات هنا تصورية قابلة للتعديل، وليست برنامجًا معتمدًا. اعتماد الحفظ ومحطاته يكون من الشيخ بعد التسميع.</p></div><button class="btn secondary" type="button" data-sch-print="all">طباعة المسيرة</button></div>'
-   +'<div class="table-wrap"><table><thead><tr><th>الشهر</th><th>المطلوب</th><th>المحطة</th></tr></thead><tbody>'+journeyRows+'</tbody></table></div></section>'
-   +'<section class="card quran-month-plan"><div class="section-head"><div><span class="eyebrow">الجدول الشهري</span><h3>خطة '+esc(monthName)+'</h3><p>كل أسبوع = خمسة أيام عمل بحسب خطتك، والسبت والجمعة بحسب يوم راحتك.</p></div><button class="btn secondary" type="button" data-sch-print="month">طباعة الجدول الشهري</button></div>'
-   +'<div class="table-wrap"><table><thead><tr><th>الأسبوع</th><th>النطاق</th><th>المهام اليومية</th></tr></thead><tbody>'+monthRows+'</tbody></table></div></section>'
-   +'<section class="card quran-week-plan"><div class="section-head"><div><span class="eyebrow">الجدول الأسبوعي</span><h3>مهامك في كل يوم</h3><p>الأسماء الدقيقة لكل مهمة كما هي في خطتك؛ انسخها وعلّقها، وعلّم أمام كل مهمة عند إتمامها.</p></div><button class="btn secondary" type="button" data-sch-print="week">طباعة الجدول الأسبوعي</button></div>'
-   +'<div class="table-wrap"><table><thead><tr><th>اليوم</th><th>المهام</th><th>✓</th></tr></thead><tbody>'+weekRows+'</tbody></table></div></section>'
-   +'<section class="card quran-calendar"><div class="section-head"><div><span class="eyebrow">التقويم</span><h3>مهامك على التقويم</h3><p>اضغط أي يوم لعرض مهامه أو تسجيل المنجز منه؛ الأخضر يعني أن المهمة أُنجزت يومها.</p></div><div class="qcal-nav"><button class="btn secondary" type="button" id="qcal-prev" aria-label="الشهر السابق">‹ السابق</button><strong id="qcal-title" class="qcal-title"></strong><button class="btn secondary" type="button" id="qcal-today">اليوم</button><button class="btn secondary" type="button" id="qcal-next" aria-label="الشهر التالي">التالي ›</button><button class="btn secondary" type="button" data-sch-print="calendar">طباعة التقويم</button></div></div>'
+function quranScheduleMarkup(pathData,todayData,summary,monthLogs,extras={}){
+ const enrolled=Boolean(pathData&&pathData.enrolled);
+ const info=(pathData&&pathData.path)||{};
+ const plan=extras.plan||null,levels=extras.levels||[];
+ const currentMonth=quranMonthKey(0);
+ const monthHistory=extras.monthHistory||{[currentMonth]:monthLogs||[]};
+ const currentLogs=monthHistory[currentMonth]===null||monthHistory[currentMonth]===undefined?(monthLogs||[]):monthHistory[currentMonth];
+ if(!enrolled){
+   return '<section class="card quran-program-card"><div class="section-head"><div><span class="eyebrow">رحلتي القرآنية</span><h3>لم تُنشئ مسارك بعد</h3><p>أنشئ خطتك أولًا من تبويب «يومي» أو «خطتي»، ثم ارجع إلى «رحلتي القرآنية» لتظهر لك البطاقة كاملة مع الجداول والتقويم والطباعة.</p></div></div></section>';
+ }
+ const now=new Date();
+ const monthStr=currentMonth;
+ const monthLabel=quranMonthLabel(monthStr);
+ const daysInMonth=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+ const firstWeekday=new Date(monthStr+"-01T12:00:00").getDay();
+ const trailing=(7-((firstWeekday+daysInMonth)%7))%7;
+ const done={};
+ for(const row of currentLogs||[]){done[row.day]=done[row.day]||{};done[row.day][row.kind]=row;}
+ const todayIso=localDateISO();
+ let cells="";
+ for(let i=0;i<firstWeekday;i++)cells+='<div class="qcal-cell is-empty" aria-hidden="true"></div>';
+ for(let d=1;d<=daysInMonth;d++){
+   const iso=quranIsoInMonth(monthStr,d);
+   const wd=new Date(iso+"T12:00:00").getDay();
+   const isRest=Number(info.rest_day)===wd;
+   const dLogs=done[iso]||{};
+   const doneCount=["hifz","thabit","ward"].filter(k=>dLogs[k]&&dLogs[k].approval_status!=="pending"&&dLogs[k].approval_status!=="rejected").length;
+   const pendingCount=["hifz","thabit","ward"].filter(k=>dLogs[k]&&dLogs[k].approval_status==="pending").length;
+   cells+='<button type="button" class="qcal-cell'+(isRest?" is-rest":"")+(iso===todayIso?" is-today":"")+(doneCount===3?" is-complete":"")+'" data-qcal-day="'+iso+'" aria-label="'+iso+' — '+doneCount+' منجز، '+pendingCount+' بانتظار اعتماد الشيخ"><span class="qcal-daynum">'+d+'</span><span class="qcal-marks">'+(isRest?'<i class="qcal-rest-dot" title="استدراك"></i>':"")+["hifz","thabit","ward"].map(k=>'<i class="qcal-dot qcal-dot-'+k+(dLogs[k]?.approval_status==="pending"?" is-pending":dLogs[k]?.approval_status==="rejected"?" is-rejected":dLogs[k]?" is-done":"")+'" title="'+({hifz:"حفظ",thabit:"تثبيت",ward:"ورد"}[k])+(dLogs[k]?.approval_status==="pending"?" · بانتظار الشيخ":dLogs[k]?.approval_status==="rejected"?" · يحتاج تصحيحًا":"")+'"></i>').join("")+'</span></button>';
+ }
+ for(let i=0;i<trailing;i++)cells+='<div class="qcal-cell is-empty" aria-hidden="true"></div>';
+ const weekly=quranWeeklyPlan(info);
+ return quranJourneyIdentityMarkup(info,todayData,summary,plan,levels)
+   +quranJourneyStatusMarkup(todayData,summary,currentLogs,monthHistory[currentMonth]!==null)
+   +'<section class="card quran-journey-week"><div class="section-head"><div><span class="eyebrow">الجدول الأسبوعي</span><h3>أسابيع '+esc(monthLabel)+'</h3><p>مشتق من سجلات الشهر: «المعتمد» يدخل في التقدم، و«بانتظار الاعتماد» و«مرفوض» يظهران منفصلين.</p></div><button class="btn secondary" type="button" data-sch-print="all">طباعة رحلتي</button></div>'
+   +'<div class="quran-journey-week-plan"><span>أيام العمل المعلنة: '+weekly.workDays+'</span><span>المخطط الأسبوعي للورد: '+esc(weekly.ward)+'</span><span>المخطط الأسبوعي للتثبيت: '+esc(weekly.thabit)+'</span><span>الحفظ: '+esc(weekly.hifz)+'</span></div>'
+   +(monthHistory[currentMonth]===null?'<div class="notice error">تعذر تحميل سجل الشهر الحالي؛ أعد فتح الصفحة.</div>':quranJourneyWeeklyTable(info,currentLogs,monthStr))
+   +'<p class="muted small">المخطط الأسبوعي = المقدار اليومي × أيام العمل المعلنة في النموذج (5). لا يحدد النموذج هل يحل يوم الاستدراك محل يوم عمل أو يُضاف إليه؛ لذلك يُعرض يوم الاستدراك منفصلًا ولا يُضاف مقداره.</p></section>'
+   +'<section class="card quran-journey-month"><div class="section-head"><div><span class="eyebrow">الجدول الشهري</span><h3>آخر ثلاثة أشهر</h3><p>الشهر الحالي والشهران السابقان، من سجلات القرآن المعتمدة والمعلّقة.</p></div></div>'
+   +quranJourneyMonthlyTable(monthHistory)
+   +'<p class="muted small">لا يعيد الجدول المعتمد موضع السورة أو الجزء أو الحزب، ولا تُجمع المقادير المختلفة الوحدات في رقم واحد. المحطات والاستدراكات تظهر إجمالًا في بطاقة «المسجّل والمعتمد» لأن الملخص لا يوزعها شهريًا.</p></section>'
+   +quranJourneyDecisionsMarkup()
+   +'<section class="card quran-calendar"><div class="section-head"><div><span class="eyebrow">التقويم</span><h3>مهامك على التقويم</h3><p>اضغط أي يوم لعرض مهامه أو تسجيل المنجز منه؛ الأخضر يعني أن المهمة أُنجزت يومها.</p></div><div class="qcal-nav"><button class="btn secondary" type="button" id="qcal-prev" aria-label="الشهر السابق">‹ السابق</button><strong id="qcal-title" class="qcal-title">'+esc(monthLabel)+'</strong><button class="btn secondary" type="button" id="qcal-today">اليوم</button><button class="btn secondary" type="button" id="qcal-next" aria-label="الشهر التالي">التالي ›</button></div></div>'
    +'<div class="qcal-weekdays"><span>الأحد</span><span>الإثنين</span><span>الثلاثاء</span><span>الأربعاء</span><span>الخميس</span><span>الجمعة</span><span>السبت</span></div>'
    +'<div class="qcal-grid" id="qcal-grid">'+cells+'</div>'
    +'<div class="qcal-detail" id="qcal-detail"><p class="muted">اختر يومًا من التقويم لعرض مهامه.</p></div>'
    +'</section>';
 }
-function quranSchedulePrintSheet(info, summary, monthLogs, monthStr, name){
+function quranSchedulePrintSheet(info,summary,monthLogs,monthStr,name,extras={}){
   const win=window.open("","_blank","width=900,height=1300");
   if(!win){toast("تعذر فتح نافذة الطباعة؛ اسمح بالنوافذ المنبثقة",true);return}
   const infoSafe=info||{};
-  const totals=(summary&&summary.totals)||{};
-  const tasks=quranScheduleTasks(infoSafe);
+  const plan=extras.plan||null,levels=extras.levels||[];
+  const monthHistory=extras.monthHistory||{[monthStr]:monthLogs||[]};
+  const currentLogs=monthHistory[monthStr]===null?[]:(monthHistory[monthStr]||monthLogs||[]);
+  const ward=Number(infoSafe.ward_ahzab||0),khatma=quranKhatmaDays(ward);
   const restName=(infoSafe.rest_day!==null&&infoSafe.rest_day!==undefined)?(QURAN_WEEKDAYS[Number(infoSafe.rest_day)]||""):"";
+  const planEntry=(levels||[]).find(level=>level.id===plan?.path_id);
   const todayStr=new Date().toLocaleDateString("ar-DZ",{weekday:"long",year:"numeric",month:"long",day:"numeric"});
-  const journey=[["الشهر 1","الانطلاق من خطتك","—"],["الشهر 2","الاستمرار والمراجعة التراكمية","—"],["الشهر 3","المحطة الأولى — اعرض على الشيخ","محطة 15 حزبًا"],["الشهر 4","التثبيت والعزم","—"],["الشهر 5","المحطة الثانية","محطة 30 حزبًا"],["الشهر 6","نحو التمكين","—"],["الشهر 7","التمكين والمراجعة الشاملة","محطة 45 حزبًا"],["الشهر 8","الختم والاختبار الختامي","محطة 60 حزبًا — الختم"]];
-  const journeyRows=journey.map(r=>'<tr><td><strong>'+esc(r[0])+'</strong></td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join("");
-  const now=new Date(monthStr+"-02T12:00:00");
-  const daysInMonth=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-  const weeks=[];
-  for(let start=1,w=1;start<=daysInMonth;start+=7,w++){const end=Math.min(daysInMonth,start+6);weeks.push('<tr><td><strong>الأسبوع '+w+'</strong></td><td>من '+monthStr+'-'+String(start).padStart(2,"0")+' إلى '+monthStr+'-'+String(end).padStart(2,"0")+'</td><td>الحفظ: '+esc(infoSafe.hifz_amount||"—")+' '+esc(infoSafe.hifz_unit||"")+' يوميًا × 5 · التثبيت: '+esc(infoSafe.thabit_label||"—")+' · الورد: '+esc(infoSafe.ward_label||"—")+'</td></tr>');}
+  const counts=kind=>quranApprovalCounts(quranRowsOfKind(currentLogs,kind));
+  const h=counts("hifz"),t=counts("thabit"),w=counts("ward");
+  const totals=summary?.totals||{},stations=summary?.stations||{};
   const done={};
-  for(const row of (monthLogs||[])){done[row.day]=done[row.day]||{};done[row.day][row.kind]=true;}
+  for(const row of currentLogs){done[row.day]=done[row.day]||{};done[row.day][row.kind]=true;}
+  const [calYear,calMonth]=monthStr.split("-").map(Number);
+  const daysInMonth=new Date(calYear,calMonth,0).getDate();
   const firstWeekday=new Date(monthStr+"-01T12:00:00").getDay();
-  const cellCount=firstWeekday+daysInMonth;
-  const trailing=(7-(cellCount%7))%7;
-  let calCells="";
-  for(let i=0;i<firstWeekday;i++)calCells+='<td class="muted"></td>';
+  const calCells=[];
+  for(let i=0;i<firstWeekday;i++)calCells.push('<td class="muted"></td>');
   for(let d=1;d<=daysInMonth;d++){
-    const iso=monthStr+"-"+String(d).padStart(2,"0");
+    const iso=quranIsoInMonth(monthStr,d);
     const wd=new Date(iso+"T12:00:00").getDay();
     const isRest=Number(infoSafe.rest_day)===wd;
     const dLogs=done[iso]||{};
-    calCells+='<td class="'+(isRest?'tafew':'')+'"><strong>'+d+'</strong>'+(isRest?'<br><span class="small">استدراك</span>':'<br><span class="small">'+(dLogs.hifz?"✓ حفظ ":"• حفظ ")+(dLogs.thabit?"✓ تثبيت ":"• تثبيت ")+(dLogs.ward?"✓ ورد":"• ورد")+'</span>')+'</td>';
-    if((firstWeekday+d)%7===0&&d!==daysInMonth)calCells+='</tr><tr>';
+    calCells.push('<td class="'+(isRest?'tafew':'')+'"><strong>'+d+'</strong>'+(isRest?'<br><span class="small">استدراك</span>':'<br><span class="small">'+(dLogs.hifz?"✓ حفظ ":"• حفظ ")+(dLogs.thabit?"✓ تثبيت ":"• تثبيت ")+(dLogs.ward?"✓ ورد":"• ورد")+'</span>')+'</td>');
   }
-  if(trailing)for(let i=0;i<trailing;i++)calCells+='<td class="muted"></td>';
-  const weekRows=QURAN_WEEKDAYS.map((n,i)=>{
-    const rest=Number(infoSafe.rest_day)===i;
-    return '<tr><th>'+esc(n)+(rest?' — استدراك':"")+'</th><td>'+(rest?'راحة محددة في خطتك':tasks.map(t=>'• '+esc(t.label)).join("<br>"))+'</td><td class="tafew">'+(rest?"—":"☐")+'</td></tr>';
-  }).join("");
-  win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جدولي — '+esc(name||"")+'</title><style>'+quranPhCardStyles()+'</style></head><body>'
-    +'<div class="page"><h1>أكاديمية الإحسان — جدولي القرآني</h1><p class="meta">الطالب: <strong>'+esc(name||"")+'</strong> · التاريخ: '+esc(todayStr)+'</p><p class="meta"><strong>تنبيه:</strong> هذه الخطة نموذج تجريبي قابل للمراجعة، ولا تصبح تكليفًا معتمدًا إلا بعد اعتماد الشيخ.</p>'
-    +'<h2>بطاقة البرنامج</h2><table><tbody>'
-    +'<tr><th>المسار</th><td>'+esc(infoSafe.hifz_plan_label||"—")+' ('+esc(infoSafe.hifz_category_label||"")+')</td></tr>'
+  while(calCells.length%7)calCells.push('<td class="muted"></td>');
+  const calRows=[];
+  for(let i=0;i<calCells.length;i+=7)calRows.push('<tr>'+calCells.slice(i,i+7).join("")+'</tr>');
+  win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>رحلتي القرآنية — '+esc(name||"")+'</title><style>'+quranPhCardStyles()+'</style></head><body>'
+    +'<div class="page"><h1>أكاديمية الإحسان — رحلتي القرآنية</h1><p class="meta">الطالب: <strong>'+esc(name||"")+'</strong> · التاريخ: '+esc(todayStr)+'</p><p class="meta"><strong>تنبيه:</strong> هذه الخطة نموذج تجريبي قابل للمراجعة؛ العرض مبني على النموذج المعتمد (خطط a/b/c · ورد 1/2/4 · استدراك اختياري)، والمعايير غير المعتمدة تبقى معلقة.</p>'
+    +'<h2>هويتي وخطتي</h2><table><tbody>'
+    +'<tr><th>الخطة</th><td>'+esc(infoSafe.hifz_plan_label||"—")+'</td></tr>'
+    +'<tr><th>فئة المحفوظ</th><td>'+esc(infoSafe.hifz_category_label||"—")+'</td></tr>'
     +'<tr><th>الحفظ اليومي</th><td>'+esc(infoSafe.hifz_amount||"—")+' '+esc(infoSafe.hifz_unit||"")+'</td></tr>'
-    +'<tr><th>التثبيت اليومي</th><td>'+esc(infoSafe.thabit_label||"—")+' (15 تكرارًا، خمسة أيام في الأسبوع)</td></tr>'
+    +'<tr><th>التثبيت اليومي</th><td>'+esc(infoSafe.thabit_label||"—")+' — التكرارات تُسجَّل مع كل تثبيت ولا معيار نهائي لها بعد</td></tr>'
     +'<tr><th>الورد اليومي</th><td>'+esc(infoSafe.ward_label||"—")+' — مستقل عن الحفظ والتثبيت</td></tr>'
     +'<tr><th>يوم الاستدراك</th><td>'+esc(restName||"بلا يوم محدد")+'</td></tr>'
-    +'<tr><th>التقدم</th><td>أيام الحفظ: '+Number(totals.hifz?.days||0)+' · أيام التثبيت: '+Number(totals.thabit?.days||0)+' · أيام الورد: '+Number(totals.ward?.days||0)+'</td></tr>'
-    +'</tbody></table><h2>التوقيع</h2><p>الطالب: <span class="blank"></span> &nbsp;&nbsp; الشيخ: <span class="blank"></span></p></div>'
-    +'<div class="page"><h2>تصور تجريبي لمسيرة الثمانية أشهر</h2><table><thead><tr><th>الشهر</th><th>المطلوب</th><th>المحطة</th></tr></thead><tbody>'+journeyRows+'</tbody></table><p class="muted small">أرقام التثبيت المرجعية (15←ثمن، 30←ربع، 45←ثلاثة أثمان، 60←نصف) مقترحة وتنتظر اعتماد الشيخ.</p></div>'
-    +'<div class="page"><h2>الجدول الشهري</h2><table><thead><tr><th>الأسبوع</th><th>النطاق</th><th>المهام اليومية</th></tr></thead><tbody>'+weeks.join("")+'</tbody></table></div>'
-    +'<div class="page"><h2>الجدول الأسبوعي</h2><table><thead><tr><th>اليوم</th><th>المهام</th><th>✓</th></tr></thead><tbody>'+weekRows+'</tbody></table></div>'
-    +'<div class="page"><h2>تقويم الشهر ('+esc(monthStr)+')</h2><table><thead><tr><th>الأحد</th><th>الإثنين</th><th>الثلاثاء</th><th>الأربعاء</th><th>الخميس</th><th>الجمعة</th><th>السبت</th></tr></thead><tbody><tr>'+calCells+'</tr></tbody></table><p class="muted small">✓ تعني مُسجَّلة ذلك اليوم.</p></div>'
+    +'<tr><th>البداية</th><td>'+esc(infoSafe.start_date||"—")+'</td></tr>'
+    +(planEntry?'<tr><th>مسار الختمة المسجّل</th><td>'+esc(planEntry.name)+(planEntry.duration_days?' · '+Number(planEntry.duration_days)+' يومًا':' · مدة مرنة')+'</td></tr>':"")
+    +'</tbody></table>'
+    +'<h2>حساب أيام الختمة الموثقة</h2><p>المصحف 60 حزبًا ÷ الورد اليومي ('+esc(String(ward||"—"))+') = <strong>'+(khatma||"—")+'</strong> يوم قراءة.</p><p class="muted small">حساب رياضي من الورد المعتمد، وليس موعدًا معتمدًا للختمة. لا يحتسب يوم الاستدراك، ولا يحدد النموذج كيف يُدمج في موعد الختمة.</p>'
+    +'<h2>المسجّل والمعتمد — الشهر الحالي</h2><table><thead><tr><th>القسم</th><th>مسجّل</th><th>معتمد</th><th>بانتظار</th><th>مرفوض</th></tr></thead><tbody>'
+    +'<tr><th>الحفظ</th><td>'+h.registered+'</td><td>'+h.approved+'</td><td>'+h.pending+'</td><td>'+h.rejected+'</td></tr>'
+    +'<tr><th>التثبيت</th><td>'+t.registered+'</td><td>'+t.approved+'</td><td>'+t.pending+'</td><td>'+t.rejected+'</td></tr>'
+    +'<tr><th>الورد</th><td>'+w.registered+'</td><td>'+w.approved+'</td><td>'+w.pending+'</td><td>'+w.rejected+'</td></tr>'
+    +'</tbody></table><p class="muted small">الإجمالي التراكمي المعتمد: الحفظ '+Number(totals.hifz?.days||0)+' يومًا · التثبيت '+Number(totals.thabit?.days||0)+' يومًا · الورد '+Number(totals.ward?.days||0)+' يومًا · المحطات المعتمدة '+Number(stations.approved||0)+' / 4.</p><p class="muted small">الرابط التراكمي للسجل التاريخي: '+QURAN_POSITION_UNAVAILABLE+'.</p>'
+    +'<h2>الجدول الأسبوعي ('+esc(monthStr)+')</h2>'+quranJourneyWeeklyTable(infoSafe,currentLogs,monthStr)
+    +'<h2>الجدول الشهري</h2>'+quranJourneyMonthlyTable(monthHistory)
+    +'<h2>قرارات مطلوبة من المالك</h2><ul>'+QURAN_OWNER_DECISIONS.map(item=>'<li><strong>'+esc(item.title)+'</strong> — معلّق: '+esc(item.detail)+'</li>').join("")+'</ul>'
+    +'<h2>التوقيع</h2><p>الطالب: <span class="blank"></span> &nbsp;&nbsp; الشيخ: <span class="blank"></span></p></div>'
+    +'<div class="page"><h2>تقويم الشهر ('+esc(monthStr)+')</h2><table><thead><tr><th>الأحد</th><th>الإثنين</th><th>الثلاثاء</th><th>الأربعاء</th><th>الخميس</th><th>الجمعة</th><th>السبت</th></tr></thead><tbody>'+calRows.join("")+'</tbody></table><p class="muted small">✓ تعني مُسجَّلة ذلك اليوم، وليست بالضرورة معتمدة.</p></div>'
     +'</body></html>');
   win.document.close();win.focus();setTimeout(()=>{try{win.print()}catch{}},350);
 }
 
-function wireQuranSchedule(v,pathData,summary){
+function wireQuranSchedule(v,pathData,summary,extras={}){
   const info=(pathData&&pathData.path)||{};
   const gridHost=v.querySelector("#qcal-grid");
   const detailHost=v.querySelector("#qcal-detail");
@@ -2693,9 +2827,11 @@ function wireQuranSchedule(v,pathData,summary){
   v.querySelector("#qcal-next")?.addEventListener("click",()=>{const [y,m]=monthStr.split("-").map(Number);const d=new Date(y,m,1);monthStr=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");reload();});
   v.querySelector("#qcal-today")?.addEventListener("click",()=>{monthStr=localDateISO().slice(0,7);selected=localDateISO();reload();});
   v.querySelectorAll("[data-sch-print]").forEach(btn=>btn.addEventListener("click",async()=>{
-    let monthLogs=[];
-    try{monthLogs=await api("/quran/logs?month="+encodeURIComponent(localDateISO().slice(0,7)));}catch{}
-    quranSchedulePrintSheet(info,summary,monthLogs,localDateISO().slice(0,7),S.user.name);
+    const currentMonth=quranMonthKey(0);
+    let monthLogs=null;
+    try{monthLogs=await api("/quran/logs?month="+encodeURIComponent(currentMonth));}catch{}
+    const monthHistory=Object.assign({},extras.monthHistory||{},{[currentMonth]:monthLogs});
+    quranSchedulePrintSheet(info,summary,monthLogs,currentMonth,S.user.name,Object.assign({},extras,{monthHistory}));
   }));
   reload();
 }
@@ -3553,7 +3689,7 @@ function quranScorePreview(values){
 }
 function quranGradeLabel(score){const n=Number(score)||0;if(n>=95)return "متقن";if(n>=85)return "ممتاز";if(n>=75)return "جيد جدًا";if(n>=60)return "جيد";return "يحتاج إلى تثبيت"}
 function quranTabsMarkup(active){
-  const tabs=[["daily","يومي"],["plan","خطتي"],["schedule","جدولي"],["companion","الرفيق"],["stations","المحطات والاستدراك"]];
+  const tabs=[["daily","يومي"],["plan","خطتي"],["schedule","رحلتي القرآنية"],["companion","الرفيق"],["stations","المحطات والاستدراك"]];
   return '<nav class="quran-subtabs" aria-label="أقسام مسار القرآن">'+tabs.map(([id,label])=>'<button type="button" class="quran-subtab '+(id===active?"is-active":"")+'" data-quran-tab="'+id+'">'+label+'</button>').join("")+'</nav>';
 }
 function quranOption(value,label,selected){
@@ -3674,9 +3810,18 @@ async function quran(v){
   const makeups=result[7].status==="fulfilled"?result[7].value:[];
   const monthLogs=result[8].status==="fulfilled"?result[8].value:[];
   const tab=safeStore.getSession("ihsan_quran_tab")||"daily";
+  const extras={plan,levels};
+  if(tab==="schedule"&&pathData?.enrolled){
+    const currentMonth=quranMonthKey(0);
+    const olderMonths=[quranMonthKey(-1),quranMonthKey(-2)];
+    const monthHistory={[currentMonth]:result[8].status==="fulfilled"?monthLogs:null};
+    const older=await Promise.allSettled(olderMonths.map(month=>api("/quran/logs?month="+encodeURIComponent(month))));
+    olderMonths.forEach((month,index)=>{monthHistory[month]=older[index].status==="fulfilled"?older[index].value:null});
+    extras.monthHistory=monthHistory;
+  }
   let body="";
   if(tab==="plan")body=quranEightMonthMarkup(pathData)+quranPlanMarkup(levels,plan,S.user.student_id,true)+quranProgressSummary(rows)+quranPeriodReportMarkup(rows)+quranLogList(rows);
-  else if(tab==="schedule")body=quranScheduleMarkup(pathData,todayData,summary,monthLogs);
+  else if(tab==="schedule")body=quranScheduleMarkup(pathData,todayData,summary,monthLogs,extras);
   else if(tab==="companion")body=quranCompanionMarkup(companion);
   else if(tab==="stations")body=quranStationsMarkup(stations,makeups);
   else body=quranDailyMarkup(pathData,todayData,summary,stations);
@@ -3684,7 +3829,7 @@ async function quran(v){
   v.querySelectorAll("[data-quran-tab]").forEach(btn=>btn.onclick=()=>{safeStore.setSession("ihsan_quran_tab",btn.dataset.quranTab);quran(v)});
   if(tab==="plan")wireQuranPlan(v,levels);
   else if(tab==="daily")wireQuranDaily(v,pathData,todayData,summary,stations);
-  else if(tab==="schedule")wireQuranSchedule(v,pathData,summary);
+  else if(tab==="schedule")wireQuranSchedule(v,pathData,summary,extras);
   else if(tab==="companion")wireQuranCompanion(v,companion);
   else if(tab==="stations")wireQuranStations(v);
   return;
