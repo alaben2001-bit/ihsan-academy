@@ -129,3 +129,44 @@ footer{margin-top:34px;padding:14px 4%;font-size:11px}
 @media(prefers-reduced-motion:reduce){
  .auth-layout>.welcome,.auth-layout>.panel,.sidebar,.nav-btn{transition:none!important;animation:none!important}
 }
+
+
+/* Palette correction: the old Ruby Noir enforcement must now follow the active identity variables. */
+html:root:root[data-identity] :is(body,#app,.shell,.content,.content-area,.workspace,.app-shell,.layout,main){
+  background-color:var(--id-paper)!important;color:var(--id-ink)!important
+}
+html:root:root[data-identity] :is(.topbar,.panel,.card,.card-page,.guide-page,.world-page,.settings-section,.settings-card,.form-card,.auth-card,.auth-entry-card,.login-card,.dialog-card,.modal-card,.alert,.box,.tile,.qcal-detail,.qcal-task,.cards-print-page,.stat,.list-row,.sidebar,.workspace,.workspace-head,.content-area,.group-card,.student-card,.teacher-card,.path-card,.achievement-card,.notice,.table-wrap,.settings-dialog,.settings-head,.settings-body,.settings-foot,.settings-rail,.settings-help-card,.settings-preference,.mobile-primary-nav,.mobile-more-dialog){
+  background-color:var(--id-surface)!important;
+  background-image:linear-gradient(145deg,var(--id-surface),var(--id-surface-2))!important;
+  border-color:var(--id-line)!important;color:var(--id-ink)!important;
+  box-shadow:var(--id-shadow)!important
+}
+html:root:root[data-identity] :is(.welcome,.hero,.student-welcome,.module-welcome,.daily-nourishment-card,.student-adab-card,.sheikh-greeting,.curriculum-banner,.doc-hero,.boot-splash){
+  background-color:var(--id-accent-deep)!important;background-image:var(--id-hero)!important;
+  border-color:var(--id-thread)!important;color:var(--id-on-accent)!important
+}
+html:root:root[data-identity] :is(.welcome,.hero,.student-welcome,.module-welcome,.curriculum-banner,.doc-hero,.boot-splash) :is(h1,h2,h3,h4,p,small,strong,span,li,legend,output){
+  color:var(--id-on-accent)!important
+}
+html:root:root[data-identity] :is(h1,h2,h3,h4,.section-head h2,.workspace-heading strong,.sidebar-brand-copy strong){color:var(--id-ink)}
+html:root:root[data-identity] :is(.muted,.small,.hint,.nav-section-title,.settings-section-title p,.settings-preference small){color:var(--id-muted)!important}
+html:root:root[data-identity] :is(.btn,button.primary,.btn-primary){
+  background-color:var(--id-accent)!important;background-image:linear-gradient(145deg,var(--id-accent),var(--id-accent-deep))!important;
+  color:var(--id-on-accent)!important;border-color:var(--id-thread)!important;box-shadow:0 7px 16px var(--id-glow)!important
+}
+html:root:root[data-identity] :is(.btn.secondary,.btn.ghost,button.secondary,.quick-action,.mobile-more-action,.identity-choice,.appearance-choice){
+  background-color:var(--id-surface-2)!important;background-image:linear-gradient(145deg,var(--id-surface-2),var(--id-surface))!important;
+  color:var(--id-ink)!important;border-color:var(--id-line)!important
+}
+html:root:root[data-identity] :is(.nav-btn.active,.nav-btn[aria-current=page],.mobile-primary-item.is-active){
+  background-color:var(--id-accent)!important;background-image:linear-gradient(135deg,var(--id-accent),var(--id-accent-deep))!important;color:var(--id-on-accent)!important;border-color:var(--id-gold)!important
+}
+html:root:root[data-identity] :is(input,select,textarea,.field input,.field select,.field textarea,.move-control select){
+  background-color:var(--id-input)!important;background-image:none!important;color:var(--id-ink)!important;border-color:var(--id-line)!important
+}
+html:root:root[data-identity] :is(input,select,textarea,.field input,.field select,.field textarea,.move-control select):focus{
+  background-color:var(--id-surface)!important;border-color:var(--id-accent)!important;box-shadow:0 0 0 3px var(--id-glow)!important
+}
+html:root:root[data-identity] :is(table,th,td,.table-wrap){border-color:var(--id-line)!important;color:var(--id-ink)!important}
+html:root:root[data-identity] :is(th,thead){background-color:var(--id-surface-2)!important;background-image:none!important;color:var(--id-gold)!important}
+html:root:root[data-identity] footer{background-color:var(--id-surface-2)!important;color:var(--id-muted)!important;border-color:var(--id-line)!important}
