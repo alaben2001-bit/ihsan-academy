@@ -236,7 +236,7 @@ async function main() {
   // 9) Server-side scope: a teacher outside the group cannot award points
   // -------------------------------------------------------------------------
   const teacherCreate = await call("/api/teachers", { method: "POST", token: admin, body: { name: "معلم الاختبار", username: "points-teacher-1" } });
-  check("create test teacher", teacherCreate.status === 201 && teacherCreate.data?.temporary_password === "12345678" && teacherCreate.data?.must_change_password === true, JSON.stringify(teacherCreate.data));
+  check("create test teacher", teacherCreate.status === 201 && typeof teacherCreate.data?.temporary_password === "string" && teacherCreate.data.temporary_password.length >= 12 && teacherCreate.data.temporary_password !== "12345678" && teacherCreate.data?.must_change_password === true, JSON.stringify(teacherCreate.data));
   const teacherLogin = await login("points-teacher-1", teacherCreate.data?.temporary_password || "");
   check("teacher login returns a token and requires first-login password change", teacherLogin.status === 200 && teacherLogin.token.length === 64 && teacherLogin.data?.user?.must_change_password === true, JSON.stringify(teacherLogin.data));
   let teacherToken = teacherLogin.token;

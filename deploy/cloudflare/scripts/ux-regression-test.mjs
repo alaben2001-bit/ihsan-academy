@@ -18,7 +18,7 @@ assert.doesNotMatch(app,/\["effort","تسجيل المتابعة اليومية"
 assert.match(css,/auth-layout \.field input[\s\S]*background:#071a13!important/,"login inputs must use high-contrast dark surfaces");
 assert.match(css,/\.app-authenticated \.content-area\{padding-bottom:calc\(190px/,"mobile workspace must reserve room for bottom navigation");
 assert.doesNotMatch(rules,/۞/,"eight-point star must be removed from the Ihsan rules page");
-assert.match(app,/ط1 · فردية[\s\S]*ط2 · جماعية/,"manual follow-up must expose clearly numbered individual and group modes");
+assert.match(app,/<strong>فردية<\/strong><small>ابحث عن طالب ثم أضف مهمته<\/small>[\s\S]*<strong>جماعية<\/strong><small>سجّل مهام الفوج في يوم واحد<\/small>/,"manual follow-up must expose individual and group modes with clear hints");
 assert.match(app,/async function effortIndividualPage/,"individual student follow-up workflow must exist");
 assert.match(app,/async function effortGroupPage/,"group daily follow-up workflow must exist");
 assert.match(app,/data-effort-attendance/,"group mode must support attendance");

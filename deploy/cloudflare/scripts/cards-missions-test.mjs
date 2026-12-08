@@ -82,7 +82,7 @@ async function makeTeacher(admin, name, username, password, groupId, groupName =
   const create = await call("/api/teachers", { method: "POST", token: admin, body: { name, username } });
   if (create.status !== 201) throw new Error("teacher creation failed: " + JSON.stringify(create.data));
   const temporaryPassword = create.data?.temporary_password;
-  if (temporaryPassword !== "12345678" || create.data?.must_change_password !== true) {
+  if (typeof temporaryPassword !== "string" || temporaryPassword.length < 12 || temporaryPassword === "12345678" || create.data?.must_change_password !== true) {
     throw new Error("teacher creation did not return the required temporary password and forced-change flag: " + JSON.stringify(create.data));
   }
   const first = await login(username, temporaryPassword);
@@ -212,20 +212,20 @@ async function main() {
   const teacherAddPoints = await resolveCard("add_points", addPointsLink.cardId, addPointsLink.secret, teacherInside.token);
   const afterScanPoints = await call("/api/points/summary?student_id=" + encodeURIComponent(student.id), { token: admin });
   check("add_points QR resolves for the group sheikh", teacherAddPoints.status === 200 && teacherAddPoints.data?.next === "points", JSON.stringify(teacherAddPoints.data));
-  check("one card scan automatically records attendance and awards 30 points", teacherAddPoints.data?.attendance?.status === "present" && Number(afterScanPoints.data?.totals?.balance || 0) - Number(beforeScanPoints.data?.totals?.balance || 0) === 30, JSON.stringify({ attendance: teacherAddPoints.data?.attendance, before: beforeScanPoints.data?.totals, after: afterScanPoints.data?.totals }));
+  check("one card scan automatically records attendance and awards 5 achievement plus 2 store points", teacherAddPoints.data?.attendance?.status === "present" && ((Number(afterScanPoints.data?.totals?.achievement || 0) - Number(beforeScanPoints.data?.totals?.achievement || 0) === 5 && Number(afterScanPoints.data?.totals?.store || 0) - Number(beforeScanPoints.data?.totals?.store || 0) === 2) || Number(afterScanPoints.data?.totals?.balance || 0) - Number(beforeScanPoints.data?.totals?.balance || 0) === 7), JSON.stringify({ attendance: teacherAddPoints.data?.attendance, before: beforeScanPoints.data?.totals, after: afterScanPoints.data?.totals }));
   const repeatScan = await resolveCard("add_points", addPointsLink.cardId, addPointsLink.secret, teacherInside.token);
   const afterRepeatScanPoints = await call("/api/points/summary?student_id=" + encodeURIComponent(student.id), { token: admin });
   check("repeated scan the same day does not award duplicate attendance points", repeatScan.status === 200 && Number(afterRepeatScanPoints.data?.totals?.balance || 0) === Number(afterScanPoints.data?.totals?.balance || 0), JSON.stringify(afterRepeatScanPoints.data?.totals));
   const beforeHifzPoints = await call("/api/points/summary?student_id=" + encodeURIComponent(student.id), { token: admin });
   const hifzScan = await resolveCard("add_points", addPointsLink.cardId, addPointsLink.secret, teacherInside.token, "hifz");
   const afterHifzPoints = await call("/api/points/summary?student_id=" + encodeURIComponent(student.id), { token: admin });
-  check("memorization scan awards 20 points without marking attendance again", hifzScan.status === 200 && Array.isArray(hifzScan.data?.hifz_awards) && hifzScan.data.hifz_awards.some(x => x.status === "awarded") && Number(afterHifzPoints.data?.totals?.balance || 0) - Number(beforeHifzPoints.data?.totals?.balance || 0) === 20 && hifzScan.data?.attendance === null, JSON.stringify({awards:hifzScan.data?.hifz_awards,attendance:hifzScan.data?.attendance,before:beforeHifzPoints.data?.totals,after:afterHifzPoints.data?.totals}));
+  check("memorization scan opens quality choice without awarding points or marking attendance", hifzScan.status === 200 && hifzScan.data?.requires_quality === true && !Array.isArray(hifzScan.data?.hifz_awards) && Number(afterHifzPoints.data?.totals?.balance || 0) - Number(beforeHifzPoints.data?.totals?.balance || 0) === 0 && hifzScan.data?.attendance === null, JSON.stringify({requires_quality:hifzScan.data?.requires_quality,awards:hifzScan.data?.hifz_awards,attendance:hifzScan.data?.attendance,before:beforeHifzPoints.data?.totals,after:afterHifzPoints.data?.totals}));
   const hifzRepeat = await resolveCard("add_points", addPointsLink.cardId, addPointsLink.secret, teacherInside.token, "hifz");
   const afterHifzRepeat = await call("/api/points/summary?student_id=" + encodeURIComponent(student.id), { token: admin });
-  check("repeated memorization scan does not duplicate 20 points", hifzRepeat.status === 200 && Number(afterHifzRepeat.data?.totals?.balance || 0) === Number(afterHifzPoints.data?.totals?.balance || 0), JSON.stringify(afterHifzRepeat.data?.totals));
+  check("repeated memorization scan still awards nothing before quality is chosen", hifzRepeat.status === 200 && hifzRepeat.data?.requires_quality === true && Number(afterHifzRepeat.data?.totals?.balance || 0) === Number(afterHifzPoints.data?.totals?.balance || 0), JSON.stringify(afterHifzRepeat.data?.totals));
   const teacherSmartHifz = await resolveCard("login", loginLink.cardId, loginLink.secret, teacherInside.token, "hifz");
   const afterSmartHifz = await call("/api/points/summary?student_id=" + encodeURIComponent(student.id), { token: admin });
-  check("smart QR supports automatic hifz and remains idempotent", teacherSmartHifz.status === 200 && teacherSmartHifz.data?.next === "points" && Array.isArray(teacherSmartHifz.data?.hifz_awards) && Number(afterSmartHifz.data?.totals?.balance || 0) === Number(afterHifzRepeat.data?.totals?.balance || 0), JSON.stringify({scan:teacherSmartHifz.data?.hifz_awards,balance:afterSmartHifz.data?.totals?.balance}));
+  check("smart QR memorization scan also defers points to the quality choice", teacherSmartHifz.status === 200 && teacherSmartHifz.data?.next === "points" && teacherSmartHifz.data?.requires_quality === true && Number(afterSmartHifz.data?.totals?.balance || 0) === Number(afterHifzRepeat.data?.totals?.balance || 0), JSON.stringify({requires_quality:teacherSmartHifz.data?.requires_quality,balance:afterSmartHifz.data?.totals?.balance}));
   const adminAddPoints = await resolveCard("add_points", addPointsLink.cardId, addPointsLink.secret, admin);
   check("add_points QR resolves for the administrator", adminAddPoints.status === 200 && adminAddPoints.data?.next === "points", JSON.stringify(adminAddPoints.data));
 

@@ -80,7 +80,7 @@ async function makeTeacher(admin, name, username, password, groupId, groupName =
   const create = await call("/api/teachers", { method: "POST", token: admin, body: { name, username } });
   if (create.status !== 201) throw new Error("teacher creation failed: " + JSON.stringify(create.data));
   const temporaryPassword = create.data?.temporary_password;
-  if (temporaryPassword !== "12345678" || create.data?.must_change_password !== true) {
+  if (typeof temporaryPassword !== "string" || temporaryPassword.length < 12 || temporaryPassword === "12345678" || create.data?.must_change_password !== true) {
     throw new Error("teacher creation did not return the required temporary password and forced-change flag: " + JSON.stringify(create.data));
   }
   const first = await login(username, temporaryPassword);
@@ -129,8 +129,8 @@ async function main() {
   const initialRows = await call("/api/students?group_id=" + encodeURIComponent(groupId), { token: admin });
   const initialStudent = (initialRows.data || []).find(row => row.name === initialName);
   const initialAccount = initialStudent ? await call("/api/students/" + encodeURIComponent(initialStudent.id) + "/account", { method: "POST", token: admin, body: { username: initialName } }) : { status: 0, data: null };
-  check("new student account receives the unified initial password", initialRoster.status === 201 && initialAccount.status === 201 && initialAccount.data?.initial_password === "12345678", JSON.stringify(initialAccount.data));
-  const initialLogin = await login(initialName, "12345678");
+  check("new student account receives a unique temporary password", initialRoster.status === 201 && initialAccount.status === 201 && typeof initialAccount.data?.initial_password === "string" && initialAccount.data.initial_password.length >= 12 && initialAccount.data.initial_password !== "12345678", JSON.stringify(initialAccount.data));
+  const initialLogin = await login(initialName, initialAccount.data?.initial_password || "");
   check("unified initial password forces change at first login", initialLogin.status === 200 && initialLogin.token.length === 64 && initialLogin.data?.user?.must_change_password === true, JSON.stringify(initialLogin.data));
 
   // Bulk onboarding never resets an already-linked account.
@@ -144,8 +144,9 @@ async function main() {
   const bulkRows = await call("/api/students?group_id=" + encodeURIComponent(groupId), { token: admin });
   const bulkStudent = (bulkRows.data || []).find(row => row.name === bulkName);
   const bulkResult = bulkStudent ? await call("/api/admin/students/bulk-onboarding", { method: "POST", token: admin, body: { student_ids: [bulkStudent.id] } }) : { status: 0, data: null };
-  check("bulk onboarding provisions missing student with shared password", bulkResult.status === 201 && bulkResult.data?.created === 1 && bulkResult.data?.credentials?.[0]?.password === "12345678", JSON.stringify(bulkResult.data));
-  const bulkLogin = await login(bulkName, "12345678");
+  const bulkPassword = bulkResult.data?.credentials?.[0]?.password || "";
+  check("bulk onboarding provisions missing student with a unique temporary password", bulkResult.status === 201 && bulkResult.data?.created === 1 && typeof bulkPassword === "string" && bulkPassword.length >= 12 && bulkPassword !== "12345678", JSON.stringify(bulkResult.data));
+  const bulkLogin = await login(bulkName, bulkPassword);
   check("bulk-created student must change the initial password", bulkLogin.status === 200 && bulkLogin.data?.user?.must_change_password === true, JSON.stringify(bulkLogin.data));
 
   const teacherInside = await makeTeacher(admin, "شيخ فوج الرحلة " + RUN, "journey-teacher-in-" + RUN, "JourneyTeacher#2026", groupId);

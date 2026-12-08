@@ -37,7 +37,7 @@ check("Sheikh can configure bonus percentage in rule UI", /data-rule-bonus/.test
 check("rule save sends bonus_percent to API", /bonus_percent:Number\(tr\.querySelector\("\[data-rule-bonus\]"\)\.value\)/.test(app));
 check("server validates bonus percentage from 0 to 300", /bonusPercent<0\|\|bonusPercent>300/.test(rules));
 check("only Sheikh account can award point activities", /if\(user\.role!=="admin"\)return fail\(403,"اعتماد منح النقاط اليدوي للشيخ وحده"\)/.test(activity));
-check("QR scanner offers only attendance and hifz tasks", /\{id:"attendance",label:"الحضور",hint:"30 نقطة"/.test(app) && /\{id:"hifz",label:"الحفظ",hint:"20 نقطة"/.test(app) && !/scan-point-picker|data-scan-pre-activity/.test(app));
+check("QR scanner offers only attendance and hifz tasks", /\{id:"attendance",label:"الحضور",hint:"5 نقاط"/.test(app) && /\{id:"hifz",label:"الحفظ",hint:"حسب المقدار والجودة"/.test(app) && !/scan-point-picker|data-scan-pre-activity/.test(app));
 check("QR scanner remembers selected tasks between visits", /ihsan_scan_task_type/.test(app) && /safeStore\.set\("ihsan_scan_task_type"/.test(app));
 check("daily scan uses current date without manual date selection", /id="scan-task-date" type="hidden"/.test(app));
 check("point-awarding QR resolution is limited to authorized group staff", /resolvedKind==="add_points"&&!\["admin","teacher","director","supervisor"\]\.includes\(scanner\.role\)/.test(server));
@@ -55,7 +55,7 @@ check("permanent multiplier forfeiture exists and cannot be restored", /action==
 check("legacy manual streak endpoint is disabled without awarding points", /return fail\(410,"تم إيقاف الاعتماد اليدوي للاستمرارية/.test(streak) && !/insertPointEvent/.test(streak));
 check("Sheikh interface no longer exposes a manual streak award form", !app.includes('id="scan-streak-form"') && !app.includes("اعتماد يوم الاستمرارية"));
 check("Sheikh scan panel renders automatic streaks and badges", app.includes("streakData.streaks") && app.includes("streakData.badges") && app.includes("streakBadgeRows"));
-check("automatic streak bonus begins after three days at 50 percent", /if\s*\(days >= 3 && baseTotal > 0\)/.test(server) && /bonus_rate: days >= 3 \? 0\.5 : 0/.test(server) && /Math\.floor\(baseTotal\s*\/\s*2\)/.test(server));
+check("automatic streak bonus pays 50 percent only at 5/10/20/30-day milestones", /const bonusMilestones = \[5, 10, 20, 30\]/.test(server) && /if\s*\(bonusMilestones\.includes\(days\) && baseTotal > 0\)/.test(server) && /bonus_rate: bonusMilestones\.includes\(days\) \? 0\.5 : 0/.test(server) && /Math\.floor\(baseTotal\s*\/\s*2\)/.test(server));
 check("automatic streak bonus is credited to achievement points only", /kind:\s*"achievement",\s*points:\s*bonus/.test(server));
 check("referral reward requires seven days of stability", /Number\(elapsed\?\.days\|\|0\)<7/.test(referral));
 check("referral reward is 20 points and idempotent", /points:20/.test(referral) && /event_key:\"referral:\"\+id/.test(referral));

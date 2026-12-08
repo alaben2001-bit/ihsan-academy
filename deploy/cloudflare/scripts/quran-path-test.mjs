@@ -230,16 +230,17 @@ async function main() {
     check("Fajr day " + (offset + 6) + " is awarded once", award.status === 201 && award.data?.streak?.days === offset + 6, JSON.stringify(award.data?.streak));
   }
   const fajrThirdDay = fajrDays[2];
-  check("three 30-point Fajr days equal 90 base plus 45 streak bonus", Number(fajrThirdDay.data?.streak?.base_points) === 90 && Number(fajrThirdDay.data?.streak?.streak_bonus) === 45 && Number(fajrThirdDay.data?.streak?.base_points) + Number(fajrThirdDay.data?.streak?.streak_bonus) === 135 && fajrThirdDay.data?.streak?.bonus_rate === 0.5, JSON.stringify(fajrThirdDay.data?.streak));
+  // قواعد الإحسان: مكافأة الاستمرارية 50% عند محطات 5/10/20/30 فقط، لا من اليوم الثالث.
+  check("three 30-point Fajr days equal 90 base with no streak bonus before day five", Number(fajrThirdDay.data?.streak?.base_points) === 90 && Number(fajrThirdDay.data?.streak?.streak_bonus) === 0 && Number(fajrThirdDay.data?.streak?.base_points) + Number(fajrThirdDay.data?.streak?.streak_bonus) === 90 && fajrThirdDay.data?.streak?.bonus_rate === 0, JSON.stringify(fajrThirdDay.data?.streak));
   check("new student uses separate balance mode after local cutover snapshot", fajrThirdDay.data?.totals?.mode === "separate", JSON.stringify(fajrThirdDay.data?.totals));
   const firstFajrTotals = fajrDays[0].data?.totals || {};
   const thirdFajrTotals = fajrThirdDay.data?.totals || {};
-  check("the 45-point streak bonus is excluded from the store balance", Number(thirdFajrTotals.achievement) - Number(firstFajrTotals.achievement) - (Number(thirdFajrTotals.store) - Number(firstFajrTotals.store)) === 45, JSON.stringify({ firstFajrTotals, thirdFajrTotals }));
+  check("before day five achievement and store move together with no bonus", Number(thirdFajrTotals.achievement) - Number(firstFajrTotals.achievement) === 60 && Number(thirdFajrTotals.store) - Number(firstFajrTotals.store) === 60, JSON.stringify({ firstFajrTotals, thirdFajrTotals }));
 
   const fajrFourthDay = await call("/api/points/activity", { method: "POST", token: admin, body: { student_id: studentA.id, activity: "fajr", date: academyDate(-2) } });
-  check("fourth Fajr day adds only 15 bonus points", fajrFourthDay.status === 201 && fajrFourthDay.data?.streak?.days === 4 && Number(fajrFourthDay.data?.streak?.base_points) === 120 && Number(fajrFourthDay.data?.streak?.streak_bonus) === 15, JSON.stringify(fajrFourthDay.data?.streak));
+  check("fourth Fajr day still has no streak bonus", fajrFourthDay.status === 201 && fajrFourthDay.data?.streak?.days === 4 && Number(fajrFourthDay.data?.streak?.base_points) === 120 && Number(fajrFourthDay.data?.streak?.streak_bonus) === 0, JSON.stringify(fajrFourthDay.data?.streak));
   const fourthFajrTotals = fajrFourthDay.data?.totals || {};
-  check("the fourth-day 15-point bonus is achievement-only", Number(fourthFajrTotals.achievement) - Number(thirdFajrTotals.achievement) === 45 && Number(fourthFajrTotals.store) - Number(thirdFajrTotals.store) === 30, JSON.stringify({ thirdFajrTotals, fourthFajrTotals }));
+  check("the fourth-day base award lands equally in both balances", Number(fourthFajrTotals.achievement) - Number(thirdFajrTotals.achievement) === 30 && Number(fourthFajrTotals.store) - Number(thirdFajrTotals.store) === 30, JSON.stringify({ thirdFajrTotals, fourthFajrTotals }));
 
   const duplicateFajr = await call("/api/points/activity", { method: "POST", token: admin, body: { student_id: studentA.id, activity: "fajr", date: academyDate(-2) } });
   check("duplicate Fajr entry cannot award the same base points or streak bonus twice", duplicateFajr.status === 201 && duplicateFajr.data?.streak?.duplicate === true && JSON.stringify(duplicateFajr.data?.totals) === JSON.stringify(fajrFourthDay.data?.totals), JSON.stringify(duplicateFajr.data));
@@ -318,7 +319,7 @@ async function main() {
 
   // 8) Staff scope: a teacher outside the group cannot read or write the path
   const teacherCreate = await call("/api/teachers", { method: "POST", token: admin, body: { name: "معلم اختبار القرآن " + RUN, username: "quran-teacher-1-" + RUN } });
-  check("create test teacher", teacherCreate.status === 201 && teacherCreate.data?.temporary_password === "12345678" && teacherCreate.data?.must_change_password === true, JSON.stringify(teacherCreate.data));
+  check("create test teacher", teacherCreate.status === 201 && typeof teacherCreate.data?.temporary_password === "string" && teacherCreate.data.temporary_password.length >= 12 && teacherCreate.data.temporary_password !== "12345678" && teacherCreate.data?.must_change_password === true, JSON.stringify(teacherCreate.data));
   const teacherFirst = await login("quran-teacher-1-" + RUN, teacherCreate.data?.temporary_password || "");
   check("teacher first login requires password change", teacherFirst.status === 200 && teacherFirst.token.length === 64 && teacherFirst.data?.user?.must_change_password === true, JSON.stringify(teacherFirst.data));
   const teacherPasswordChange = await call("/api/me/password", { method: "POST", token: teacherFirst.token, body: { current_password: teacherCreate.data?.temporary_password || "", new_password: "QuranTeacher#2026b" } });

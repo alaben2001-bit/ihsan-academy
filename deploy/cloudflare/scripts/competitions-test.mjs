@@ -101,7 +101,7 @@ async function makeTeacher(admin, body) {
   const created = await call("/api/teachers", { method: "POST", token: admin, body: { name: body.name, username: body.username } });
   if (created.status !== 201) throw new Error("teacher creation failed: " + JSON.stringify(created.data));
   const temporaryPassword = created.data?.temporary_password;
-  if (temporaryPassword !== "12345678" || created.data?.must_change_password !== true) {
+  if (typeof temporaryPassword !== "string" || temporaryPassword.length < 12 || temporaryPassword === "12345678" || created.data?.must_change_password !== true) {
     throw new Error("teacher creation did not return the required temporary password and forced-change flag: " + JSON.stringify(created.data));
   }
   const first = await login(body.username, temporaryPassword);

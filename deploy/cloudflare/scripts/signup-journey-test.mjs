@@ -156,7 +156,7 @@ async function main() {
   const adminTeacherName = "شيخ معين " + RUN;
   const adminTeacherUsername = "journey-sheikh-" + RUN;
   const createdTeacher = await call("/api/teachers", { method: "POST", token: admin, body: { name: adminTeacherName, username: adminTeacherUsername } });
-  check("admin creates the assigned shaykh account with a temporary password", createdTeacher.status === 201 && createdTeacher.data?.temporary_password === "12345678" && createdTeacher.data?.must_change_password === true, JSON.stringify(createdTeacher.data));
+  check("admin creates the assigned shaykh account with a unique temporary password", createdTeacher.status === 201 && typeof createdTeacher.data?.temporary_password === "string" && createdTeacher.data.temporary_password.length >= 12 && createdTeacher.data.temporary_password !== "12345678" && createdTeacher.data?.must_change_password === true, JSON.stringify(createdTeacher.data));
   const assignedTeacherId = createdTeacher.data?.id;
   // حساب الأستاذ المُنشأ يجب تغيير كلمة مروره المؤقتة أولًا
   const temporaryTeacherPassword = createdTeacher.data?.temporary_password || "";

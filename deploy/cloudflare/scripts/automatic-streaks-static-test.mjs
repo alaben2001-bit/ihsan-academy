@@ -13,7 +13,7 @@ assert(server.includes("expectedDate === date"), "a streak only advances on the 
 assert(server.includes("student_activity_badges"), "all activity types must retain their own streak badges");
 assert(server.includes("const milestones = [3, 5, 7, 14, 30, 60, 90, 180, 365]"), "streak badges must use the approved milestone sequence");
 assert(server.includes("MAX(points) AS points") && server.includes("GROUP BY event_key"), "base points must count one event once across ledger kinds");
-assert(server.includes("bonus_rate: days >= 3 ? 0.5 : 0"), "the 50 percent bonus begins only after three consecutive days");
+assert(server.includes("const bonusMilestones = [5, 10, 20, 30]") && server.includes("bonus_rate: bonusMilestones.includes(days) ? 0.5 : 0"), "the 50 percent bonus pays only at the 5/10/20/30-day milestones");
 assert(server.includes("if (old?.last_date === date)"), "duplicate same-day entries must not advance a streak");
 assert(server.includes("old?.last_date && old.last_date > date"), "backdated entries must not rewrite the current streak");
 assert(server.includes('if(status==="done")await recordAutomaticActivityStreak'), "completed daily effort categories must update streaks automatically");
