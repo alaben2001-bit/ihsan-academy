@@ -1,5 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@400;500;600;700&display=swap');
-:root{--bg:#071f1b;--bg2:#0a2b25;--panel:#103b31;--panel2:#16483a;--gold:#d8b879;--gold2:#f0d9a6;--cream:#f5f0e5;--muted:#b9c9be;--line:rgba(232,214,171,.2);--serif:"Reem Kufi","IBM Plex Sans Arabic",sans-serif;--sans:"IBM Plex Sans Arabic",sans-serif;--max:1160px}
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+:root{--bg:#071f1b;--bg2:#0a2b25;--panel:#103b31;--panel2:#16483a;--gold:#d8b879;--gold2:#f0d9a6;--cream:#f5f0e5;--muted:#b9c9be;--line:rgba(232,214,171,.2);--serif:"IBM Plex Sans Arabic",sans-serif;--sans:"IBM Plex Sans Arabic",sans-serif;--max:1160px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:90px}
 body{margin:0;background:var(--bg);color:var(--cream);font-family:var(--sans);line-height:1.85}
@@ -119,3 +119,17 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold2);outline-offs
 }
 @media(max-width:390px){.values-grid,.program-grid,.support-grid,.journey-grid,.contact-cards{grid-template-columns:1fr}.journey-grid li{min-height:unset}.footer-inner{justify-content:center}.footer-academy{margin:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+
+
+/* V2 — plain, highly legible Arabic typography; no decorative display font. */
+:root{--serif:"IBM Plex Sans Arabic","Noto Sans Arabic",Tahoma,sans-serif;--sans:"IBM Plex Sans Arabic","Noto Sans Arabic",Tahoma,sans-serif}
+body{font-family:var(--sans);font-size:15px;line-height:1.9}
+h1,h2,h3,.brand b,.entry-card h3,.value-card h3,.program-card h3{font-family:var(--serif);letter-spacing:0;line-height:1.55}
+p{line-height:1.95}
+.site-header{position:relative;top:auto}
+@media(max-width:700px){
+  .site-header{position:relative;top:auto;z-index:5}
+  .site-nav{position:absolute;top:100%;max-height:calc(100dvh - 90px);overflow:auto}
+  .hero{padding-top:28px}
+  html{scroll-padding-top:16px}
+}
