@@ -7,11 +7,17 @@
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', open ? 'إغلاق القائمة' : 'فتح القائمة');
   });
-  nav?.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
+  const closeMenu = (returnFocus = false) => {
+    if (!nav || !toggle) return;
     nav.classList.remove('open');
-    toggle?.setAttribute('aria-expanded', 'false');
-    toggle?.setAttribute('aria-label', 'فتح القائمة');
-  }));
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', 'فتح القائمة');
+    if (returnFocus) toggle.focus();
+  };
+  nav?.querySelectorAll('a').forEach(link => link.addEventListener('click', () => closeMenu()));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && nav?.classList.contains('open')) closeMenu(true);
+  });
   const year = document.querySelector('#year');
   if (year) year.textContent = new Date().getFullYear();
 })();
