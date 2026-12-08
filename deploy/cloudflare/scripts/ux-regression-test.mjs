@@ -18,6 +18,18 @@ assert.doesNotMatch(app,/\["effort","تسجيل المتابعة اليومية"
 assert.match(css,/auth-layout \.field input[\s\S]*background:#071a13!important/,"login inputs must use high-contrast dark surfaces");
 assert.match(css,/\.app-authenticated \.content-area\{padding-bottom:calc\(190px/,"mobile workspace must reserve room for bottom navigation");
 assert.doesNotMatch(rules,/۞/,"eight-point star must be removed from the Ihsan rules page");
+const identityBoot=readFileSync(new URL("../site/identity-boot.js",import.meta.url),"utf8");
+const identityApp=readFileSync(new URL("../site/identity-app.js",import.meta.url),"utf8");
+const index=readFileSync(new URL("../site/index.html",import.meta.url),"utf8");
+assert.match(index,/data-identity="emerald-night"/,"new installs must begin with the approved emerald identity");
+assert.match(identityBoot,/var id = "emerald-night"/,"identity boot must default to emerald night");
+assert.match(identityBoot,/stored === "ruby-night" && !intentionallySaved/,"old automatic ruby defaults must migrate without overriding an explicit choice");
+assert.match(identityApp,/ihsan_identity_choice_saved/,"manual identity selections must be remembered as intentional");
+assert.match(identityApp,/var order = \["emerald-night", "emerald-day", "ruby-night", "ruby-day"\]/,"emerald identities must be presented first");
+assert.match(index,/identity-boot\.js\?v=20261208-01/,"updated identity boot script must bypass stale browser cache");
+assert.match(index,/identity-app\.js\?v=20261208-01/,"updated identity app script must bypass stale browser cache");
+assert.match(index,/app\.js\?v=20261208-01/,"updated card print script must bypass stale browser cache");
+assert.match(index,/academy-editorial\.css\?v=20261208-04/,"updated academy editorial CSS must bypass stale browser cache");
 assert.match(app,/ط1 · فردية[\s\S]*ط2 · جماعية/,"manual follow-up must expose clearly numbered individual and group modes");
 assert.match(app,/async function effortIndividualPage/,"individual student follow-up workflow must exist");
 assert.match(app,/async function effortGroupPage/,"group daily follow-up workflow must exist");
