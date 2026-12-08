@@ -46,3 +46,16 @@ body:has(.auth-layout) #app [style*="url("],
 body:has(.auth-layout) footer [style*="background"] {
   background-image: none !important;
 }
+
+/* The welcome panel keeps its emerald surface, without decorative artwork. */
+body:has(.auth-layout) .welcome,
+body:has(.auth-layout) .welcome::before,
+body:has(.auth-layout) .welcome::after {
+  background-image: none !important;
+}
+
+body:has(.auth-layout) .welcome::before,
+body:has(.auth-layout) .welcome::after {
+  content: none !important;
+  display: none !important;
+}
