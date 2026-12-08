@@ -1,5 +1,6 @@
 name: Cloudflare free migration checks
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main, migration/cloudflare-student-platform]
     paths:
@@ -7,6 +8,7 @@ on:
       - "assets/**"
       - "index.html"
       - "manifest.json"
+      - ".github/workflows/cloudflare-free-check.yml"
   push:
     branches: ["migration/cloudflare-student-platform"]
     paths:
