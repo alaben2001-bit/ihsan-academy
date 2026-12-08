@@ -774,32 +774,22 @@ function navigationGroups(){
  const effortGroup=()=>makeGroup("الترتيب",["effort-ranking","leaderboard"]);
  if(S.user.role==="visitor"||(S.user.role==="student"&&!S.user.group_id))return [makeGroup("الرئيسية",["home"])];
  if(S.user.role==="student")return [
-  makeGroup("عالمي",["world","card"]),
-  makeGroup("رحلتي اليومية",["home","profile","tasks","quran","attendance","tests"]),
+  makeGroup("مهمة اليوم",["home","tasks","world"]),
+  makeGroup("رحلتي",["quran","assignments","hadith","competitions"]),
   makeGroup("إنجازاتي",["points","leaderboard","gradebook","guide"]),
-  makeGroup("محتوى الأكاديمية",["hadith","competitions","assignments"]),
-  makeGroup("التواصل والفرق",["teams","notifications","messages"])
+  makeGroup("ملفي",["profile","card","attendance","tests","teams","notifications","messages"])
  ].filter(g=>g.items.length);
  const manager=S.user.role==="admin"||S.user.role==="director";
  const sheikh=S.user.role==="teacher"||S.user.role==="admin";
  const senior=S.user.role==="supervisor"||S.user.role==="admin";
  const groups=[
-  makeGroup("الرئيسية",["home"]),
-  makeGroup("الطلاب",["students","cards","roster-bulk","join-requests"]),
-  makeGroup("المتابعة",["effort","quran","quran-achievement"]),
-  effortGroup(),
-  makeGroup("الإدارة والمؤسسة",["groups","teams","hierarchy"]),
-  makeGroup("النقاط والمتجر",["points"]),
-  makeGroup("التقارير والتنبيهات",["reports","notifications","messages","gradebook"]),
-  makeGroup("الواجبات والاختبارات",["assignments","tests","hadith","competitions"]),
-  // أداة تشخيص مقصودة للشيخ فقط؛ تظهر له في مكان واضح ولا تُضاف لأدوار أخرى.
-  makeGroup("أدوات الشيخ",["sheikh-check"])
+  makeGroup("المتابعة اليومية",["home","effort","effort-ranking","leaderboard"]),
+  makeGroup("الطلاب",["students","cards","roster-bulk","join-requests","teams"]),
+  makeGroup("القرآن",["quran","quran-achievement","assignments","tests","hadith","competitions"]),
+  makeGroup("الإدارة",["groups","points","reports","notifications","messages","gradebook","hierarchy","sheikh-check"])
  ];
  if(manager||sheikh||senior){
-  groups.push(makeGroup("أدوات الإدارة",["system-check","roadmap","audit","backup","teachers"].filter(id=>{
-   if(id==="system-check"||id==="roadmap"||id==="audit"||id==="backup"||id==="teachers")return S.user.role==="admin";
-   return true;
-  })));
+  groups[3].items.push(...items().filter(x=>["system-check","roadmap","audit","backup","teachers"].includes(x[0])&&S.user.role==="admin"));
  }
  return groups.filter(g=>g.items.length);
 }
@@ -1426,7 +1416,8 @@ async function pointsPage(v){
   const qp=(t)=>'<button class="btn secondary" type="button" data-quick-reason="'+t+'">'+t+'</button>';
   html+='<section class="card sheikh-panel" id="sheikh-panel"><h3>لوحة الشيخ — إجراءات بعد مسح البطاقة</h3><p class="muted small">منح النقاط المعتمدة، خصم الجزاء، وورد سريع للمكافآت الشائعة.</p>';
   html+='<div class="student-actions" id="quick-reasons">'+qp("ورد قراءة يومي منتظم")+qp("إتقان حفظ وتثبيت")+qp("حضور الحلقة")+qp("مراجعة ممتازة")+'</div>';
-  html+='<form id="penalty-form" class="form-grid" style="margin-top:10px"><label class="field">خصم جزاء (من رصيد النقاط)<input name="store_points" type="number" min="1" max="1000" required></label><label class="field">سبب الجزاء (5 أحرف على الأقل)<input name="reason" required minlength="5" maxlength="500" placeholder="مثال: غياب متكرر دون عذر"></label><button class="btn danger" type="submit">خصم الجزاء</button></form>';
+  html+='<form id="penalty-form" class="form-grid" style="margin-top:10px"><label class="field">خصم جزاء (من رصيد النقاط)<input name="store_points" type="number" min="1" max="1000" required></label><label class="field">سبب الجزاء (5 أحرف على الأقل)<input name="reason" required minlength="5" maxlength="500" placeholder="مثال: غياب متكرر دون عذر"></label><button class="btn danger" type="submit">خصم الجزاء</button></form>'
+   +'<div style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px"><h4>دورة النقاط الجديدة</h4><p class="muted small">احفظ أرصدة الدورة السابقة في PDF أولًا، ثم صفّر الأرصدة بأمرك لبدء دورة جديدة. التصفير حركة عكسية موثّقة في الدفتر؛ لا تُحذف أي حركة سابقة.</p><div class="student-actions"><button class="btn secondary" type="button" id="cycle-export-pdf">حفظ النقاط السابقة في PDF</button></div><form id="cycle-reset-form" class="form-grid" style="margin-top:10px"><label class="field wide">سبب التصفير (إلزامي)<input name="reason" required minlength="3" maxlength="500" placeholder="مثال: بدء دورة جديدة"></label><button class="btn danger" type="submit">تصفير والبدء من جديد</button></form></div>';
   html+='</section>';
  }
  html+='<section class="card"><h3>آخر الحركات</h3>'+(canManage?'<label class="field">سبب العكس قبل الضغط على «عكس»<input id="points-reverse-reason" maxlength="500" placeholder="مثال: تصحيح خطأ في تسجيل الحضور"></label>':"")+'<div class="list">'+(eventRows||'<p class="muted">لا توجد حركات نقاط بعد.</p>')+'</div></section>';
@@ -1614,6 +1605,21 @@ async function pointsPage(v){
    $("#penalty-form")?.addEventListener("submit",async e=>{
      e.preventDefault();const form=e.currentTarget,data=new FormData(form);
      try{await api("/penalties",{method:"POST",body:JSON.stringify({student_id:studentId,store_points:Number(data.get("store_points")||0),reason:data.get("reason")})});toast("تم خصم الجزاء من رصيد النقاط");await pointsPage(v)}catch(error){toast(error.message,true)}
+   });
+   $("#cycle-export-pdf")?.addEventListener("click",async()=>{
+     try{
+       const rows=await api("/points/balances");
+       const table='<table><thead><tr><th>الطالب</th><th>الفوج</th><th>نقاط الإنجاز</th><th>رصيد المتجر</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.group_name||"")+'</td><td>'+Number(r.achievement)+'</td><td>'+Number(r.store)+'</td></tr>').join("")+'</tbody></table>';
+       printReportWindow("أرصدة نقاط الدورة السابقة",table,"قبل التصفير · "+localDateISO(),{landscape:true});
+     }catch(error){toast(error.message,true)}
+   });
+   $("#cycle-reset-form")?.addEventListener("submit",async e=>{
+     e.preventDefault();const form=e.currentTarget,data=new FormData(form),reason=String(data.get("reason")||"").trim();
+     if(reason.length<3)return toast("اكتب سبب التصفير",true);
+     if(!(await uiConfirm("تصفير أرصدة جميع الطلاب وبدء دورة جديدة؟ ستبقى كل الحركات السابقة في الدفتر، وستُسجَّل حركة تصفير موثّقة باسمك وسببها.",{title:"تصفير دورة النقاط",tone:"danger",confirmLabel:"تصفير والبدء من جديد"})))return;
+     const button=form.querySelector('button[type="submit"]');button.disabled=true;
+     try{const result=await api("/points/reset-cycle",{method:"POST",body:JSON.stringify({reason,confirm:"RESET_CYCLE"})});toast("تم تصفير الدورة: صُفّرت أرصدة "+result.students_reset+" طالبًا");await pointsPage(v)}
+     catch(error){button.disabled=false;toast(error.message,true)}
    });
   }
  const storeForm=$("#store-item-form");
@@ -2849,8 +2855,8 @@ async function scanPage(v){
   const students=S.students.filter(st=>allowedGroupIds.has(String(st.group_id))).slice().sort((a,b)=>compareStudentNames(a.name,b.name));
   v.__scanStudents=students;
   const taskDefinitions=[
-    {id:"attendance",label:"الحضور",hint:"30 نقطة",symbol:"✓"},
-    {id:"hifz",label:"الحفظ",hint:"20 نقطة",symbol:"آ"}
+    {id:"attendance",label:"الحضور",hint:"5 نقاط",symbol:"✓"},
+    {id:"hifz",label:"الحفظ",hint:"حسب المقدار والجودة",symbol:"آ"}
   ];
   const selectedTaskIds=()=>String(taskType.value||"").split(",").filter(id=>["attendance","hifz"].includes(id));
   const taskLabel=()=>selectedTaskIds().map(id=>taskDefinitions.find(t=>t.id===id)?.label).filter(Boolean).join(" + ");
@@ -2860,7 +2866,7 @@ async function scanPage(v){
   v.innerHTML=head("المسح والمتابعة","")
     +'<section class="card scan-task-setup scan-task-studio"><input id="scan-task-type" type="hidden" value="'+esc(savedTask)+'">'
     +'<div class="scan-task-topline"><strong class="scan-task-kicker">اختر ما تريد تسجيله</strong><span class="scan-task-date-hint">اليوم</span></div>'
-    +'<div class="scan-task-controls"><button type="button" id="scan-task-toggle" class="scan-task-launcher" aria-expanded="false" aria-controls="scan-task-picker"><span class="scan-task-launcher-symbol" aria-hidden="true">✦</span><span class="scan-task-launcher-copy"><strong id="scan-task-launcher-title">اختر المهمة</strong><small id="scan-task-launcher-subtitle">الحضور 30 · الحفظ 20</small></span><span class="scan-task-launcher-arrow" aria-hidden="true">⌄</span></button>'
+    +'<div class="scan-task-controls"><button type="button" id="scan-task-toggle" class="scan-task-launcher" aria-expanded="false" aria-controls="scan-task-picker"><span class="scan-task-launcher-symbol" aria-hidden="true">✦</span><span class="scan-task-launcher-copy"><strong id="scan-task-launcher-title">اختر المهمة</strong><small id="scan-task-launcher-subtitle">الحضور 5 · الحفظ حسب المقدار والجودة</small></span><span class="scan-task-launcher-arrow" aria-hidden="true">⌄</span></button>'
     +'<input id="scan-task-date" type="hidden" value="'+localDateISO()+'"></div>'
     +'<div id="scan-task-picker" class="scan-task-picker is-open" aria-label="مهام المتابعة"><div class="scan-task-grid-inner"><div class="scan-task-grid scan-task-grid-two" role="group" aria-label="الحضور والحفظ">'+taskTiles+'</div></div></div>'
     +'<div class="scan-task-feedback"><span class="scan-task-feedback-dot" aria-hidden="true"></span><span id="scan-task-ready" role="status">اختر مهمة لفتح المسح.</span></div></section>'
@@ -2892,10 +2898,10 @@ async function scanPage(v){
     const selected=ids.map(id=>taskDefinitions.find(t=>t.id===id)).filter(Boolean);
     const label=selected.map(t=>t.label).join(" + ");
     v.querySelector("#scan-task-launcher-title").textContent=label||"اختر مهمة المتابعة";
-    v.querySelector("#scan-task-launcher-subtitle").textContent=selected.length===2?"الحضور والحفظ · 50 نقطة":selected.length===1?(selected[0].id==="attendance"?"30 نقطة":"20 نقطة"):"اختر مهمة";
+    v.querySelector("#scan-task-launcher-subtitle").textContent=selected.length===2?"الحضور 5 · الحفظ حسب المقدار والجودة":selected.length===1?(selected[0].id==="attendance"?"5 نقاط":"حسب المقدار والجودة"):"اختر مهمة";
     toggle.classList.toggle("has-selection",selected.length>0);
     const activityReady=true;
-    ready.textContent=!selected.length?"اختر مهمة":selected.length===2?"جاهز · 50 نقطة":selected[0].id==="attendance"?"جاهز · 30 نقطة":"جاهز · 20 نقطة";
+    ready.textContent=!selected.length?"اختر مهمة":selected.length===2?"جاهز · حضور وحفظ":selected[0].id==="attendance"?"جاهز · 5 نقاط حضور":"جاهز · حدد المقدار والجودة بعد اختيار الطالب";
     ready.parentElement.classList.toggle("is-ready",Boolean(selected.length&&activityReady));
     startButton.disabled=!(selected.length&&taskDate.value&&activityReady);
     v.querySelectorAll("[data-scan-task]").forEach(button=>{const active=ids.includes(button.dataset.scanTask);button.classList.toggle("is-selected",active);button.setAttribute("aria-pressed",String(active))});
@@ -2977,14 +2983,12 @@ async function handleScannedText(v,raw){
     S.scanGroupId=String(rosterStudent.group_id||"");
     S.scanStudentId=String(rosterStudent.id);
     const attendanceResult=results.find((_,i)=>tasks[i]==="attendance");
-    const hifzResult=results.find((_,i)=>tasks[i]==="hifz");
     const name=String(rosterStudent.name||student.name||"طالب");
     if((kind==="add_points"||kind==="login")&&tasks.length>1){
-      const a=attendanceResult?.attendance_awards?.length?"30 نقطة حضور":"الحضور مسجل اليوم";
-      const h=hifzResult?.hifz_awards?.some(x=>x.status==="awarded")?"20 نقطة حفظ":"مكافأة الحفظ مسجلة اليوم";
-      toast(name+" — "+a+" + "+h);
-    }else if((kind==="add_points"||kind==="login")&&tasks[0]==="attendance")toast("حضور "+name+" — "+(result.attendance_awards?.length?"30 نقطة، ولا تتكرر اليوم":"تم تسجيل الحضور مسبقًا اليوم."));
-    else if((kind==="add_points"||kind==="login")&&tasks[0]==="hifz")toast("حفظ "+name+" — "+(result.hifz_awards?.some(x=>x.status==="awarded")?"20 نقطة":"مكافأة الحفظ مسجلة اليوم."));
+      const a=attendanceResult?.attendance_awards?.length?"5 نقاط حضور":"الحضور مسجل اليوم";
+      toast(name+" — "+a+" · حدد الحفظ أسفله (المقدار والجودة)");
+    }else if((kind==="add_points"||kind==="login")&&tasks[0]==="attendance")toast("حضور "+name+" — "+(result.attendance_awards?.length?"5 نقاط، ولا تتكرر اليوم":"تم تسجيل الحضور مسبقًا اليوم."));
+    else if((kind==="add_points"||kind==="login")&&tasks[0]==="hifz")toast("حفظ "+name+" — حدد المقدار والجودة أسفله لتُعتمد النقاط.");
     else toast("تم ربط البطاقة بالطالب: "+name+" · "+({add_points:"رمز إضافة النقاط",profile:"رمز الملف الشخصي",login:"رمز الدخول"}[kind]||"بطاقة"));
     renderScanPanel(v,String(rosterStudent.id));
   }catch(error){toast(error.message||"تعذر استخدام البطاقة",true)}
@@ -3026,13 +3030,19 @@ async function renderScanPanel(v,studentId){
     :'<div class="notice">لم يشترك هذا الطالب في مسار القرآن بعد؛ يبدأ من «عالمي» داخل حسابه.</div>';
   const thabitUnitFor=a=>({0.125:"ثمن حزب",0.25:"ربع حزب",0.375:"ثلاثة أثمان حزب",0.5:"نصف حزب",1:"حزب"}[String(Number(a))]||"حزب");
   const wardUnitFor=a=>({1:"حزب",2:"حزبان",4:"أربعة أحزاب"}[String(Number(a))]||"حزب");
-  const quranQuick=(kind,label,defAmount,units,defReps,defUnit)=>{
+  const quranQuick=(kind,label,defAmount,units,defReps,defUnit,defaultQuality)=>{
     if(!info)return "";
     const logged=logs[kind];
-    if(logged)return '<div class="scan-quran-row is-done"><div><strong>'+esc(label)+'</strong><small>تم اليوم: '+esc(quranFmtAmount(logged.amount,logged.unit))+(Number(logged.repetitions)?" · "+Number(logged.repetitions)+" تكرارًا":"")+'</small></div><span class="pill">مُسجَّل</span></div>';
-    return '<form class="scan-quran-row" data-scan-quran="'+kind+'"><div class="scan-quran-head"><strong>'+esc(label)+'</strong><button class="btn secondary sm" type="submit">تسجيل الإنجاز</button></div><div class="scan-quran-fields"><label class="field">المقدار<input type="number" step="0.01" min="0" max="1000" name="amount" required value="'+esc(String(defAmount??""))+'"></label><label class="field">الوحدة<select name="unit">'+units.map(u=>'<option '+(u===defUnit?"selected":"")+'>'+u+'</option>').join("")+'</select></label>'+(kind==="hifz"?'':'<label class="field">التكرار<input type="number" min="0" max="100" name="repetitions" value="'+Number(defReps||0)+'"></label>')+'</div><label class="field">ملاحظات<input name="notes" maxlength="600" placeholder="اختياري — مثل موضع يحتاج تثبيتًا"></label></form>';
+    if(logged)return '<div class="scan-quran-row is-done"><div><strong>'+esc(label)+'</strong><small>تم اليوم: '+esc(quranFmtAmount(logged.amount,logged.unit))+(logged.quality?' · '+esc((QURAN_HIFZ_QUALITY_UI[logged.quality]||{}).label||QURAN_THABIT_QUALITY_UI[logged.quality]||""):"")+(Number(logged.repetitions)?" · "+Number(logged.repetitions)+" تكرارًا":"")+'</small></div><span class="pill">مُسجَّل</span></div>';
+    const qualityField=kind==="hifz"
+      ?'<label class="field">الجودة<select name="quality">'+Object.entries(QURAN_HIFZ_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(id===(defaultQuality||"ordinary")?"selected":"")+'>'+esc(q.label+" · "+q.points)+'</option>').join("")+'</select></label>'
+      :kind==="thabit"
+        ?'<label class="field">الجودة<select name="quality">'+Object.entries(QURAN_THABIT_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(id===(defaultQuality||"good")?"selected":"")+'>'+esc(q)+'</option>').join("")+'</select></label>'
+        :"";
+    const preview=kind==="hifz"?5:kind==="ward"?10:5;
+    return '<form class="scan-quran-row" data-scan-quran="'+kind+'" data-scan-quran-preview="'+preview+'"><div class="scan-quran-head"><strong>'+esc(label)+'</strong><button class="btn secondary sm" type="submit">تسجيل الإنجاز</button></div><div class="scan-quran-fields"><label class="field">المقدار<input type="number" step="0.01" min="0" max="1000" name="amount" required value="'+esc(String(defAmount??""))+'"></label><label class="field">الوحدة<select name="unit">'+units.map(u=>'<option '+(u===defUnit?"selected":"")+'>'+u+'</option>').join("")+'</select></label>'+qualityField+(kind==="ward"?'':'<label class="field">التكرار<input type="number" min="0" max="100" name="repetitions" value="'+Number(defReps||0)+'"></label>')+'</div><label class="field">ملاحظات<input name="notes" maxlength="600" placeholder="اختياري — مثل موضع يحتاج تثبيتًا"></label><p class="muted small quran-points-preview" data-quran-points-preview>النقاط التقديرية: '+preview+'</p></form>';
   };
-  const activityButtons=[["fajr","الفجر · 30"],["shuruq","الشروق · 20"],["maghrib","المغرب · 10"],["hizb","قراءة حزب · 10"],["hifz_no_errors","حفظ ثمن بلا أخطاء · 20"],["hifz_tajweed","حفظ ثمن بالتجويد · 20"],["poetry","أربعة أبيات · 5"],["support","دعم الآخرين · +30%"]].filter(([a])=>!S.scanActivity||a===S.scanActivity).map(([a,l])=>'<button type="button" class="btn" data-scan-activity="'+a+'">'+esc(S.scanActivity?"اعتماد: "+l:l)+'</button>').join("");
+  const activityButtons=[["fajr","الفجر · 30"],["shuruq","الشروق · 20"],["maghrib","المغرب · 10"],["hizb","قراءة حزب · 10"],["hifz_no_errors","حفظ ثمن بلا أخطاء · 30"],["hifz_tajweed","حفظ ثمن بالتجويد · 25"],["poetry","أربعة أبيات · 5"],["support","دعم الآخرين · +30%"],["monthly_hifz","اختبار الحفظ الشهري"],["monthly_thabit","اختبار التثبيت الشهري"],["monthly_ward","اختبار الورد الشهري"]].filter(([a])=>!S.scanActivity||a===S.scanActivity).map(([a,l])=>'<button type="button" class="btn" data-scan-activity="'+a+'">'+esc(S.scanActivity?"اعتماد: "+l:l)+'</button>').join("");
   const attButtons=[["present","حاضر"],["late","متأخر"],["absent","غائب"],["excused","بعذر"]].map(([st,l])=>'<button type="button" class="btn secondary" data-scan-att="'+st+'">'+esc(l)+'</button>').join("");
   const studentRow=(S.students||[]).find(st=>String(st.id)===String(studentId));
   const recipientUserId=studentRow?.user_id||"";
@@ -3058,7 +3068,7 @@ async function renderScanPanel(v,studentId){
    +'<div class="stats"><div class="stat"><small>رصيد النقاط الموحد</small><strong>'+Number(t.balance??t.achievement??0)+'</strong></div></div>'
    +'<h4>خطته المعتمدة</h4>'+planChips
    +'<h4>تسجيل الحضور اليوم</h4><div class="student-actions" id="scan-attendance-buttons">'+attButtons+'</div>'
-   +'<h4>تسجيل إنجاز اليوم (حفظ / تثبيت / ورد)</h4><div class="scan-quran-grid">'+quranQuick("hifz","الحفظ الجديد","",Array.from(new Set([info&&info.hifz_unit,"صفحة","سطر","آية","وجه"].filter(Boolean))),0,info?(info.hifz_unit||"صفحة"):"صفحة")+quranQuick("thabit","التثبيت",info?info.thabit_amount:"",["حزب","نصف حزب","ثلاثة أثمان حزب","ربع حزب","ثمن حزب"],15,info?thabitUnitFor(info.thabit_amount):"ربع حزب")+quranQuick("ward","الورد اليومي",info?info.ward_ahzab:"",["حزب","حزبان","أربعة أحزاب"],0,info?wardUnitFor(info.ward_ahzab):"حزب")+'</div>'
+   +'<h4>تسجيل إنجاز اليوم (حفظ / تثبيت / ورد)</h4><div class="scan-quran-grid">'+quranQuick("hifz","الحفظ الجديد","",Array.from(new Set([info&&info.hifz_unit,"ثمن حزب","وجه","صفحة","سطر","آية"].filter(Boolean))),0,info?(info.hifz_unit||"صفحة"):"صفحة","ordinary")+quranQuick("thabit","التثبيت",info?info.thabit_amount:"",["حزب","نصف حزب","ثلاثة أثمان حزب","ربع حزب","ثمن حزب"],15,info?thabitUnitFor(info.thabit_amount):"ربع حزب","good")+quranQuick("ward","الورد اليومي",info?info.ward_ahzab:"",["حزب","حزبان","أربعة أحزاب"],0,info?wardUnitFor(info.ward_ahzab):"حزب")+'</div>'
    +'<h4>المهام اليومية الأخرى</h4><form id="scan-daily-effort" class="scan-daily-effort"><div class="scan-daily-effort-grid">'+EFFORT_TASKS.filter(([key])=>!["thabit","wird"].includes(key)).map(([key,label])=>'<label class="field">'+esc(label)+'<select data-scan-effort-task="'+key+'">'+effortStatusOptions(dailyEffortByTask[key])+'</select></label>').join("")+'</div><button class="btn" type="submit">حفظ المهام اليومية</button></form>'
    +(canGrantPoints&&pointsTaskSelected?'<h4>منح النقاط</h4><p class="muted small">اختر النشاط الذي أنجزه الطالب، أو أدخل النقاط يدويًا. لا تُضاف النقاط بمجرد المسح؛ تُحفظ بعد اعتماد النشاط بنجاح.</p><div class="student-actions" id="scan-activity-buttons">'+activityButtons+'</div><div id="scan-activity-result" class="muted small" aria-live="polite"></div><form id="scan-manual-award" class="form-grid"><label class="field">عدد النقاط<input type="number" name="points" min="1" max="1000" value="10" required></label><label class="field full">سبب المنح<input name="reason" required minlength="3" maxlength="500" placeholder="مثال: حفظ ثمن دون أخطاء"></label><button class="btn" type="submit">اعتماد النقاط</button></form>':'<div class="notice">'+(canGrantPoints?'اختر «إنجاز ونقاط» في نوع المهمة قبل المسح لإظهار أدوات منح النقاط.':'منح النقاط غير متاح لهذا الدور.')+'</div>')+adminPointTools
    +assignTaskMarkup
@@ -3086,14 +3096,24 @@ async function renderScanPanel(v,studentId){
       toast("تم تسجيل الحضور: "+label);await refresh()}
     catch(error){btn.disabled=false;toast(error.message,true)}
   });
-  host.querySelectorAll("[data-scan-quran]").forEach(form=>form.onsubmit=async event=>{
-    event.preventDefault();
-    const kind=form.dataset.scanQuran,button=form.querySelector('button[type="submit"]'),data=new FormData(form);
-    button.disabled=true;
-    try{const result=await api("/quran/daily",{method:"POST",body:JSON.stringify({student_id:studentId,kind,amount:Number(data.get("amount")),unit:data.get("unit"),repetitions:Number(data.get("repetitions")||0),notes:data.get("notes")||""})});
-      const awarded=(result.awards||[]).find(a=>a.status==="awarded"&&a.kind==="achievement")?.points||0;
-      toast("تم تسجيل "+({hifz:"الحفظ الجديد",thabit:"التثبيت",ward:"الورد"}[kind]||"الإنجاز")+(awarded?" — أُضيفت "+awarded+" نقطة":""));await refresh()}
-    catch(error){button.disabled=false;toast(error.message,true)}
+  host.querySelectorAll("[data-scan-quran]").forEach(form=>{
+    const paintPreview=()=>{
+      const kind=form.dataset.scanQuran,data=new FormData(form),target=form.querySelector("[data-quran-points-preview]");
+      if(!target)return;
+      const points=quranComputedPointsUI(kind,Number(data.get("amount")||0),data.get("unit"),data.get("quality")||"");
+      target.textContent="النقاط التقديرية: "+points;
+    };
+    form.addEventListener("input",paintPreview);form.addEventListener("change",paintPreview);paintPreview();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const kind=form.dataset.scanQuran,button=form.querySelector('button[type="submit"]'),data=new FormData(form);
+      if(kind==="hifz"&&!data.get("quality")){toast("اختر جودة الحفظ: بلا أخطاء، بالتجويد، أو عادي",true);return}
+      button.disabled=true;
+      try{const result=await api("/quran/daily",{method:"POST",body:JSON.stringify({student_id:studentId,kind,amount:Number(data.get("amount")),unit:data.get("unit"),quality:data.get("quality")||"",repetitions:Number(data.get("repetitions")||0),notes:data.get("notes")||""})});
+        const awarded=(result.awards||[]).find(a=>a.status==="awarded"&&a.kind==="achievement")?.points||Number(result.points_preview||0);
+        toast("تم تسجيل "+({hifz:"الحفظ الجديد",thabit:"التثبيت",ward:"الورد"}[kind]||"الإنجاز")+(awarded?" — أُضيفت "+awarded+" نقطة":""));await refresh()}
+      catch(error){button.disabled=false;toast(error.message,true)}
+    };
   });
   host.querySelectorAll("[data-scan-activity]").forEach(btn=>btn.onclick=async()=>{
     const activity=btn.dataset.scanActivity,resultHost=host.querySelector("#scan-activity-result");
@@ -3101,6 +3121,7 @@ async function renderScanPanel(v,studentId){
     try{
       const payload={student_id:studentId,activity,date:todayIso};
       if(activity==="support"){const raw=await uiPrompt("كم نقطة للإنجاز الذي قدّم فيه الطالب دعمًا؟",{title:"نقاط إنجاز الدعم",inputMode:"numeric",placeholder:"1 - 1000",confirmLabel:"متابعة"});if(raw===null){btn.disabled=false;return}const base=Number(raw);if(!Number.isInteger(base)||base<1||base>1000)throw new Error("أدخل عدد نقاط صحيحًا بين 1 و1000");payload.base_points=base;}
+      if(activity&&activity.startsWith("monthly_")){const raw=await uiPrompt("درجة الاختبار الشهري من 100 (نجاح 20 نقطة، امتياز 90 فأكثر 30 نقطة):",{title:"درجة الاختبار الشهري",inputMode:"numeric",placeholder:"0 - 100",confirmLabel:"اعتماد النقاط"});if(raw===null){btn.disabled=false;return}const grade=Number(raw);if(!Number.isInteger(grade)||grade<0||grade>100)throw new Error("أدخل درجة صحيحة بين 0 و100");payload.grade_percent=grade;}
       if(activity==="poetry")payload.request_id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2);
       const result=await api("/points/activity",{method:"POST",body:JSON.stringify(payload)});
       const first=(result.awards||[]).find(a=>a.kind==="achievement")||result.awards?.[0];const parts=first?[first.status==="awarded"?"+"+first.points+" نقطة":first.status==="duplicate"?"مكررة اليوم (لم تُمنح مرتين)":"بلغ الحد اليومي"]:["لا توجد قاعدة نقاط نشطة لهذا النشاط"];
@@ -3402,7 +3423,7 @@ async function refreshTodayGroup(v,groupId){
 }
 function wireTodayBoard(v){
  v.querySelectorAll("[data-today-go]").forEach(btn=>btn.onclick=()=>go(btn.dataset.todayGo));
- v.querySelectorAll("[data-today-scan]").forEach(btn=>btn.onclick=()=>{safeStore.setSession("ihsan_followup_view","manual");go("effort")});
+ v.querySelectorAll("[data-today-scan]").forEach(btn=>btn.onclick=()=>{safeStore.setSession("ihsan_followup_view","automatic");go("effort")});
  v.querySelectorAll("[data-today-search]").forEach(btn=>btn.onclick=()=>{const input=$("#nav-search");input?.focus();input?.select?.();window.scrollTo({top:0,behavior:"smooth"})});
  v.querySelectorAll("[data-today-student]").forEach(btn=>btn.onclick=()=>openStudentProfileDeep(btn.dataset.todayStudent));
  v.querySelectorAll("[data-today-group]").forEach(select=>select.onchange=()=>{safeStore.setSession("ihsan_today_group",select.value);refreshTodayGroup(v,select.value)});
@@ -3564,9 +3585,9 @@ async function teachers(v){
  const isAdmin=S.user.role==="admin";
  if(!isAdmin){v.innerHTML=head("المعلمون","هذه الصفحة مخصصة لإدارة حسابات المعلمين.");return}
  v.innerHTML=head("المعلمون","إنشاء حسابات المعلمين وإدارة هويات الدخول.")+
- '<section class="card"><h3>إضافة معلم</h3><form id="tform" class="form-grid"><div>'+field("الاسم الكامل","name")+'</div><div>'+field("اسم الدخول (اختياري؛ يُستعمل الاسم إن تُرك فارغًا)","username")+'</div><div class="wide"><button class="btn">إنشاء حساب المعلم</button></div></form><p class="muted small">لا يلزم بريد إلكتروني. كلمة المرور الأولية 12345678، ويجب تغييرها فور أول دخول.</p></section>'+
+ '<section class="card"><h3>إضافة معلم</h3><form id="tform" class="form-grid"><div>'+field("الاسم الكامل","name")+'</div><div>'+field("اسم الدخول (اختياري؛ يُستعمل الاسم إن تُرك فارغًا)","username")+'</div><div class="wide"><button class="btn">إنشاء حساب المعلم</button></div></form><p class="muted small">لا يلزم بريد إلكتروني. تُولَّد كلمة مرور مؤقتة عشوائية لكل حساب وتُعرض مرة واحدة بعد الإنشاء، ويجب تغييرها فور أول دخول.</p></section>'+
  '<section class="card"><h3>حسابات المعلمين</h3><div class="list">'+(S.teachers.length?S.teachers.map(t=>'<div class="list-row"><div><strong>'+esc(honorificDisplayName(t.name,"teacher"))+'</strong><small>اسم الدخول: '+esc(t.username||"غير متاح")+'</small></div><button class="btn secondary" type="button" data-reset-teacher-password="'+esc(t.id)+'">إعادة كلمة المرور</button><button class="btn danger" type="button" data-delete-teacher="'+esc(t.id)+'">تعطيل الحساب</button></div>').join(""):'<div class="empty">لا توجد حسابات معلمين بعد.</div>')+'</div><p class="muted small">تعطيل الحساب يمنع الدخول ويحفظ كل السجلات؛ لا يُحذف شيء. إن كان المعلم مسؤولًا عن فوج نشط، أعد تعيين الفوج أولًا.</p></section>';
- $("#tform")?.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),button=e.currentTarget.querySelector('button[type="submit"],button:not([type])');if(button)button.disabled=true;try{const created=await api("/teachers",{method:"POST",body:JSON.stringify({name:f.get("name"),username:f.get("username")})});toast("تم إنشاء حساب المعلم. كلمة المرور المؤقتة: "+(created.temporary_password||"12345678")+" — يجب تغييرها عند أول دخول.");await load();shell();await page()}catch(err){toast(err.message,true);if(button)button.disabled=false}});
+ $("#tform")?.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),button=e.currentTarget.querySelector('button[type="submit"],button:not([type])');if(button)button.disabled=true;try{const created=await api("/teachers",{method:"POST",body:JSON.stringify({name:f.get("name"),username:f.get("username")})});toast("تم إنشاء حساب المعلم. كلمة المرور المؤقتة: "+(created.temporary_password||"—")+" — احتفظ بها؛ ستُطلب مرة واحدة فقط ويجب تغييرها عند أول دخول.");await load();shell();await page()}catch(err){toast(err.message,true);if(button)button.disabled=false}});
  v.querySelectorAll("[data-reset-teacher-password]").forEach(button=>button.onclick=async()=>{const teacher=S.teachers.find(item=>item.id===button.dataset.resetTeacherPassword);if(!teacher)return;const values=await uiForm({title:"إعادة كلمة مرور المعلم",message:"ستُلغى جلسات المعلم الحالية ويُطلب منه تغيير كلمة المرور عند أول دخول. أرسل الكلمة المؤقتة على قناة خاصة.",tone:"warning",confirmLabel:"إعادة التعيين",fields:[{name:"password",label:"كلمة المرور المؤقتة الجديدة (8 أحرف على الأقل)",type:"password",required:true,minLength:8,autocomplete:"new-password"},{name:"confirmation",label:"أعد كتابة كلمة المرور المؤقتة",type:"password",required:true,minLength:8,autocomplete:"new-password"}],validate:values=>values.password!==values.confirmation?"كلمتا المرور غير متطابقتين":""});if(!values)return;const password=values.password;setBusy(button,true,"جار إعادة التعيين…");try{await api("/teachers/"+encodeURIComponent(teacher.id),{method:"PATCH",body:JSON.stringify({name:teacher.name,username:teacher.username,password})});toast("تمت إعادة تعيين كلمة مرور المعلم؛ أرسلها له على قناة خاصة");await load();shell();await page()}catch(error){toast(error.message||"تعذرت إعادة التعيين",true);setBusy(button,false)}});
 v.querySelectorAll("[data-delete-teacher]").forEach(button=>button.onclick=async()=>{
   const teacher=S.teachers.find(item=>item.id===button.dataset.deleteTeacher);
@@ -3642,7 +3663,7 @@ function students(v){
 const bulkAccountCandidates=()=>S.students.filter(s=>!s.user_id&&s.group_id&&S.groups.some(g=>g.id===s.group_id)).map(s=>s.id);
 
 const groupName=id=>(S.groups.find(g=>g.id===id)||{}).name||"بلا فوج";
-v.innerHTML=head("الطلاب","اختر الفوج لعرض طلابه منفصلين. الحسابات المرتبطة مسبقًا تبقى كما هي.")+(S.groups.length?'<div class="card"><details class="student-create-details"><summary class="btn" aria-controls="sform">إنشاء حساب طالب</summary><div class="student-create-body"><p class="muted small">أدخل اسم الطالب والفوج. كلمة المرور الأولية الموحدة 12345678، ويجب تغييرها عند أول دخول.</p><form id="sform" class="form-grid"><div>'+field("اسم الطالب الكامل","name")+'</div><label class="field">الفوج<select name="group_id" required><option value="">اختر الفوج</option>'+assignedGroups().map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><div class="wide"><button class="btn" type="submit">إنشاء حساب الطالب</button></div></form></div></details></div>':'<div class="notice">أنشئ فوجًا أولًا، ثم أضف الطلاب إليه.</div>')+'<div class="card"><div class="stats roster-account-stats"><div class="stat"><small>ملفات الطلاب</small><strong id="roster-total">0</strong></div><div class="stat"><small>لديهم حساب دخول</small><strong id="roster-linked">0</strong></div><div class="stat"><small>بحاجة إلى حساب</small><strong id="roster-missing">0</strong></div></div><div class="roster-filters"><label class="field">البحث عن طالب<input id="student-name-search" type="search" placeholder="اكتب الاسم أو اللقب..." autocomplete="off"></label><label class="field">المدرسة<select id="student-school-filter"><option value="all">كل المدارس</option>'+S.schools.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar")).map(school=>'<option value="'+esc(school.id)+'">'+esc(school.name)+'</option>').join("")+'</select></label><label class="field">فرز القائمة حسب الفوج<select id="student-group-filter"><option value="all">كل الأفواج — عرض منفصل</option>'+assignedGroups().slice().sort((a,b)=>a.name.localeCompare(b.name,"ar")).map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><label class="field">حالة الحساب<select id="student-login-filter"><option value="all">كل الطلاب</option><option value="missing">بلا حساب دخول</option><option value="linked">لديهم حساب دخول</option></select></label></div>'+(S.user.role==="admin"?'<div class="roster-actions"><button id="bulk-onboard-students" class="btn" type="button" '+(bulkAccountCandidates().length?'':'disabled')+'>تجهيز حسابات الطلاب ('+bulkAccountCandidates().length+')</button><p class="muted small">إجراء للمدير لتجهيز كل طالب نشط ضمن فوج ولا يملك حسابًا. كلمة المرور الأولية موحدة 12345678 ويجب تغييرها عند أول دخول. يُربط الحساب السابق غير المرتبط فقط إذا كان تطابق الاسم فريدًا من الطرفين؛ الأسماء الملتبسة تُترك للمراجعة ولا تُنشأ لها حسابات مكررة.</p></div>':'')+'<p class="muted small">تُنشأ الحسابات للطلاب الذين لا يملكون دخولًا ضمن الأفواج النشطة. الحسابات المرتبطة مسبقًا لا تُعاد كلمة مرورها ولا تُمس سجلات الطلاب.</p></div><div id="bulk-onboarding-results" aria-live="polite"></div><div id="students-roster"></div>';
+v.innerHTML=head("الطلاب","اختر الفوج لعرض طلابه منفصلين. الحسابات المرتبطة مسبقًا تبقى كما هي.")+(S.groups.length?'<div class="card"><details class="student-create-details"><summary class="btn" aria-controls="sform">إنشاء حساب طالب</summary><div class="student-create-body"><p class="muted small">أدخل اسم الطالب والفوج. تُولَّد كلمة مرور مؤقتة عشوائية وتُعرض مرة واحدة بعد الإنشاء، ويجب تغييرها عند أول دخول.</p><form id="sform" class="form-grid"><div>'+field("اسم الطالب الكامل","name")+'</div><label class="field">الفوج<select name="group_id" required><option value="">اختر الفوج</option>'+assignedGroups().map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><div class="wide"><button class="btn" type="submit">إنشاء حساب الطالب</button></div></form></div></details></div>':'<div class="notice">أنشئ فوجًا أولًا، ثم أضف الطلاب إليه.</div>')+'<div class="card"><div class="stats roster-account-stats"><div class="stat"><small>ملفات الطلاب</small><strong id="roster-total">0</strong></div><div class="stat"><small>لديهم حساب دخول</small><strong id="roster-linked">0</strong></div><div class="stat"><small>بحاجة إلى حساب</small><strong id="roster-missing">0</strong></div></div><div class="roster-filters"><label class="field">البحث عن طالب<input id="student-name-search" type="search" placeholder="اكتب الاسم أو اللقب..." autocomplete="off"></label><label class="field">المدرسة<select id="student-school-filter"><option value="all">كل المدارس</option>'+S.schools.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar")).map(school=>'<option value="'+esc(school.id)+'">'+esc(school.name)+'</option>').join("")+'</select></label><label class="field">فرز القائمة حسب الفوج<select id="student-group-filter"><option value="all">كل الأفواج — عرض منفصل</option>'+assignedGroups().slice().sort((a,b)=>a.name.localeCompare(b.name,"ar")).map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><label class="field">حالة الحساب<select id="student-login-filter"><option value="all">كل الطلاب</option><option value="missing">بلا حساب دخول</option><option value="linked">لديهم حساب دخول</option></select></label></div>'+(S.user.role==="admin"?'<div class="roster-actions"><button id="bulk-onboard-students" class="btn" type="button" '+(bulkAccountCandidates().length?'':'disabled')+'>تجهيز حسابات الطلاب ('+bulkAccountCandidates().length+')</button><p class="muted small">إجراء للمدير لتجهيز كل طالب نشط ضمن فوج ولا يملك حسابًا. تُولَّد كلمة مرور مؤقتة عشوائية لكل طالب وتُعرض مرة واحدة في جدول النتائج، ويجب تغييرها عند أول دخول. يُربط الحساب السابق غير المرتبط فقط إذا كان تطابق الاسم فريدًا من الطرفين؛ الأسماء الملتبسة تُترك للمراجعة ولا تُنشأ لها حسابات مكررة.</p></div>':'')+'<p class="muted small">تُنشأ الحسابات للطلاب الذين لا يملكون دخولًا ضمن الأفواج النشطة. الحسابات المرتبطة مسبقًا لا تُعاد كلمة مرورها ولا تُمس سجلات الطلاب.</p></div><div id="bulk-onboarding-results" aria-live="polite"></div><div id="students-roster"></div>';
 if(S.user.role==="admin")api("/admin/students/bulk-onboarding/status").then(status=>{if(status.completed)document.querySelector(".roster-actions")?.remove()}).catch(()=>{});
 const host=$("#students-roster");
 v.querySelector(".section-head")?.insertAdjacentHTML("afterend",'<nav class="hub-cards student-hub" aria-label="أقسام الطلاب"><button type="button" class="hub-card" data-student-target=".student-create-details"><span class="hub-card-icon">＋</span><strong>إنشاء حساب طالب</strong><small>إضافة حساب وربطه بالفوج</small></button><button type="button" class="hub-card" data-student-target="#student-name-search"><span class="hub-card-icon">⌕</span><strong>البحث عن طالب</strong><small>اكتب الاسم للوصول إلى ملف الطالب</small></button><button type="button" class="hub-card" data-student-target="#students-roster"><span class="hub-card-icon">♙</span><strong>الطلاب</strong><small>عرض القوائم حسب الأفواج</small></button></nav>');
@@ -3677,7 +3698,7 @@ if(ungrouped.length)html+='<section class="card"><h3>طلاب بلا فوج ('+u
 }
 host.innerHTML=html||'<div class="empty">لا توجد أفواج لعرضها.</div>';
 host.querySelectorAll("[data-profile-student]").forEach(b=>b.onclick=()=>{const id=b.dataset.profileStudent;try{history.pushState({ihsanMode:"school",ihsanTab:"students",ihsanSubView:"student-profile",studentId:id},"",location.pathname+"#student-"+encodeURIComponent(id))}catch{}studentProfile(v,id)});
-host.querySelectorAll("[data-create-student-account]").forEach(b=>b.onclick=async()=>{const student=S.students.find(x=>x.id===b.dataset.createStudentAccount);if(!student)return;const username=await uiPrompt("اسم الدخول للطالب (الاسم الكامل افتراضيًا):",{title:"إنشاء حساب الطالب",value:student.name,required:true,confirmLabel:"إنشاء الحساب"});if(username===null||!username.trim())return;try{const result=await api("/students/"+encodeURIComponent(student.id)+"/account",{method:"POST",body:JSON.stringify({username:username.trim()})});toast("أُنشئ حساب الطالب. اسم الدخول: "+result.username+"؛ كلمة المرور الأولية 12345678 ويجب تغييرها عند أول دخول.");await load();shell();page()}catch(x){toast(x.message,true)}});
+host.querySelectorAll("[data-create-student-account]").forEach(b=>b.onclick=async()=>{const student=S.students.find(x=>x.id===b.dataset.createStudentAccount);if(!student)return;const username=await uiPrompt("اسم الدخول للطالب (الاسم الكامل افتراضيًا):",{title:"إنشاء حساب الطالب",value:student.name,required:true,confirmLabel:"إنشاء الحساب"});if(username===null||!username.trim())return;try{const result=await api("/students/"+encodeURIComponent(student.id)+"/account",{method:"POST",body:JSON.stringify({username:username.trim()})});toast("أُنشئ حساب الطالب. اسم الدخول: "+result.username+"؛ كلمة المرور المؤقتة: "+(result.initial_password||"—")+" — احتفظ بها؛ يجب تغييرها عند أول دخول.");await load();shell();page()}catch(x){toast(x.message,true)}});
 host.querySelectorAll("[data-save-move]").forEach(b=>b.onclick=async()=>{const id=b.dataset.saveMove,select=host.querySelector('[data-move-student="'+id+'"]');if(!select||!select.value)return toast("اختر الفوج الجديد",true);const student=S.students.find(x=>x.id===id);if(!student||student.group_id===select.value)return toast("اختر فوجًا مختلفًا",true);if(!(await uiConfirm("نقل "+student.name+" إلى الفوج المحدد؟ سيبقى سجل الحفظ والحضور السابق محفوظًا.",{title:"نقل الطالب",tone:"warning",confirmLabel:"نقل"})))return;try{await api("/students/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({group_id:select.value})});toast("تم نقل الطالب مع الاحتفاظ بسجله");await load();shell();page()}catch(x){toast(x.message,true)}});
 host.querySelectorAll("[data-edit-student]").forEach(b=>b.onclick=async()=>{const s=S.students.find(x=>x.id===b.dataset.editStudent);if(!s)return;const values=await uiForm({title:"تعديل حساب الطالب",message:"اترك كلمة المرور فارغة للإبقاء على الحالية.",confirmLabel:"حفظ التعديلات",fields:[{name:"name",label:"اسم الطالب الكامل",value:s.name,required:true},{name:"username",label:"اسم الدخول",value:s.username||s.name,required:true},{name:"password",label:"كلمة مرور جديدة (اتركها فارغة للإبقاء على الحالية)",type:"password",autocomplete:"new-password"}]});if(!values)return;const {name,username,password}=values;try{const scrollY=window.scrollY;await api("/students/"+encodeURIComponent(s.id),{method:"PATCH",body:JSON.stringify({name,username,password})});toast("تم تعديل حساب الطالب");await load();renderRoster();window.scrollTo({top:scrollY,behavior:"auto"})}catch(x){toast(x.message,true)}});
 host.querySelectorAll("[data-reset-student-password]").forEach(b=>b.onclick=async()=>{const s=S.students.find(x=>x.id===b.dataset.resetStudentPassword);if(!s||!s.user_id)return toast("لا يوجد حساب دخول لهذا الطالب",true);const values=await uiForm({title:"إعادة كلمة مرور الطالب",message:"ستُلغى جلسات الطالب الحالية ويُجبر على تغيير كلمة المرور عند أول دخول. أرسل الكلمة المؤقتة على قناة خاصة.",tone:"warning",confirmLabel:"إعادة التعيين",fields:[{name:"password",label:"كلمة المرور المؤقتة الجديدة (8 أحرف على الأقل)",type:"password",required:true,minLength:8,autocomplete:"new-password"},{name:"confirmation",label:"أعد كتابة كلمة المرور المؤقتة",type:"password",required:true,minLength:8,autocomplete:"new-password"}],validate:values=>values.password!==values.confirmation?"كلمتا المرور غير متطابقتين":""});if(!values)return;const password=values.password;setBusy(b,true,"جار إعادة التعيين…");try{await api("/students/"+encodeURIComponent(s.id),{method:"PATCH",body:JSON.stringify({name:s.name,username:s.username||s.name,password})});toast("تمت إعادة التعيين؛ أرسل كلمة المرور المؤقتة للطالب على قناة خاصة");await load();renderRoster();}catch(error){toast(error.message||"تعذرت إعادة التعيين",true);setBusy(b,false)}});
@@ -3691,7 +3712,7 @@ renderRoster();
 $("#bulk-onboard-students")?.addEventListener("click",async()=>{
  const candidateIds=bulkAccountCandidates();
  if(!candidateIds.length)return toast("لا توجد أسماء مكتملة تحتاج إلى حساب دخول.");
- if(!(await uiConfirm("سيتم تجهيز "+candidateIds.length+" ملفًا لطلاب لا يملكون حساب دخول ضمن الأفواج النشطة. كلمة المرور الأولية 12345678 ويجب تغييرها عند أول دخول. سيُربط الحساب السابق غير المرتبط فقط عند تطابق الاسم بشكل فريد من الطرفين؛ الأسماء الملتبسة ستُترك دون إنشاء حساب مكرر. الحسابات المرتبطة مسبقًا لن تُمس. سيتم التنفيذ على دفعات صغيرة للحفاظ على استقرار الخدمة. متابعة؟",{title:"تجهيز حسابات الطلاب",tone:"warning",confirmLabel:"بدء التجهيز"})))return;
+ if(!(await uiConfirm("سيتم تجهيز "+candidateIds.length+" ملفًا لطلاب لا يملكون حساب دخول ضمن الأفواج النشطة. ستُولَّد كلمة مرور مؤقتة عشوائية لكل طالب وتُعرض مرة واحدة بعد التنفيذ، ويجب تغييرها عند أول دخول. سيُربط الحساب السابق غير المرتبط فقط عند تطابق الاسم بشكل فريد من الطرفين؛ الأسماء الملتبسة ستُترك دون إنشاء حساب مكرر. الحسابات المرتبطة مسبقًا لن تُمس. سيتم التنفيذ على دفعات صغيرة للحفاظ على استقرار الخدمة. متابعة؟",{title:"تجهيز حسابات الطلاب",tone:"warning",confirmLabel:"بدء التجهيز"})))return;
  const button=$("#bulk-onboard-students"),chunks=[];
  for(let i=0;i<candidateIds.length;i+=10)chunks.push(candidateIds.slice(i,i+10));
  const aggregate={created:0,linked_existing:0,skipped:0,credentials:[],skipped_rows:[],remaining:candidateIds.length,completed:false,processed:0};
@@ -3699,7 +3720,7 @@ $("#bulk-onboard-students")?.addEventListener("click",async()=>{
   const host=$("#bulk-onboarding-results");if(!host)return;
   const rows=aggregate.credentials;
   const reasonLabel={ambiguous_existing_account:"اسم ملتبس مع حساب سابق",missing_group:"بلا فوج",inactive_group:"الفوج غير نشط",already_linked:"مرتبط بحساب مسبقًا",link_race_or_conflict:"تعارض أثناء الربط",link_failed:"تعذر ربط الحساب السابق",creation_failed:"تعذر إنشاء الحساب"};
-  host.innerHTML='<section class="card"><h3>بيانات الدخول المهيأة</h3><p class="muted small">'+(partial?'توقف التنفيذ بعد '+aggregate.processed+' دفعة؛ احتفظ ببيانات الدخول أدناه قبل إعادة المحاولة. ':'')+'كلمة المرور الأولية الموحدة هي 12345678، ويُلزم كل طالب بتغييرها عند أول دخول.</p><p>أُنشئت '+aggregate.created+' حسابات جديدة، ورُبطت '+aggregate.linked_existing+' حسابات موجودة غير مرتبطة، وتُركت '+aggregate.skipped+' ملفات للمراجعة دون مساس بها. المتبقي ضمن الأفواج النشطة: '+aggregate.remaining+'.</p>'+(rows.length?'<div class="table-wrap"><table><thead><tr><th>الطالب</th><th>الفوج</th><th>اسم الدخول</th><th>نوع الحساب</th><th>كلمة المرور الأولية</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc((S.groups.find(g=>g.id===r.group_id)||{}).name||"—")+'</td><td dir="ltr">'+esc(r.username)+'</td><td>'+(r.linked_existing?'حساب سابق':'حساب جديد')+'</td><td dir="ltr">'+esc(r.password)+'</td></tr>').join("")+'</tbody></table></div><button id="download-bulk-credentials" class="btn" type="button">تنزيل بيانات الدخول CSV</button> <button id="hide-bulk-credentials" class="btn secondary" type="button">إخفاء كلمات المرور</button>':'')+(aggregate.skipped_rows.length?'<details><summary>الملفات التي تحتاج مراجعة ('+aggregate.skipped_rows.length+')</summary><ul>'+aggregate.skipped_rows.map(x=>'<li>'+esc(x.name||x.student_id)+' — '+esc(reasonLabel[x.reason]||x.reason)+'</li>').join("")+'</ul></details>':'')+'</section>';
+  host.innerHTML='<section class="card"><h3>بيانات الدخول المهيأة</h3><p class="muted small">'+(partial?'توقف التنفيذ بعد '+aggregate.processed+' دفعة؛ احتفظ ببيانات الدخول أدناه قبل إعادة المحاولة. ':'')+'كلمة المرور المؤقتة لكل طالب عشوائية وتُعرض مرة واحدة فقط هنا؛ احتفظ بها الآن، ويُلزم كل طالب بتغييرها عند أول دخول.</p><p>أُنشئت '+aggregate.created+' حسابات جديدة، ورُبطت '+aggregate.linked_existing+' حسابات موجودة غير مرتبطة، وتُركت '+aggregate.skipped+' ملفات للمراجعة دون مساس بها. المتبقي ضمن الأفواج النشطة: '+aggregate.remaining+'.</p>'+(rows.length?'<div class="table-wrap"><table><thead><tr><th>الطالب</th><th>الفوج</th><th>اسم الدخول</th><th>نوع الحساب</th><th>كلمة المرور الأولية</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc((S.groups.find(g=>g.id===r.group_id)||{}).name||"—")+'</td><td dir="ltr">'+esc(r.username)+'</td><td>'+(r.linked_existing?'حساب سابق':'حساب جديد')+'</td><td dir="ltr">'+esc(r.password)+'</td></tr>').join("")+'</tbody></table></div><button id="download-bulk-credentials" class="btn" type="button">تنزيل بيانات الدخول CSV</button> <button id="hide-bulk-credentials" class="btn secondary" type="button">إخفاء كلمات المرور</button>':'')+(aggregate.skipped_rows.length?'<details><summary>الملفات التي تحتاج مراجعة ('+aggregate.skipped_rows.length+')</summary><ul>'+aggregate.skipped_rows.map(x=>'<li>'+esc(x.name||x.student_id)+' — '+esc(reasonLabel[x.reason]||x.reason)+'</li>').join("")+'</ul></details>':'')+'</section>';
   $("#download-bulk-credentials")?.addEventListener("click",()=>{
    const csv="\uFEFF"+[["اسم الطالب","الفوج","اسم الدخول","نوع الحساب","كلمة المرور الأولية"],...rows.map(r=>[r.name,(S.groups.find(g=>g.id===r.group_id)||{}).name||"",r.username,r.linked_existing?"حساب سابق":"حساب جديد",r.password])].map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="ihsan-student-login-credentials.csv";document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
@@ -3739,7 +3760,7 @@ $("#roster-add-form")?.addEventListener("submit",async e=>{
  try{const result=await api("/admin/roster-add",{method:"POST",body:JSON.stringify({group_id,names})});toast("تمت إضافة "+Number(result.created||0)+" طالبًا؛ تم تجاوز "+Number(result.skipped||0)+" اسمًا موجودًا بالفعل.");await load();shell();await page()}
  catch(err){toast(err.message,true);if(button){button.disabled=false;button.textContent="إضافة القائمة إلى الفوج المحدد"}}
 });
-$("#sform")?.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),button=e.currentTarget.querySelector("button");if(button)button.disabled=true;try{const created=await api("/students",{method:"POST",body:JSON.stringify({name:f.get("name"),username:String(f.get("name")||"").trim(),group_id:f.get("group_id")})});toast("تم إنشاء الطالب؛ اسم الدخول: "+created.username+"؛ كلمة المرور الأولية 12345678 ويجب تغييرها عند أول دخول.");await load();shell();page()}catch(x){toast(x.message,true);if(button)button.disabled=false}});
+$("#sform")?.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),button=e.currentTarget.querySelector("button");if(button)button.disabled=true;try{const created=await api("/students",{method:"POST",body:JSON.stringify({name:f.get("name"),username:String(f.get("name")||"").trim(),group_id:f.get("group_id")})});toast("تم إنشاء الطالب؛ اسم الدخول: "+created.username+"؛ كلمة المرور المؤقتة: "+(created.initial_password||"—")+" — احتفظ بها؛ يجب تغييرها عند أول دخول.");await load();shell();page()}catch(x){toast(x.message,true);if(button)button.disabled=false}});
 }
 function calendarMarkup(selected,marked,viewMonth){
  const picked=selected||localDateISO(),view=viewMonth||picked.slice(0,7)+"-01",month=new Date(view+"T12:00:00"),y=month.getFullYear(),m=month.getMonth(),offset=(new Date(y,m,1,12).getDay()+6)%7,days=new Date(y,m+1,0,12).getDate(),marks=new Set(marked||[]),names=["الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت","الأحد"];
@@ -3820,6 +3841,23 @@ const QURAN_KIND_UI={
   thabit:{label:"التثبيت",eyebrow:"التثبيت",hint:"المقدار الجديد يكرر خمس عشرة مرة غيبًا، مع الربط بما سبق."},
   ward:{label:"الورد",eyebrow:"الورد",hint:"الورد مستقل عن الحفظ والتثبيت؛ ما لم يُحفظ يُقرأ من المصحف."}
 };
+const QURAN_HIFZ_QUALITY_UI={perfect:{points:30,label:"بلا أخطاء"},tajweed:{points:25,label:"بالتجويد"},ordinary:{points:20,label:"عادي"}};
+const QURAN_THABIT_QUALITY_UI={excellent:"ممتاز",good:"جيد",needs_work:"يحتاج تثبيتًا"};
+// معاينة فقط؛ الخادم يعيد حساب النقاط بنفس القاعدة عند الحفظ والاعتماد.
+const QURAN_UNIT_HIZB_UI={"حزب":1,"حزبان":2,"أربعة أحزاب":4,"نصف حزب":0.5,"ربع حزب":0.25,"ثمن حزب":0.125,"ثلاثة أثمان حزب":0.375,"ثلاثة أرباع":0.75,"وجه":0.125,"صفحة":0.05,"سطر":0.05/15,"آية":0.003};
+function quranComputedPointsUI(kind,amount,unit,quality){
+  const n=Math.max(0,Number(amount)||0),hizb=n*(QURAN_UNIT_HIZB_UI[String(unit||"").trim()]??1);
+  if(kind==="hifz"){const per=(QURAN_HIFZ_QUALITY_UI[quality]||QURAN_HIFZ_QUALITY_UI.ordinary).points;return n>0?Math.max(1,Math.round(Math.min(3,hizb*8)*per)):0}
+  if(kind==="ward")return n>0?Math.max(1,Math.round(Math.min(4,hizb)*10)):0;
+  if(kind==="thabit")return n>0?5:0;
+  return 0;
+}
+function quranSardPointsUI(row){
+  const errors=Number(row?.errors||0),score=Number(row?.score||0);
+  let points=errors===0?30:score>=60?20:0;
+  if(points>0&&Number(row?.expected_minutes||0)>0&&Number(row?.minutes||0)>0&&Number(row.minutes)<=Number(row.expected_minutes))points+=5;
+  return points;
+}
 const QURAN_REASON_UI={shortcoming:"تقصير",interruption:"انقطاع",incapacity:"عجز عن الإنجاز",circumstance:"ظرف يحتاج إلى معالجة"};
 const QURAN_STATION_UI={scheduled:"مجدولة",approved:"معتمدة",rejected:"مرفوضة",cancelled:"ملغاة"};
 const QURAN_MAKEUP_UI={open:"مفتوح",planned:"مجدول",done:"منجز",cancelled:"ملغى"};
@@ -3876,19 +3914,25 @@ function quranLogCard(kind,pathInfo,logged,options={}){
   const defaults=kind==="thabit"?{amount:pathInfo.thabit_amount,unit:"حزب",reps:15,link:"ربط المحفوظ بما سبقه"}
     :kind==="ward"?{amount:pathInfo.ward_ahzab,unit:"حزب",reps:0,link:""}
     :{amount:"",unit:pathInfo.hifz_unit||"سطر",reps:0,link:""};
-  const units=kind==="hifz"?["سطر","صفحة","آية","وجه"]:["حزب","ثمن حزب","ربع حزب"];
+  const units=kind==="hifz"?["ثمن حزب","وجه","صفحة","سطر","آية"]:["حزب","ثمن حزب","ربع حزب"];
   const pending=logged?.approval_status==="pending",rejected=logged?.approval_status==="rejected";
-  const formMarkup='<form class="quran-log-form" data-quran-log="'+kind+'"><div class="quran-log-fields"><label class="field">المقدار<input type="number" step="0.01" min="0" max="1000" name="amount" required value="'+esc(rejected?logged.amount:defaults.amount)+'"></label><label class="field">الوحدة<select name="unit">'+units.map(u=>'<option '+(u===(rejected?logged.unit:defaults.unit)?"selected":"")+'>'+u+'</option>').join("")+'</select></label>'+(kind==="hifz"?'':'<label class="field">التكرارات<input type="number" min="0" max="100" name="repetitions" value="'+(rejected?Number(logged.repetitions||0):defaults.reps)+'"></label>')+'</div>'+
+  const qualityLabel=q=>kind==="hifz"?((QURAN_HIFZ_QUALITY_UI[q]||{}).label||"عادي"):kind==="thabit"?(QURAN_THABIT_QUALITY_UI[q]||"جيد"):"";
+  const qualityField=kind==="hifz"
+    ?'<label class="field">جودة الحفظ<select name="quality">'+Object.entries(QURAN_HIFZ_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((rejected?logged.quality:"ordinary")||"ordinary")===id?"selected":"")+'>'+esc(q.label+" · "+q.points+" لكل ثمن")+'</option>').join("")+'</select></label>'
+    :kind==="thabit"
+      ?'<label class="field">جودة التثبيت<select name="quality">'+Object.entries(QURAN_THABIT_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((rejected?logged.quality:"good")||"good")===id?"selected":"")+'>'+esc(q)+'</option>').join("")+'</select></label>'
+      :"";
+  const formMarkup='<form class="quran-log-form" data-quran-log="'+kind+'"><div class="quran-log-fields"><label class="field">المقدار<input type="number" step="0.01" min="0" max="1000" name="amount" required value="'+esc(rejected?logged.amount:defaults.amount)+'"></label><label class="field">الوحدة<select name="unit">'+units.map(u=>'<option '+(u===(rejected?logged.unit:defaults.unit)?"selected":"")+'>'+u+'</option>').join("")+'</select></label>'+qualityField+(kind==="hifz"?'':'<label class="field">التكرارات<input type="number" min="0" max="100" name="repetitions" value="'+(rejected?Number(logged.repetitions||0):defaults.reps)+'"></label>')+'</div><p class="muted small quran-points-preview" data-quran-points-preview></p>'+
       (kind==="hifz"?'<label class="field">الربط التراكمي<input name="linked_scope" maxlength="120" placeholder="مثال: ربط آخر وجه بما قبله" value="'+esc(rejected?logged.linked_scope||"":"")+'"></label>':'')+
       '<label class="field">ملاحظة<textarea name="notes" rows="2" maxlength="600" placeholder="موضع خطأ أو ملاحظة قصيرة…">'+esc(rejected?logged.notes||"":"")+'</textarea></label><button class="btn" type="submit">'+(rejected?"إعادة إرسال للشيخ":"تسجيل "+meta.label)+'</button></form>';
   let content="";
   if(pending){
-    content='<div class="notice pending" role="status">سجّلت '+meta.label+' بمقدار '+esc(quranFmtAmount(logged.amount,logged.unit))+'؛ وهو الآن بانتظار مراجعة الشيخ. لا تُضاف نقاط الإنجاز أو الاستمرارية قبل الاعتماد.</div>';
+    content='<div class="notice pending" role="status">سجّلت '+meta.label+' بمقدار '+esc(quranFmtAmount(logged.amount,logged.unit))+(logged.quality&&qualityLabel(logged.quality)?' · '+esc(qualityLabel(logged.quality)):"")+'؛ وهو الآن بانتظار مراجعة الشيخ. النقاط التقديرية عند الاعتماد: '+quranComputedPointsUI(kind,logged.amount,logged.unit,logged.quality)+' ولا تُضاف قبل الاعتماد.</div>';
   }else if(rejected){
     content='<div class="notice error"><strong>لم يُعتمد هذا السجل.</strong> '+esc(logged.approval_note||"راجع ملاحظة الشيخ ثم أعد الإرسال.")+'</div>'+(blocked?quranBlockedNotice(options.makeup):formMarkup);
   }else if(logged){
     const reviewed=Boolean(logged.reviewed_by),doneTitle=kind==="ward"?"سجّلت وردك اليوم":reviewed?"اعتمد الشيخ "+meta.label+" اليوم":"سجل محفوظ سابقًا";
-    content='<div class="quran-log-done"><strong>'+doneTitle+'</strong><small>'+esc(quranFmtAmount(logged.amount,logged.unit))+(Number(logged.repetitions)?' · '+Number(logged.repetitions)+' تكرار':'')+'</small>'+(logged.notes?'<small>'+esc(logged.notes)+'</small>':"")+'</div>';
+    content='<div class="quran-log-done"><strong>'+doneTitle+'</strong><small>'+esc(quranFmtAmount(logged.amount,logged.unit))+(logged.quality&&qualityLabel(logged.quality)?' · '+esc(qualityLabel(logged.quality)):"")+(Number(logged.repetitions)?' · '+Number(logged.repetitions)+' تكرار':'')+'</small>'+(logged.notes?'<small>'+esc(logged.notes)+'</small>':"")+'</div>';
   }else{
     content=blocked?quranBlockedNotice(options.makeup):formMarkup;
   }
@@ -3931,7 +3975,7 @@ function quranCompanionMarkup(data){
     '<div class="quran-score-preview" data-quran-score>الدرجة المحسوبة: <strong>100</strong> · متقن</div>'+
     '<button class="btn" type="submit">حفظ نتيجة التسميع</button></form>'+
     '<div class="quran-rubric"><div><strong>50</strong><span>سلامة الحفظ وقلة الأخطاء</span></div><div><strong>20</strong><span>عدم التردد وكثرة التوقف</span></div><div><strong>15</strong><span>الاسترسال والطلاقة</span></div><div><strong>15</strong><span>الالتزام بالوقت</span></div></div>'+
-    '<h4>آخر جلسات الرفيق</h4><div class="list">'+((data.sessions||[]).length?data.sessions.slice(0,12).map(row=>'<div class="list-row"><div><strong>'+esc(row.day)+' · الدرجة '+Number(row.score||0)+'</strong><small>أخطاء: '+Number(row.errors||0)+' · تردد: '+Number(row.hesitations||0)+' · تلقين: '+Number(row.prompts||0)+' · '+Number(row.minutes||0)+' د</small></div><span class="pill">'+esc(row.grade||quranGradeLabel(row.score))+'</span></div>').join(""):'<div class="empty">لا توجد جلسات بعد.</div>')+'</div></section>';
+    '<h4>آخر جلسات الرفيق</h4><div class="list">'+((data.sessions||[]).length?data.sessions.slice(0,12).map(row=>{const sardStatus=row.approval_status==="pending"?"بانتظار اعتماد الشيخ":row.approval_status==="rejected"?"أُعيدت للتصحيح":"معتمدة";return '<div class="list-row"><div><strong>'+esc(row.day)+' · الدرجة '+Number(row.score||0)+'</strong><small>أخطاء: '+Number(row.errors||0)+' · تردد: '+Number(row.hesitations||0)+' · تلقين: '+Number(row.prompts||0)+' · '+Number(row.minutes||0)+' د · '+sardStatus+(row.approval_status==="pending"?' · نقاط عند الاعتماد: '+quranSardPointsUI(row):"")+(row.approval_status==="rejected"&&row.approval_note?' · '+esc(row.approval_note):"")+'</small></div><span class="pill">'+esc(row.grade||quranGradeLabel(row.score))+'</span></div>'}).join(""):'<div class="empty">لا توجد جلسات بعد.</div>')+'</div></section>';
 }
 function quranStationsMarkup(stations,makeups){
   const stationList=(stations||[]).map(row=>'<div class="list-row"><div><strong>محطة '+esc(row.stage)+' حزبًا · '+esc(row.scheduled_for)+'</strong><small>'+esc(row.memorized_amount||"")+(row.notes?' · '+esc(row.notes):"")+'</small></div><span class="pill">'+esc(QURAN_STATION_UI[row.status]||row.status)+(row.score!==null&&row.score!==undefined?' · '+Number(row.score):"")+'</span></div>').join("");
@@ -4028,9 +4072,16 @@ function wireQuranDaily(v,pathData,todayData,summary,stations){
     try{await api("/quran/path",{method:"POST",body:JSON.stringify({hifz_plan:data.get("hifz_plan"),hifz_category:data.get("hifz_category"),hifz_amount:data.get("hifz_amount"),hifz_unit:data.get("hifz_unit"),ward_ahzab:Number(data.get("ward_ahzab")),rest_day:data.get("rest_day")===""?null:Number(data.get("rest_day")),start_date:data.get("start_date")})});toast("تم بدء مسارك القرآني");await quran(v)}catch(error){button.disabled=false;toast(error.message,true)}
   };
   v.querySelectorAll("[data-quran-log]").forEach(form=>{
+    const paintPreview=()=>{
+      const kind=form.dataset.quranLog,data=new FormData(form),target=form.querySelector("[data-quran-points-preview]");
+      if(!target)return;
+      const points=quranComputedPointsUI(kind,Number(data.get("amount")||0),data.get("unit"),data.get("quality")||"");
+      target.textContent=kind==="ward"?"النقاط عند الاعتماد: "+points+" (10 لكل حزب، حتى 4 أحزاب)":"النقاط التقديرية عند اعتماد الشيخ: "+points;
+    };
+    form.addEventListener("input",paintPreview);form.addEventListener("change",paintPreview);paintPreview();
     form.onsubmit=async event=>{
       event.preventDefault();const kind=form.dataset.quranLog,button=form.querySelector('button[type="submit"]'),data=new FormData(form);button.disabled=true;
-      try{await api("/quran/daily",{method:"POST",body:JSON.stringify({kind,amount:Number(data.get("amount")),unit:data.get("unit"),repetitions:Number(data.get("repetitions")||0),linked_scope:data.get("linked_scope")||"",notes:data.get("notes")||""})});toast("حُفظ سجل "+QURAN_KIND_UI[kind].label);await quran(v)}catch(error){button.disabled=false;toast(error.message,true)}
+      try{await api("/quran/daily",{method:"POST",body:JSON.stringify({kind,amount:Number(data.get("amount")),unit:data.get("unit"),quality:data.get("quality")||"",repetitions:Number(data.get("repetitions")||0),linked_scope:data.get("linked_scope")||"",notes:data.get("notes")||""})});toast(kind==="ward"?"حُفظ سجل الورد اليومي":"حُفظ سجل "+QURAN_KIND_UI[kind].label+" بانتظار اعتماد الشيخ");await quran(v)}catch(error){button.disabled=false;toast(error.message,true)}
     };
   });
   v.querySelectorAll("[data-quran-print]").forEach(btn=>btn.onclick=()=>{
@@ -4047,7 +4098,7 @@ function wireQuranCompanion(v,data){
   form.addEventListener("input",paint);paint();
   form.onsubmit=async event=>{
     event.preventDefault();const button=form.querySelector('button[type="submit"]'),f=new FormData(form);button.disabled=true;
-    try{await api("/quran/companion/session",{method:"POST",body:JSON.stringify({reciter_id:f.get("reciter_id"),listener_id:f.get("listener_id"),amount:f.get("amount"),errors:Number(f.get("errors")||0),hesitations:Number(f.get("hesitations")||0),prompts:Number(f.get("prompts")||0),minutes:Number(f.get("minutes")||0),expected_minutes:Number(f.get("expected_minutes")||0),error_positions:f.get("error_positions")||"",notes:f.get("notes")||"",signed_reciter:Boolean(f.get("signed_reciter")),signed_listener:Boolean(f.get("signed_listener"))})});toast("حُفظت نتيجة التسميع");await quran(v)}catch(error){button.disabled=false;toast(error.message,true)}
+    try{const result=await api("/quran/companion/session",{method:"POST",body:JSON.stringify({reciter_id:f.get("reciter_id"),listener_id:f.get("listener_id"),amount:f.get("amount"),errors:Number(f.get("errors")||0),hesitations:Number(f.get("hesitations")||0),prompts:Number(f.get("prompts")||0),minutes:Number(f.get("minutes")||0),expected_minutes:Number(f.get("expected_minutes")||0),error_positions:f.get("error_positions")||"",notes:f.get("notes")||"",signed_reciter:Boolean(f.get("signed_reciter")),signed_listener:Boolean(f.get("signed_listener"))})});toast("حُفظت نتيجة التسميع بانتظار اعتماد الشيخ"+(result.session?.points_preview?" · نقاط عند الاعتماد: "+result.session.points_preview:""));await quran(v)}catch(error){button.disabled=false;toast(error.message,true)}
   };
 }
 function wireQuranStations(v){
@@ -4109,19 +4160,37 @@ async function quranSupervisionPage(v){
     if(!gid){host.innerHTML='<div class="empty">اختر فوجًا لعرض طلابه.</div>';return}
     host.innerHTML='<div class="loading">جار تحميل طلاب الفوج…</div>';
     try{
-      const [studentsResult,pendingResult]=await Promise.allSettled([api("/students?group_id="+encodeURIComponent(gid)),api("/quran/daily/pending?group_id="+encodeURIComponent(gid))]);
+      const [studentsResult,pendingResult,sardResult]=await Promise.allSettled([api("/students?group_id="+encodeURIComponent(gid)),api("/quran/daily/pending?group_id="+encodeURIComponent(gid)),api("/quran/companion/pending?group_id="+encodeURIComponent(gid))]);
       if(studentsResult.status!=="fulfilled")throw studentsResult.reason;
       const students=studentsResult.value,pendingDaily=pendingResult.status==="fulfilled"?pendingResult.value:[];
+      const pendingSard=sardResult.status==="fulfilled"?sardResult.value:[];
       const pendingWarning=pendingResult.status==="fulfilled"?"":'<div class="notice warning" role="status">تعذر تحميل قائمة الاعتماد مؤقتًا؛ ما زالت متابعة الطلاب متاحة.</div>';
       const canApproveDaily=["admin","teacher"].includes(S.user.role);
-      const pendingMarkup=(pendingDaily||[]).map(row=>'<div class="list-row"><div><strong>'+esc(studentDisplayName(row.student_name))+' · '+esc(QURAN_KIND_UI[row.kind]?.label||row.kind)+'</strong><small>'+esc(row.day)+' · '+esc(quranFmtAmount(row.amount,row.unit))+(row.repetitions?' · '+Number(row.repetitions)+' تكرار':'')+(row.notes?' · '+esc(row.notes):'')+'</small></div>'+(canApproveDaily?'<span class="quran-sup-actions"><button class="btn secondary" type="button" data-daily-approve="'+esc(row.id)+'" data-daily-student="'+esc(row.student_id)+'">اعتماد</button><button class="btn secondary" type="button" data-daily-reject="'+esc(row.id)+'" data-daily-student="'+esc(row.student_id)+'">رفض</button></span>':'<span class="pill">بانتظار الشيخ</span>')+'</div>').join("");
-      host.innerHTML=pendingWarning+'<div class="divider"></div><section class="quran-daily-approvals"><div class="section-head"><div><span class="eyebrow">اعتماد الشيخ</span><h4>الحفظ والتثبيت بانتظار المراجعة</h4><p class="muted small">لا تُمنح نقاط الحفظ أو التثبيت من تسجيل الطالب لنفسه؛ لا تُضاف النقاط والاستمرارية إلا بعد اعتماد الشيخ.</p></div><span class="pill pending">'+(pendingDaily||[]).length+' سجلات</span></div><div class="list">'+(pendingMarkup||'<div class="empty">لا توجد سجلات حفظ أو تثبيت بانتظار الاعتماد.</div>')+'</div></section><div class="divider"></div><h4>الرفيق</h4><p class="muted small">اختر طالبين من الفوج نفسه لربطهما كرفيقين. الربط الجديد يوقف الربط السابق لأي منهما.</p><form id="quran-pair-form" class="quran-pair-form"><div class="quran-log-fields"><label class="field">الطالب الأول<select name="student_a">'+students.map(st=>'<option value="'+esc(st.id)+'">'+esc(studentDisplayName(st.name))+'</option>').join("")+'</select></label><label class="field">الطالب الثاني<select name="student_b">'+students.map(st=>'<option value="'+esc(st.id)+'">'+esc(studentDisplayName(st.name))+'</option>').join("")+'</select></label></div><button class="btn" type="submit">ربط الرفيقين</button></form><div class="divider"></div><h4>متابعة طالب</h4><label class="field">الطالب<select id="quran-sup-student"><option value="">اختر طالبًا</option>'+students.map(st=>'<option value="'+esc(st.id)+'">'+esc(studentDisplayName(st.name))+'</option>').join("")+'</select></label><div id="quran-sup-student-body"></div>';
+      const pendingMarkup=(pendingDaily||[]).map(row=>{
+        const qualitySelect=row.kind==="hifz"
+          ?'<label class="field small">جودة الحفظ (عند الاعتماد)<select data-daily-quality="'+esc(row.id)+'">'+Object.entries(QURAN_HIFZ_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((row.quality||"ordinary"))===id?"selected":"")+'>'+esc(q.label+" · "+q.points)+'</option>').join("")+'</select></label>'
+          :row.kind==="thabit"
+            ?'<label class="field small">جودة التثبيت<select data-daily-quality="'+esc(row.id)+'">'+Object.entries(QURAN_THABIT_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((row.quality||"good"))===id?"selected":"")+'>'+esc(q)+'</option>').join("")+'</select></label>'
+            :"";
+        return '<div class="list-row"><div><strong>'+esc(studentDisplayName(row.student_name))+' · '+esc(QURAN_KIND_UI[row.kind]?.label||row.kind)+'</strong><small>'+esc(row.day)+' · '+esc(quranFmtAmount(row.amount,row.unit))+(row.repetitions?' · '+Number(row.repetitions)+' تكرار':'')+(row.notes?' · '+esc(row.notes):'')+' · نقاط عند الاعتماد: '+quranComputedPointsUI(row.kind,row.amount,row.unit,row.quality||"")+'</small>'+qualitySelect+'</div>'+(canApproveDaily?'<span class="quran-sup-actions"><button class="btn secondary" type="button" data-daily-approve="'+esc(row.id)+'" data-daily-student="'+esc(row.student_id)+'">اعتماد</button><button class="btn secondary" type="button" data-daily-reject="'+esc(row.id)+'" data-daily-student="'+esc(row.student_id)+'">رفض</button></span>':'<span class="pill">بانتظار الشيخ</span>')+'</div>';
+      }).join("");
+      const sardMarkup=(pendingSard||[]).map(row=>'<div class="list-row"><div><strong>'+esc(studentDisplayName(row.reciter_name))+' ← '+esc(studentDisplayName(row.listener_name))+' · '+esc(row.day)+'</strong><small>المقدار: '+esc(row.amount||"—")+' · الدرجة '+Number(row.score||0)+' · أخطاء '+Number(row.errors||0)+' · '+Number(row.minutes||0)+' د'+(Number(row.expected_minutes||0)?' من '+Number(row.expected_minutes)+' د':"")+' · توقيع المُسمِّع: '+(Number(row.signed_reciter)===1?"✓":"ناقص")+' · المستمع: '+(Number(row.signed_listener)===1?"✓":"ناقص")+' · نقاط عند الاعتماد: '+Number(row.points_preview||quranSardPointsUI(row))+'</small></div>'+(canApproveDaily?'<span class="quran-sup-actions"><button class="btn secondary" type="button" data-sard-approve="'+esc(row.id)+'">اعتماد السرد</button><button class="btn secondary" type="button" data-sard-reject="'+esc(row.id)+'">رفض</button></span>':'<span class="pill">بانتظار الشيخ</span>')+'</div>').join("");
+      host.innerHTML=pendingWarning+'<div class="divider"></div><section class="quran-daily-approvals"><div class="section-head"><div><span class="eyebrow">اعتماد الشيخ</span><h4>الحفظ والتثبيت بانتظار المراجعة</h4><p class="muted small">لا تُمنح نقاط الحفظ أو التثبيت من تسجيل الطالب لنفسه؛ لا تُضاف النقاط والاستمرارية إلا بعد اعتماد الشيخ.</p></div><span class="pill pending">'+(pendingDaily||[]).length+' سجلات</span></div><div class="list">'+(pendingMarkup||'<div class="empty">لا توجد سجلات حفظ أو تثبيت بانتظار الاعتماد.</div>')+'</div></section><section class="quran-sard-approvals"><div class="section-head"><div><span class="eyebrow">اعتماد الشيخ</span><h4>سرد الرفيق بانتظار المراجعة</h4><p class="muted small">نقاط السرد (30 بلا أخطاء، 20 بأخطاء يسيرة، +5 في الزمن القياسي) لا تُمنح إلا باعتمادك لجلسة موقعة من الطرفين.</p></div><span class="pill pending">'+(pendingSard||[]).length+' جلسات</span></div><div class="list">'+(sardMarkup||'<div class="empty">لا توجد جلسات سرد بانتظار الاعتماد.</div>')+'</div></section><div class="divider"></div><h4>الرفيق</h4><p class="muted small">اختر طالبين من الفوج نفسه لربطهما كرفيقين. الربط الجديد يوقف الربط السابق لأي منهما.</p><form id="quran-pair-form" class="quran-pair-form"><div class="quran-log-fields"><label class="field">الطالب الأول<select name="student_a">'+students.map(st=>'<option value="'+esc(st.id)+'">'+esc(studentDisplayName(st.name))+'</option>').join("")+'</select></label><label class="field">الطالب الثاني<select name="student_b">'+students.map(st=>'<option value="'+esc(st.id)+'">'+esc(studentDisplayName(st.name))+'</option>').join("")+'</select></label></div><button class="btn" type="submit">ربط الرفيقين</button></form><div class="divider"></div><h4>متابعة طالب</h4><label class="field">الطالب<select id="quran-sup-student"><option value="">اختر طالبًا</option>'+students.map(st=>'<option value="'+esc(st.id)+'">'+esc(studentDisplayName(st.name))+'</option>').join("")+'</select></label><div id="quran-sup-student-body"></div>';
       host.querySelectorAll("[data-daily-approve],[data-daily-reject]").forEach(btn=>btn.onclick=async()=>{
         const approve=Boolean(btn.dataset.dailyApprove),entryId=btn.dataset.dailyApprove||btn.dataset.dailyReject,studentId=btn.dataset.dailyStudent;
         let note="";
         if(!approve){note=await uiPrompt("سبب الرفض الذي سيظهر للطالب:",{title:"رفض سجل الحفظ",tone:"warning",label:"سبب الرفض",required:true,minLength:3,confirmLabel:"رفض السجل"});if(note===null)return;if(note.trim().length<3){toast("اكتب سببًا واضحًا للرفض",true);return}}
         btn.disabled=true;
-        try{await api("/quran/daily/decision",{method:"POST",body:JSON.stringify({student_id:studentId,entry_id:entryId,decision:approve?"approved":"rejected",note})});toast(approve?"اعتمدت الحفظ؛ أضيفت نقاطه":"أُعيد السجل للطالب مع سبب التصحيح");await render()}
+        const quality=approve?(host.querySelector('[data-daily-quality="'+CSS.escape(entryId)+'"]')?.value||""):"";
+        try{const result=await api("/quran/daily/decision",{method:"POST",body:JSON.stringify({student_id:studentId,entry_id:entryId,decision:approve?"approved":"rejected",note,quality})});const awarded=(result.awards||[]).find(a=>a.status==="awarded"&&a.kind==="achievement")?.points||0;toast(approve?"اعتمدت السجل؛ أضيفت "+(awarded||"نقاطه")+" نقطة رسميًا":"أُعيد السجل للطالب مع سبب التصحيح");await render()}
+        catch(error){btn.disabled=false;toast(error.message,true)}
+      });
+      host.querySelectorAll("[data-sard-approve],[data-sard-reject]").forEach(btn=>btn.onclick=async()=>{
+        const approve=Boolean(btn.dataset.sardApprove),sessionId=btn.dataset.sardApprove||btn.dataset.sardReject;
+        let note="";
+        if(!approve){note=await uiPrompt("سبب الرفض الذي سيظهر للطالبين:",{title:"رفض جلسة السرد",tone:"warning",label:"سبب الرفض",required:true,minLength:3,confirmLabel:"رفض الجلسة"});if(note===null)return;if(String(note).trim().length<3){toast("اكتب سببًا واضحًا للرفض",true);return}}
+        btn.disabled=true;
+        try{const result=await api("/quran/companion/decision",{method:"POST",body:JSON.stringify({session_id:sessionId,decision:approve?"approved":"rejected",note})});toast(approve?"اعتُمد السرد؛ أُضيفت "+(result.points||0)+" نقطة":"أُعيدت الجلسة للطالبين مع سبب التصحيح");await render()}
         catch(error){btn.disabled=false;toast(error.message,true)}
       });
       $("#quran-pair-form").onsubmit=async event=>{
@@ -4169,15 +4238,24 @@ const EFFORT_TASKS=[
 const EFFORT_STATUS={done:"أُنجز",missed:"لم يُنجز",excused:"بعذر"};
 async function effortPage(v){
  const groups=assignedGroups().slice().sort((a,b)=>compareStudentNames(a.name,b.name));
- const followUpView=safeStore.getSession("ihsan_followup_view")==="automatic"?"automatic":"manual";
+ // شريط واحد بثلاثة أوضاع، ويظهر الوضع المختار فقط (لا تكرار بين المستويات):
+ // الآلية = المسح وإدخال النقاط بسرعة، اليدوية = بحث وكتابة عند تعذّر المسح،
+ // الترتيب = نقاط الفترة. كان المسح سابقًا داخل اليدوية، وهو تصحيح مقصود.
+ const storedView=safeStore.getSession("ihsan_followup_view");
+ const followUpView=["automatic","manual","ranking"].includes(storedView)?storedView:"automatic";
  const mode=safeStore.getSession("ihsan_effort_mode")==="individual"?"individual":"group";
- v.innerHTML=head("المتابعة","متابعتان واضحتان: الآلية من السجلات المعتمدة، واليدوية لتسجيل الحضور والحفظ والمهام.")+
- '<div class="effort-mode-switch followup-switch" role="group" aria-label="نوع المتابعة"><button type="button" class="effort-mode-option '+(followUpView==="automatic"?"active":"")+'" data-followup-view="automatic"><strong>المتابعة الآلية</strong><small>السجلات والسلاسل والتنبيهات</small></button><button type="button" class="effort-mode-option '+(followUpView==="manual"?"active":"")+'" data-followup-view="manual"><strong>المتابعة اليدوية</strong><small>مسح QR أو البحث عن طالب</small></button></div><div id="followup-content"></div>';
+ const doors=[["automatic","المتابعة الآلية","مسح البطاقة وإدخال النقاط"],["manual","المتابعة اليدوية","بحث وكتابة فردي أو جماعي"],["ranking","الترتيب","نقاط الفترة"]];
+ v.innerHTML=head("المتابعة","اختر وضعًا واحدًا: آلي للمسح السريع، يدوي عند تعذّر المسح، وترتيب لنقاط الفترة.")+
+ '<div class="effort-mode-switch followup-switch" role="group" aria-label="نوع المتابعة">'+doors.map(([id,label,hint])=>'<button type="button" class="effort-mode-option '+(followUpView===id?"active":"")+'" data-followup-view="'+id+'" aria-pressed="'+String(followUpView===id)+'"><strong>'+label+'</strong><small>'+hint+'</small></button>').join("")+'</div><div id="followup-content"></div>';
  v.querySelectorAll("[data-followup-view]").forEach(button=>button.onclick=()=>{safeStore.setSession("ihsan_followup_view",button.dataset.followupView);effortPage(v)});
  const host=v.querySelector("#followup-content");
- if(followUpView==="automatic")return effortAutomaticPage(host,groups);
- host.innerHTML='<div id="manual-scan" class="manual-scan-host"></div><details class="card manual-extra"><summary><strong>تسجيل فردي أو جماعي بدون مسح</strong><small>لفوج كامل أو لطالب واحد عند الحاجة</small></summary><div class="effort-mode-switch" role="group" aria-label="طريقة المتابعة"><button type="button" class="effort-mode-option '+(mode==="individual"?"active":"")+'" data-effort-mode="individual"><strong>ط1 · فردية</strong><small>ابحث عن طالب ثم أضف مهمته</small></button><button type="button" class="effort-mode-option '+(mode==="group"?"active":"")+'" data-effort-mode="group"><strong>ط2 · جماعية</strong><small>سجّل مهام الفوج في يوم واحد</small></button></div><div id="effort-mode-content"></div></details>';
- await scanPage(host.querySelector("#manual-scan"));
+ if(followUpView==="ranking")return effortRankingPage(host);
+ if(followUpView==="automatic"){
+  host.innerHTML='<div id="auto-scan" class="manual-scan-host"></div><div id="auto-records"></div>';
+  await scanPage(host.querySelector("#auto-scan"));
+  return effortAutomaticPage(host.querySelector("#auto-records"),groups);
+ }
+ host.innerHTML='<div class="effort-mode-switch" role="group" aria-label="طريقة المتابعة اليدوية"><button type="button" class="effort-mode-option '+(mode==="individual"?"active":"")+'" data-effort-mode="individual"><strong>فردية</strong><small>ابحث عن طالب ثم أضف مهمته</small></button><button type="button" class="effort-mode-option '+(mode==="group"?"active":"")+'" data-effort-mode="group"><strong>جماعية</strong><small>سجّل مهام الفوج في يوم واحد</small></button></div><div id="effort-mode-content"></div>';
  v.querySelectorAll("[data-effort-mode]").forEach(button=>button.onclick=()=>{safeStore.setSession("ihsan_effort_mode",button.dataset.effortMode);effortPage(v)});
  const modeHost=v.querySelector("#effort-mode-content");
  if(mode==="individual")return effortIndividualPage(modeHost,groups);
@@ -4234,7 +4312,7 @@ async function effortIndividualPage(v,groups){
    const effort=effortRows.filter(row=>String(row.student_id)===String(student.id));
    const byTask={};effort.forEach(row=>byTask[row.category]=row.status);
    const mem=quranLatestForDay(quranRows,date.value,"memorization"),rev=quranLatestForDay(quranRows,date.value,"revision");
-   editor.innerHTML='<section class="card effort-individual-editor" data-effort-individual-student="'+esc(student.id)+'"><div class="section-head"><div><span class="eyebrow">إضافة مهمة · متابعة فردية</span><h3>'+esc(studentDisplayName(student.name))+'</h3><p class="muted small">'+esc((groups.find(g=>String(g.id)===String(student.group_id))||{}).name||"الفوج")+' · '+esc(date.value)+'</p></div><button type="button" class="btn secondary" id="effort-individual-back">اختيار طالب آخر</button></div><section class="effort-task-section"><h4>الحضور</h4><div class="form-grid"><label class="field">حالة الحضور<select data-individual-attendance>'+attendanceStatusOptions(attendance?.status)+'</select></label><label class="field">ملاحظة الحضور<input data-individual-attendance-note maxlength="500" value="'+esc(attendance?.note||"")+'" placeholder="اختياري"></label></div></section><details class="effort-task-details" open><summary>الحفظ والمراجعة</summary><div class="form-grid"><label class="field">مقدار الحفظ الجديد<input data-individual-memorized maxlength="300" value="'+esc(mem?.memorized||"")+'" placeholder="مثال: حفظ الثمن 15"></label><label class="field">ملاحظة الحفظ<input data-individual-memorization-note maxlength="500" value="'+esc(mem?.notes||"")+'" placeholder="اختياري"></label><label class="field">مقدار المراجعة<input data-individual-reviewed maxlength="300" value="'+esc(rev?.reviewed||"")+'" placeholder="مثال: مراجعة الأثمان 10–15"></label><label class="field">ملاحظة المراجعة<input data-individual-revision-note maxlength="500" value="'+esc(rev?.notes||"")+'" placeholder="اختياري"></label></div></details><details class="effort-task-details"><summary>المهام اليومية الأخرى</summary><div class="form-grid">'+EFFORT_TASKS.map(([key,label])=>'<label class="field">'+esc(label)+'<select data-individual-effort-task="'+key+'">'+effortStatusOptions(byTask[key])+'</select></label>').join("")+'</div></details><button type="button" class="btn" id="effort-individual-save">حفظ مهام الطالب</button></section>';
+   editor.innerHTML='<section class="card effort-individual-editor" data-effort-individual-student="'+esc(student.id)+'"><div class="section-head"><div><span class="eyebrow">إضافة مهمة · متابعة فردية</span><h3>'+esc(studentDisplayName(student.name))+'</h3><p class="muted small">'+esc((groups.find(g=>String(g.id)===String(student.group_id))||{}).name||"الفوج")+' · '+esc(date.value)+'</p></div><button type="button" class="btn secondary" id="effort-individual-back">اختيار طالب آخر</button></div><section class="effort-task-section"><h4>الحضور</h4><div class="form-grid"><label class="field">حالة الحضور<select data-individual-attendance>'+attendanceStatusOptions(attendance?.status)+'</select></label><label class="field">ملاحظة الحضور<input data-individual-attendance-note maxlength="500" value="'+esc(attendance?.note||"")+'" placeholder="اختياري"></label></div></section><details class="effort-task-details" open><summary>الحفظ والمراجعة</summary><div class="form-grid"><label class="field">مقدار الحفظ الجديد<input data-individual-memorized maxlength="300" value="'+esc(mem?.memorized||"")+'" placeholder="مثال: حفظ الثمن 15"></label><label class="field">جودة الحفظ<select data-individual-memorization-quality>'+Object.entries(QURAN_HIFZ_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((mem?.quality)||"ordinary")===id?"selected":"")+'>'+esc(q.label+" · "+q.points)+'</option>').join("")+'</select></label><label class="field">ملاحظة الحفظ<input data-individual-memorization-note maxlength="500" value="'+esc(mem?.notes||"")+'" placeholder="اختياري"></label><label class="field">مقدار المراجعة<input data-individual-reviewed maxlength="300" value="'+esc(rev?.reviewed||"")+'" placeholder="مثال: مراجعة الأثمان 10–15"></label><label class="field">جودة المراجعة<select data-individual-revision-quality>'+Object.entries(QURAN_THABIT_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((rev?.quality)||"good")===id?"selected":"")+'>'+esc(q)+'</option>').join("")+'</select></label><label class="field">ملاحظة المراجعة<input data-individual-revision-note maxlength="500" value="'+esc(rev?.notes||"")+'" placeholder="اختياري"></label></div></details><details class="effort-task-details"><summary>المهام اليومية الأخرى</summary><div class="form-grid">'+EFFORT_TASKS.map(([key,label])=>'<label class="field">'+esc(label)+'<select data-individual-effort-task="'+key+'">'+effortStatusOptions(byTask[key])+'</select></label>').join("")+'</div></details><button type="button" class="btn" id="effort-individual-save">حفظ مهام الطالب</button></section>';
    editor.querySelector("#effort-individual-back").onclick=()=>{editor.innerHTML="";search.focus()};
    editor.querySelector("#effort-individual-save").onclick=async()=>{
     const card=editor.querySelector("[data-effort-individual-student]"),button=editor.querySelector("#effort-individual-save"),studentId=card.dataset.effortIndividualStudent;
@@ -4242,6 +4320,7 @@ async function effortIndividualPage(v,groups){
     const attendanceNote=card.querySelector("[data-individual-attendance-note]").value.trim();
     const memorized=card.querySelector("[data-individual-memorized]").value.trim(),memorizationNote=card.querySelector("[data-individual-memorization-note]").value.trim();
     const reviewed=card.querySelector("[data-individual-reviewed]").value.trim(),revisionNote=card.querySelector("[data-individual-revision-note]").value.trim();
+    const memorizationQuality=card.querySelector("[data-individual-memorization-quality]")?.value||"ordinary",revisionQuality=card.querySelector("[data-individual-revision-quality]")?.value||"good";
     const checks=Object.fromEntries([...card.querySelectorAll("[data-individual-effort-task]")].map(sel=>[sel.dataset.individualEffortTask,sel.value]).filter(pair=>pair[1]));
     if(!attendanceStatus&&!memorized&&!memorizationNote&&!reviewed&&!revisionNote&&!Object.keys(checks).length)return toast("اختر مهمة واحدة على الأقل قبل الحفظ",true);
     button.disabled=true;let saved=0;
@@ -4250,7 +4329,7 @@ async function effortIndividualPage(v,groups){
      for(const activity of ["memorization","revision"]){
       const amount=activity==="memorization"?memorized:reviewed,note=activity==="memorization"?memorizationNote:revisionNote,old=activity==="memorization"?mem:rev;
       if(!amount&&!note)continue;
-      const body={date:date.value,activity,memorized:activity==="memorization"?amount:"",reviewed:activity==="revision"?amount:"",notes:note,errors:0,corrected:false};
+      const body={date:date.value,activity,memorized:activity==="memorization"?amount:"",reviewed:activity==="revision"?amount:"",notes:note,quality:activity==="memorization"?memorizationQuality:revisionQuality,errors:0,corrected:false};
       if(old?.id)await api("/quran/progress/"+encodeURIComponent(old.id),{method:"PATCH",body:JSON.stringify(body)});
       else await api("/quran/progress",{method:"POST",body:JSON.stringify({...body,student_id:studentId})});
       saved++;
@@ -4385,9 +4464,9 @@ async function effortRankingPage(v){
    const metrics=[["effort","المتابعة اليدوية"],["wird","الورد"],["thabit","التثبيت"],["bring","الإحضار"],["memorization","الحفظ"]];
    const change=row=>row.rank_change===null||row.rank_change===undefined?'<span class="muted">—</span>':row.rank_change>0?'<strong style="color:#16834a">↑ '+row.rank_change+'</strong>':row.rank_change<0?'<strong style="color:#c0392b">↓ '+Math.abs(row.rank_change)+'</strong>':'<span class="muted">— ثابت</span>';
    if(!data.rows.length){host.innerHTML='<div class="empty">'+(scope==="team"?"لم تُسند عضوية فرقة لهذا الطالب بعد.":"لا توجد بيانات كافية لهذه الفترة.")+'</div>';return;}
-   const tableHtml='<div class="table-wrap ranking-table-wrap"><table class="ranking-table"><thead><tr><th>الترتيب</th><th>الطالب</th><th>نقاط الفترة</th><th>التغير</th>'+metrics.map(m=>'<th>'+m[1]+'</th>').join("")+'</tr></thead><tbody>'+data.rows.map(row=>'<tr><td><span class="rank-badge'+(row.rank===1?' is-first':row.rank===2?' is-second':row.rank===3?' is-third':'')+'">'+row.rank+'</span></td><td class="ranking-student">'+esc(row.name)+'</td><td class="ranking-score"><strong>'+Number(row.score||0)+'</strong></td><td>'+change(row)+'</td>'+metrics.map(m=>'<td class="ranking-metric'+(row.metrics[m[0]]===null?' is-empty':'')+'">'+(row.metrics[m[0]]===null?'—':row.metrics[m[0]]+'%')+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+   const tableHtml='<div class="table-wrap ranking-table-wrap"><table class="ranking-table"><thead><tr><th>الترتيب</th><th>الطالب</th><th>نقاط الفترة</th><th>التغير</th>'+metrics.map(m=>'<th>'+m[1]+'</th>').join("")+'</tr></thead><tbody>'+data.rows.map(row=>'<tr'+(row.flagged?' class="ranking-flagged" style="color:#c0392b" title="لديه استدراك مفتوح"':"")+'><td><span class="rank-badge'+(row.rank===1?' is-first':row.rank===2?' is-second':row.rank===3?' is-third':'')+'">'+row.rank+'</span></td><td class="ranking-student">'+esc(row.name)+(row.flagged?' <span class="pill" style="color:#c0392b;border-color:#c0392b">متخلف · استدراك مفتوح</span>':"")+'</td><td class="ranking-score"><strong>'+Number(row.score||0)+'</strong></td><td>'+change(row)+'</td>'+metrics.map(m=>'<td class="ranking-metric'+(row.metrics[m[0]]===null?' is-empty':'')+'">'+(row.metrics[m[0]]===null?'—':row.metrics[m[0]]+'%')+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
    const subtitle=scopeName+' · '+data.from_date+' إلى '+data.to_date+' · '+Number(data.total_count||data.rows.length)+' طالبًا';
-   host.innerHTML='<div class="section-head"><p class="muted small ranking-meta">'+esc(subtitle)+' · المقارنة السابقة: '+esc(data.previous_from_date||"—")+' إلى '+esc(data.previous_to_date||"—")+'</p><button type="button" class="btn secondary" id="ranking-print">طباعة / حفظ PDF</button></div>'+tableHtml+'<p class="muted small ranking-note">↑ صعود بعدد المراكز · ↓ تراجع بعدد المراكز · — ثبات أو عدم توفر فترة سابقة. النقاط هي صافي نقاط الإنجاز المسجلة داخل الفترة فقط، ولا تشمل رصيد المتجر.</p>';
+   host.innerHTML='<div class="section-head"><p class="muted small ranking-meta">'+esc(subtitle)+' · المقارنة السابقة: '+esc(data.previous_from_date||"—")+' إلى '+esc(data.previous_to_date||"—")+'</p><button type="button" class="btn secondary" id="ranking-print">طباعة / حفظ PDF</button></div>'+tableHtml+'<p class="muted small ranking-note">↑ صعود بعدد المراكز · ↓ تراجع بعدد المراكز · — ثبات أو عدم توفر فترة سابقة. النقاط هي صافي نقاط الإنجاز المسجلة داخل الفترة فقط، ولا تشمل رصيد المتجر. الصف الأحمر يعني أن للطالب استدراكًا مفتوحًا يحتاج متابعتك.</p>';
    $("#ranking-print")?.addEventListener("click",()=>printReportWindow("الترتيب "+periodLabel+" — "+scopeName,tableHtml,subtitle,{landscape:true}));
   }catch(e){host.innerHTML='<div class="notice error">'+esc(e.message)+'</div>'}
  };
@@ -4435,13 +4514,13 @@ async function quranRosterPage(v){
    if(!students.length){host.innerHTML='<div class="empty">لا يوجد طلاب في هذا الفوج.</div>';return}
    const records=await Promise.all(students.map(async student=>({student,rows:await api("/quran/progress?student_id="+encodeURIComponent(student.id))})));
    const existing={};records.forEach(({student,rows})=>{const row=rows.filter(x=>x.date===day&&x.activity===activity).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||"")))[0];if(row)existing[student.id]=row});
-   host.innerHTML='<p class="muted small">'+esc((groups.find(g=>String(g.id)===gid)||{}).name||"الفوج")+' · '+esc(day)+' · '+students.length+' طالبًا</p><div class="quran-roster-list">'+students.map(student=>{const old=existing[student.id],value=activity==="revision"?(old?.reviewed||""):(old?.memorized||"");return '<article class="card quran-roster-student" data-quran-roster-student="'+esc(student.id)+'" data-existing-id="'+esc(old?.id||"")+'"><h3>'+esc(studentDisplayName(student.name))+'</h3><label class="field">'+(activity==="revision"?"مقدار المراجعة":"مقدار الحفظ")+'<input data-quran-amount maxlength="300" value="'+esc(value)+'" placeholder="'+(activity==="revision"?"مثال: مراجعة الأثمان 10–15":"مثال: حفظ الثمن 15")+'"></label><label class="field">ملاحظة مختصرة<input data-quran-note maxlength="500" value="'+esc(old?.notes||"")+'" placeholder="اختياري"></label>'+(old?'<small class="muted">يوجد سجل محفوظ لهذا اليوم؛ سيُحدّث بدل إنشاء سجل مكرر.</small>':'')+'</article>'}).join("")+'</div><button type="button" class="btn" id="quran-roster-save">حفظ '+activityLabel+' للفوج</button>';
+   host.innerHTML='<p class="muted small">'+esc((groups.find(g=>String(g.id)===gid)||{}).name||"الفوج")+' · '+esc(day)+' · '+students.length+' طالبًا</p><div class="quran-roster-list">'+students.map(student=>{const old=existing[student.id],value=activity==="revision"?(old?.reviewed||""):(old?.memorized||"");return '<article class="card quran-roster-student" data-quran-roster-student="'+esc(student.id)+'" data-existing-id="'+esc(old?.id||"")+'"><h3>'+esc(studentDisplayName(student.name))+'</h3><label class="field">'+(activity==="revision"?"مقدار المراجعة":"مقدار الحفظ")+'<input data-quran-amount maxlength="300" value="'+esc(value)+'" placeholder="'+(activity==="revision"?"مثال: مراجعة الأثمان 10–15":"مثال: حفظ الثمن 15")+'"></label><label class="field">ملاحظة مختصرة<input data-quran-note maxlength="500" value="'+esc(old?.notes||"")+'" placeholder="اختياري"></label>'+(activity==="memorization"?'<label class="field">جودة الحفظ<select data-quran-quality>'+Object.entries(QURAN_HIFZ_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((old?.quality)||"ordinary")===id?"selected":"")+'>'+esc(q.label+" · "+q.points+" لكل ثمن")+'</option>').join("")+'</select></label>':'<label class="field">جودة المراجعة<select data-quran-quality>'+Object.entries(QURAN_THABIT_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((old?.quality)||"good")===id?"selected":"")+'>'+esc(q)+'</option>').join("")+'</select></label>')+(old?'<small class="muted">يوجد سجل محفوظ لهذا اليوم؛ سيُحدّث بدل إنشاء سجل مكرر.</small>':'')+'</article>'}).join("")+'</div><button type="button" class="btn" id="quran-roster-save">حفظ '+activityLabel+' للفوج</button>';
    $("#quran-roster-save").onclick=async()=>{
-    const cards=[...host.querySelectorAll("[data-quran-roster-student]")].map(card=>({card,student_id:card.dataset.quranRosterStudent,id:card.dataset.existingId,amount:card.querySelector("[data-quran-amount]").value.trim(),notes:card.querySelector("[data-quran-note]").value.trim()})).filter(x=>x.amount||x.notes);
+    const cards=[...host.querySelectorAll("[data-quran-roster-student]")].map(card=>({card,student_id:card.dataset.quranRosterStudent,id:card.dataset.existingId,amount:card.querySelector("[data-quran-amount]").value.trim(),notes:card.querySelector("[data-quran-note]").value.trim(),quality:card.querySelector("[data-quran-quality]")?.value||""})).filter(x=>x.amount||x.notes);
     if(!cards.length)return toast("أدخل مقدار الحفظ أو المراجعة لطالب واحد على الأقل",true);
     const btn=$("#quran-roster-save");btn.disabled=true;let saved=0,failed=[];
     for(const entry of cards){
-     const body={date:day,activity,memorized:activity==="memorization"?entry.amount:"",reviewed:activity==="revision"?entry.amount:"",notes:entry.notes,errors:0,corrected:false};
+     const body={date:day,activity,memorized:activity==="memorization"?entry.amount:"",reviewed:activity==="revision"?entry.amount:"",notes:entry.notes,quality:entry.quality,errors:0,corrected:false};
      try{if(entry.id)await api("/quran/progress/"+encodeURIComponent(entry.id),{method:"PATCH",body:JSON.stringify(body)});else await api("/quran/progress",{method:"POST",body:JSON.stringify({...body,student_id:entry.student_id})});saved++}catch(error){failed.push({name:entry.card.querySelector("h3")?.textContent||"طالب",message:error.message})}
     }
     toast("حُفظت متابعة "+saved+" طالبًا"+(failed.length?"؛ تعذّر حفظ "+failed.length:""));
@@ -4556,16 +4635,16 @@ async function leaderboardPage(v){
  let groupId=isStudent?(S.user.group_id||((S.groups[0]||{}).id||"")):(safeStore.getSession("ihsan_leaderboard_group")||((S.groups[0]||{}).id||""));
  const savedScope=safeStore.getSession("ihsan_leaderboard_scope")||"group";
  const selectedScope=isAdmin&&savedScope==="all"?"__all__":groupId;
- const sortOptions=[["points","النتيجة العامة"],["attendance_rate","المواظبة والحضور"],["quran_rate","الحفظ والمراجعة"],["quiz_rate","إتقان الاختبارات"],["challenge_rate","التحديات"]];
+ const sortOptions=[["points","نقاط الإنجاز"],["attendance_rate","المواظبة والحضور"],["quran_rate","الحفظ والمراجعة"],["quiz_rate","إتقان الاختبارات"],["challenge_rate","التحديات"]];
  const savedSort=safeStore.getSession("ihsan_leaderboard_sort")||"points";
  const domainOptions=sortOptions.map(x=>'<option value="'+x[0]+'" '+(savedSort===x[0]?"selected":"")+'>'+x[1]+'</option>').join("");
  const scopeOptions=(isAdmin?'<option value="__all__" '+(selectedScope==="__all__"?"selected":"")+' >كل الأفواج</option>':"")+S.groups.map(g=>'<option value="'+esc(g.id)+'" '+(selectedScope===g.id?"selected":"")+'>'+esc(g.name)+'</option>').join("");
- v.innerHTML=rankingNav("leaderboard")+head("الترتيب العام","ترتيب تشجيعي يوازن بين المواظبة والقرآن والاختبارات والتحديات، ولا يقيس قيمة الطالب.")+
+ v.innerHTML=rankingNav("leaderboard")+head("الترتيب العام","ترتيب بنقاط الإنجاز المسجلة للطالب في كل السجلات، مع أعمدة توضيحية للمواظبة والقرآن والاختبارات والتحديات. الترتيب للتحفيز فقط، ولا يقيس قيمة الطالب.")+
  (staff?'<section class="card leaderboard-controls"><div class="form-grid">'+
  '<label class="field">نطاق الترتيب<select id="leaderboard-group">'+scopeOptions+'</select></label>'+
  '<label class="field">رتّب حسب<select id="leaderboard-domain">'+domainOptions+'</select></label>'+
  '</div><p class="muted small">يمكن للمدير العام عرض جميع الأفواج؛ أما بقية الأدوار فتظهر لها الأفواج الواقعة ضمن صلاحياتها فقط.</p><button class="btn" id="leaderboard-refresh">تحديث الترتيب</button></section>':
- '<p class="muted small">يعرض هذا الترتيب طلاب فوجك فقط. النتيجة العامة: 25٪ المواظبة، 35٪ القرآن، 30٪ إتقان الاختبارات، 10٪ التحديات.</p>')+
+ '<p class="muted small">يعرض هذا الترتيب طلاب فوجك فقط. النقاط هي صافي نقاط الإنجاز المسجلة لك، ولا تشمل رصيد المتجر؛ وأعمدة المواظبة والقرآن والاختبارات والتحديات توضيحية.</p>')+
  '<div id="leaderboard-content" class="loading">جار حساب الترتيب…</div>';
  const render=async()=>{
   const scope=staff?($("#leaderboard-group")?.value||""):"";
@@ -4581,7 +4660,7 @@ async function leaderboardPage(v){
    if(!rows.length){host.innerHTML='<div class="card empty">لا توجد بيانات كافية للترتيب بعد. يبدأ الترتيب مع تسجيل الحضور والحفظ والمراجعة والاختبارات.</div>';return}
    const sorted=rows.slice().sort((a,b)=>Number(b[sortKey]||0)-Number(a[sortKey]||0)||Number(b.points||0)-Number(a.points||0)||compareStudentNames(a.name,b.name));
    const percent=value=>Number(value||0).toLocaleString("ar-DZ")+"٪";
-   host.innerHTML='<section class="card leaderboard-results"><div class="notice">الترتيب للتحفيز فقط، ولا يستبدل تقييم المعلم لجودة الحفظ والتجويد والفهم.</div><div class="table-wrap"><table><thead><tr><th>الترتيب</th><th>الطالب</th>'+(all?'<th>الفوج</th>':"")+'<th>النتيجة /100</th><th>المواظبة</th><th>القرآن</th><th>الاختبارات</th><th>التحديات</th></tr></thead><tbody>'+sorted.map((r,i)=>'<tr '+(r.is_self?'class="leaderboard-self"':"")+'><td>'+(i+1)+'</td><td>'+esc(r.name)+(r.is_self?' <span class="pill">أنت</span>':"")+'</td>'+(all?'<td>'+esc(r.group_name||"بلا فوج")+'</td>':"")+'<td><strong>'+Number(r.points||0)+'</strong></td><td>'+percent(r.attendance_rate)+'</td><td>'+percent(r.quran_rate)+'</td><td>'+percent(r.quiz_rate)+'</td><td>'+percent(r.challenge_rate)+'</td></tr>').join("")+'</tbody></table></div></section>';
+   host.innerHTML='<section class="card leaderboard-results"><div class="notice">الترتيب للتحفيز فقط، ولا يستبدل تقييم المعلم لجودة الحفظ والتجويد والفهم.</div><div class="table-wrap"><table><thead><tr><th>الترتيب</th><th>الطالب</th>'+(all?'<th>الفوج</th>':"")+'<th>نقاط الإنجاز</th><th>المواظبة</th><th>القرآن</th><th>الاختبارات</th><th>التحديات</th></tr></thead><tbody>'+sorted.map((r,i)=>'<tr '+(r.is_self?'class="leaderboard-self"':"")+'><td>'+(i+1)+'</td><td>'+esc(r.name)+(r.is_self?' <span class="pill">أنت</span>':"")+'</td>'+(all?'<td>'+esc(r.group_name||"بلا فوج")+'</td>':"")+'<td><strong>'+Number(r.points||0)+'</strong></td><td>'+percent(r.attendance_rate)+'</td><td>'+percent(r.quran_rate)+'</td><td>'+percent(r.quiz_rate)+'</td><td>'+percent(r.challenge_rate)+'</td></tr>').join("")+'</tbody></table></div></section>';
   }catch(e){host.innerHTML='<div class="notice error">'+esc(e.message)+'</div>'}
  };
  $("#leaderboard-refresh")?.addEventListener("click",render);

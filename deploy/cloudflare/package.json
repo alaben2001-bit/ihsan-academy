@@ -19,6 +19,7 @@
     "test:signup:local": "node scripts/signup-journey-test.mjs",
     "test:cards:print": "node scripts/cards-print-layout-test.mjs",
     "test:points:system": "node scripts/points-system-acceptance-test.mjs",
+    "test:hardening:local": "node scripts/hardening-local-test.mjs",
     "test:cards:bulk": "node scripts/cards-bulk-local-test.mjs",
     "test:cards:merge-restore": "node scripts/cards-d1-merge-restore-test.mjs"
   },

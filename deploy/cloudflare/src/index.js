@@ -86,18 +86,29 @@ const uuid = () => crypto.randomUUID();
 const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
 const unhex = value => new Uint8Array((value.match(/.{1,2}/g) || []).map(x => parseInt(x, 16)));
 const hashToken = async token => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)));
-async function passwordHash(password, saltHex = hex(crypto.getRandomValues(new Uint8Array(16)))) {
+// Cloudflare's free plan has a very small per-request CPU budget, so the
+// iteration count is deliberately kept at 50k. The stored hash records its own
+// iteration count, so it can be raised later without invalidating old hashes:
+// verifyPassword derives with the stored count, and login re-hashes when the
+// stored count is below PASSWORD_HASH_ITERATIONS.
+const PASSWORD_HASH_ITERATIONS = 50000;
+async function passwordHash(password, saltHex = hex(crypto.getRandomValues(new Uint8Array(16))), iterations = PASSWORD_HASH_ITERATIONS) {
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(saltHex), iterations: 50000 }, material, 256);
-  return `pbkdf2-sha256$50000$${saltHex}$${hex(bits)}`;
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(saltHex), iterations }, material, 256);
+  return `pbkdf2-sha256$${iterations}$${saltHex}$${hex(bits)}`;
 }
 async function verifyPassword(password, stored) {
   const [algorithm, roundsText, salt, expected] = String(stored || "").split("$");
-  if (algorithm !== "pbkdf2-sha256" || roundsText !== "50000" || !salt || !expected) return false;
-  const actual = (await passwordHash(password, salt)).split("$")[3];
+  const rounds = Number(roundsText);
+  if (algorithm !== "pbkdf2-sha256" || !Number.isInteger(rounds) || rounds < 10000 || rounds > 1000000 || !/^[a-f0-9]{32}$/.test(salt || "") || !/^[a-f0-9]{64}$/.test(expected || "")) return false;
+  const actual = (await passwordHash(password, salt, rounds)).split("$")[3];
   if (actual.length !== expected.length) return false;
   let diff = 0; for (let i = 0; i < actual.length; i++) diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
   return diff === 0;
+}
+function passwordNeedsRehash(stored) {
+  const rounds = Number(String(stored || "").split("$")[1]);
+  return Number.isInteger(rounds) && rounds < PASSWORD_HASH_ITERATIONS;
 }
 let googleJwksCache = null;
 let googleJwksCacheUntil = 0;
@@ -282,12 +293,16 @@ async function uniqueStudentIdentity(env, value, exceptUserId = null, studentId 
   }
   throw new Error("تعذّر توليد اسم دخول فريد لهذا الطالب");
 }
-const INITIAL_STUDENT_PASSWORD = "12345678";
-// Provision in small UI batches; ambiguous or inactive-group students remain untouched.
-// Linked accounts are intentionally excluded from password resets.
-// All newly provisioned students must change this initial password before using the academy.
+// Every new account gets its own random temporary password. It is shown once to
+// the staff member who created the account, and must be changed on first login.
+// Ambiguous characters (0/O, 1/l/I) are omitted so the password is easy to read
+// aloud or copy from a printed list.
+const TEMP_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 function generateStudentTemporaryPassword() {
-  return INITIAL_STUDENT_PASSWORD;
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  let out = "";
+  for (const byte of bytes) out += TEMP_PASSWORD_ALPHABET[byte % TEMP_PASSWORD_ALPHABET.length];
+  return out;
 }
 async function parseBody(request, maxBytes = 32000) {
   try { return { value: await bodyJson(request, maxBytes), error: null }; }
@@ -400,7 +415,19 @@ async function insertPointEvent(env, event) {
   const result = await env.DB.prepare(
     "INSERT OR IGNORE INTO point_events (id,student_id,group_id,rule_id,event_type,kind,points,reason,event_key,awarded_date,source_collection,source_id,awarded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
   ).bind(id, event.student_id, event.group_id || null, event.rule_id || null, event.event_type, event.kind, event.points, event.reason || "", event.event_key, event.awarded_date, event.source_collection || null, event.source_id || null, event.awarded_by || null).run();
-  return { id, inserted: Number(result?.meta?.changes || 0) > 0 };
+  const inserted = Number(result?.meta?.changes || 0) > 0;
+  // Every inserted point movement leaves an audit_log row here, in the single
+  // write path, so automatic awards are audited exactly like manual ones.
+  // A failed audit write must not roll back the ledger row (event_key keeps
+  // retries idempotent), so it is logged to the console instead of failing.
+  if (inserted && event.awarded_by) {
+    try {
+      await log(env, event.awarded_by, "point_event_award", { event_id: id, student_id: event.student_id, group_id: event.group_id || null, event_type: event.event_type, kind: event.kind, points: event.points, event_key: event.event_key, awarded_date: event.awarded_date });
+    } catch (error) {
+      console.error("Ihsan point award audit log failed", { event_id: id, message: String(error?.message || error) });
+    }
+  }
+  return { id, inserted };
 }
 
 async function awardPointsForEvent(env, options) {
@@ -826,11 +853,17 @@ const LEARNING_SCHEMA_STATEMENTS = [
     ('rule-hifz-tajweed','hifz_tajweed','حفظ ثمن بالتجويد','خمس وعشرون نقطة بدل نقاط الحفظ الأساسية.',25,25,1,1,1,9),
     ('rule-poetry','poetry','أربعة أبيات','كل أربعة أبيات بخمسة نقاط.',5,5,1,1,1,10),
     ('rule-support-others','support_others','دعم الآخرين','زيادة ثلاثين بالمئة على الإنجاز المعتمد.',1,1,1,1,1,11)`,
-  `UPDATE point_rules SET name='قراءة حزب',description='عشر نقاط للحزب المقروء.',achievement_points=10,store_points=10,max_per_day=1,auto_award=1,active=1 WHERE event_type='quran_reading'`,
-  `UPDATE point_rules SET active=1,auto_award=1,achievement_points=30,store_points=30,max_per_day=1 WHERE event_type='attendance_present'`,
-  `UPDATE point_rules SET active=1,auto_award=1,achievement_points=20,store_points=20,max_per_day=1,description='عشرون نقطة للحفظ المعتمد.' WHERE event_type IN ('hifz_no_errors','hifz_tajweed')`,
-  `UPDATE point_rules SET active=0,auto_award=0 WHERE event_type='quran_entry'`,
+  // تُصحّح هذه القيم مرة واحدة فقط عند بقاء القيمة الافتراضية القديمة. أي
+  // تعديل يعتمده الشيخ من لوحة القواعد يبقى محفوظًا ولا يُلغى عند إقلاع الخادم.
+  `UPDATE point_rules SET name='قراءة حزب',description='عشر نقاط لكل حزب مقروء.',achievement_points=10,store_points=10,max_per_day=4,auto_award=1,active=1 WHERE event_type='quran_reading' AND achievement_points=5`,
+  `UPDATE point_rules SET active=1,auto_award=1,achievement_points=5,store_points=2,max_per_day=1 WHERE event_type='attendance_present' AND achievement_points=30`,
+  `UPDATE point_rules SET active=1,auto_award=1,achievement_points=30,store_points=30,max_per_day=1,description='ثلاثون نقطة بدل نقاط الحفظ الأساسية (20) عند حفظ الثمن بلا أخطاء.' WHERE event_type='hifz_no_errors' AND achievement_points=20`,
+  `UPDATE point_rules SET active=1,auto_award=1,achievement_points=25,store_points=25,max_per_day=1,description='خمس وعشرون نقطة بدل نقاط الحفظ الأساسية (20) عند حفظ الثمن بالتجويد.' WHERE event_type='hifz_tajweed' AND achievement_points=20`,
+  `UPDATE point_rules SET active=0,auto_award=0 WHERE event_type='quran_entry' AND active=1`,
   `INSERT OR IGNORE INTO point_rules (id,event_type,name,description,achievement_points,store_points,max_per_day,auto_award,active,sort_order) VALUES ('rule-quran-daily-approved','quran_daily_approved','إنجاز قرآني معتمد','تُمنح بعد اعتماد الشيخ للحفظ الجديد أو التثبيت أو متابعة المعلم الموثقة.',10,5,3,1,1,21)`,
+  `INSERT OR IGNORE INTO point_rules (id,event_type,name,description,achievement_points,store_points,max_per_day,auto_award,active,sort_order) VALUES ('rule-friday-sard','friday_sard','سرد الجمعة','ثلاثون نقطة للسرد بلا أخطاء وعشرون بأخطاء يسيرة، تضاف خمس عند الإتمام في الزمن القياسي، ولا تُمنح إلا باعتماد الشيخ.',30,30,1,1,1,22)`,
+  `INSERT OR IGNORE INTO point_rules (id,event_type,name,description,achievement_points,store_points,max_per_day,auto_award,active,sort_order) VALUES ('rule-station-approved','station_approved','محطة الشيخ','خمسون نقطة مرة واحدة عند اعتماد محطة 15/30/45/60 حزبًا.',50,50,NULL,1,1,23)`,
+  `INSERT OR IGNORE INTO point_rules (id,event_type,name,description,achievement_points,store_points,max_per_day,auto_award,active,sort_order) VALUES ('rule-monthly-quran-test','monthly_quran_test','اختبار قرآني شهري','عشرون نقطة عند النجاح وثلاثون عند الامتياز (90% فأكثر) لكل اختبار شهري: حفظ وتثبيت وورد، مرة واحدة شهريًا لكل نوع باعتماد الشيخ.',20,20,NULL,1,1,24)`,
   `CREATE TABLE IF NOT EXISTS student_point_streaks (
     student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
     activity TEXT NOT NULL CHECK(activity IN ('hifz','fajr','shuruq')),
@@ -931,6 +964,7 @@ const QURAN_SCHEMA_STATEMENTS = [
     unit TEXT NOT NULL DEFAULT '',
     repetitions INTEGER NOT NULL DEFAULT 0 CHECK (repetitions >= 0 AND repetitions <= 100),
     linked_scope TEXT NOT NULL DEFAULT '',
+    quality TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     approval_status TEXT NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('pending','approved','rejected')),
     reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
@@ -971,6 +1005,10 @@ const QURAN_SCHEMA_STATEMENTS = [
     signed_reciter INTEGER NOT NULL DEFAULT 0 CHECK (signed_reciter IN (0,1)),
     signed_listener INTEGER NOT NULL DEFAULT 0 CHECK (signed_listener IN (0,1)),
     override_reason TEXT NOT NULL DEFAULT '',
+    approval_status TEXT NOT NULL DEFAULT 'pending' CHECK (approval_status IN ('pending','approved','rejected')),
+    approval_note TEXT NOT NULL DEFAULT '',
+    reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_at TEXT,
     created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     CHECK (reciter_id <> listener_id)
@@ -1027,7 +1065,22 @@ async function ensureQuranSchema(env) {
     await ensureDailyColumn("reviewed_by","ALTER TABLE quran_daily ADD COLUMN reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL");
     await ensureDailyColumn("reviewed_at","ALTER TABLE quran_daily ADD COLUMN reviewed_at TEXT");
     await ensureDailyColumn("approval_note","ALTER TABLE quran_daily ADD COLUMN approval_note TEXT NOT NULL DEFAULT ''");
+    await ensureDailyColumn("quality","ALTER TABLE quran_daily ADD COLUMN quality TEXT NOT NULL DEFAULT ''");
     await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_quran_daily_approval ON quran_daily(approval_status,day)").run();
+    const ensureSessionColumn=async(name,sql)=>{
+      const current=await env.DB.prepare("PRAGMA table_info(quran_pair_sessions)").all();
+      if((current.results||[]).some(column=>column.name===name))return;
+      try{await env.DB.prepare(sql).run()}catch(error){
+        const refreshed=await env.DB.prepare("PRAGMA table_info(quran_pair_sessions)").all();
+        if(!(refreshed.results||[]).some(column=>column.name===name))throw error;
+      }
+    };
+    // الجلسات القديمة أُنجزت قبل مسار الاعتماد، فتبقى معتمدة تاريخيًا؛ والجديدة معلّقة.
+    await ensureSessionColumn("approval_status","ALTER TABLE quran_pair_sessions ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('pending','approved','rejected'))");
+    await ensureSessionColumn("approval_note","ALTER TABLE quran_pair_sessions ADD COLUMN approval_note TEXT NOT NULL DEFAULT ''");
+    await ensureSessionColumn("reviewed_by","ALTER TABLE quran_pair_sessions ADD COLUMN reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL");
+    await ensureSessionColumn("reviewed_at","ALTER TABLE quran_pair_sessions ADD COLUMN reviewed_at TEXT");
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_quran_pair_sessions_approval ON quran_pair_sessions(approval_status,day)").run();
     return true;
   })().catch(error => { quranSchemaReady = null; throw error; });
   return quranSchemaReady;
@@ -1381,6 +1434,80 @@ const QURAN_WARD = { 1: "حزب واحد", 2: "حزبان", 4: "أربعة أح�
 const QURAN_KIND_LABELS = { hifz: "الحفظ الجديد", thabit: "التثبيت", ward: "الورد" };
 const QURAN_MAKEUP_REASONS = { shortcoming: "تقصير", interruption: "انقطاع", incapacity: "عجز عن الإنجاز", circumstance: "ظرف يحتاج إلى معالجة" };
 const QURAN_RUBRIC = { accuracy: 50, steady: 20, flow: 15, time: 15 };
+// جودة الحفظ: القيمة بديل عن نقاط الحفظ الأساسية كما نصّت قواعد الإحسان.
+const QURAN_HIFZ_QUALITY = {
+  perfect: { points: 30, label: "بلا أخطاء" },
+  tajweed: { points: 25, label: "بالتجويد" },
+  ordinary: { points: 20, label: "عادي" }
+};
+const QURAN_THABIT_QUALITY = { excellent: "ممتاز", good: "جيد", needs_work: "يحتاج تثبيتًا" };
+const QURAN_WARD_HIZB_POINTS = 10;
+const QURAN_THABIT_DAILY_POINTS = 5;
+// الوزن بالحزب لوحدة القياس؛ الأثمان والحزب وحدة الإحسان المنشورة، وما دونها
+// يُقدَّر تقديرًا شفافًا (المصحف المدني: 20 صفحة للحزب) ويظهر للطالب قبل الحفظ.
+const QURAN_UNIT_HIZB = {
+  "حزب": 1, "حزبان": 2, "أربعة أحزاب": 4,
+  "نصف حزب": 0.5, "ربع حزب": 0.25, "ثمن حزب": 0.125, "ثلاثة أثمان حزب": 0.375, "ثلاثة أرباع": 0.75,
+  "وجه": 0.125, "صفحة": 0.05, "سطر": 0.05 / 15, "آية": 0.003
+};
+function quranUnitsToHizb(amount, unit) {
+  const n = Math.max(0, Number(amount) || 0);
+  const weight = QURAN_UNIT_HIZB[String(unit || "").trim()];
+  return n * (weight === undefined ? 1 : weight);
+}
+function quranComputedPoints(kind, amount, unit, quality) {
+  if (kind === "hifz") {
+    const athman = Math.min(3, quranUnitsToHizb(amount, unit) * 8);
+    const per = (QURAN_HIFZ_QUALITY[quality] || QURAN_HIFZ_QUALITY.ordinary).points;
+    return amount > 0 ? Math.max(1, Math.round(athman * per)) : 0;
+  }
+  if (kind === "ward") {
+    const ahzab = Math.min(4, quranUnitsToHizb(amount, unit));
+    return amount > 0 ? Math.max(1, Math.round(ahzab * QURAN_WARD_HIZB_POINTS)) : 0;
+  }
+  if (kind === "thabit") return amount > 0 ? QURAN_THABIT_DAILY_POINTS : 0;
+  return 0;
+}
+function quranQualityLabel(kind, quality) {
+  if (kind === "hifz") return (QURAN_HIFZ_QUALITY[quality] || QURAN_HIFZ_QUALITY.ordinary).label;
+  if (kind === "thabit") return QURAN_THABIT_QUALITY[quality] || QURAN_THABIT_QUALITY.good;
+  return "";
+}
+function normalizeQuranQuality(kind, value) {
+  const quality = String(value || "").trim().toLowerCase();
+  if (kind === "hifz") return QURAN_HIFZ_QUALITY[quality] ? quality : "ordinary";
+  if (kind === "thabit") return QURAN_THABIT_QUALITY[quality] ? quality : "good";
+  return "";
+}
+// مسارات الشيخ اليدوية تكتب المقدار نصًا («حفظ الثمن 15»، «الأثمان من رقم 10 إلى 15»).
+// نعدّ الأثمان من النص بنفس منطق صفحة إنجاز الحفظ، بسقف يومي 3 أثمان للنقاط.
+function quranTextAthmanCount(text) {
+  const value = String(text || "");
+  const range = value.match(/(?:من\s+رقم\s*|الأثمان\s+من\s+رقم\s*|الثمن\s+من\s+رقم\s*|رقم\s*)(\d+)(?:\s*(?:إلى\s+رقم\s*|إلى\s*)(\d+))?/);
+  if (range && range[2]) return Math.max(1, Number(range[2]) - Number(range[1]) + 1);
+  if (range) return 1;
+  const dash = value.match(/(\d+)\s*[-–]\s*(\d+)/);
+  if (dash) return Math.max(1, Number(dash[2]) - Number(dash[1]) + 1);
+  return 1;
+}
+// سرد الجمعة: 30 بلا أخطاء، 20 بأخطاء يسيرة (درجة 60+)، +5 عند الإتمام في
+// الزمن القياسي. لا تُمنح إلا باعتماد الشيخ للجلسة الموقعة من الطرفين.
+function quranSardPoints(session) {
+  const errors = Number(session?.errors || 0), score = Number(session?.score || 0);
+  let points = errors === 0 ? 30 : score >= 60 ? 20 : 0;
+  if (points > 0 && Number(session?.expected_minutes || 0) > 0 && Number(session?.minutes || 0) > 0 && Number(session.minutes) <= Number(session.expected_minutes)) points += 5;
+  return points;
+}
+function quranProgressPoints(kind, text, quality) {
+  if (!String(text || "").trim()) return 0;
+  if (kind === "hifz") {
+    const athman = Math.min(3, quranTextAthmanCount(text));
+    const per = (QURAN_HIFZ_QUALITY[quality] || QURAN_HIFZ_QUALITY.ordinary).points;
+    return athman * per;
+  }
+  if (kind === "thabit") return QURAN_THABIT_DAILY_POINTS;
+  return 0;
+}
 
 // ---------------------------------------------------------------------------
 // توحيد قراءة مسار القرآن بلا ترحيل أو إعادة كتابة للسجلات:
@@ -1895,8 +2022,10 @@ async function recordAutomaticActivityStreak(env, { studentId, groupId, activity
     "SELECT event_key,MAX(points) AS points FROM point_events WHERE student_id=? AND awarded_date BETWEEN ? AND ? AND reversed_at IS NULL AND (" + clauses.join(" OR ") + ") GROUP BY event_key"
   ).bind(...binds).all() : { results: [] };
   const baseTotal = (baseRows.results || []).reduce((sum, row) => sum + Math.max(0, Number(row.points || 0)), 0);
+  // قواعد الإحسان تنص على +50% عند محطات 5/10/20/30 فقط، لا من اليوم الثالث.
+  const bonusMilestones = [5, 10, 20, 30];
   let bonus = 0;
-  if (days >= 3 && baseTotal > 0) {
+  if (bonusMilestones.includes(days) && baseTotal > 0) {
     const earnedTarget = Math.floor(baseTotal / 2);
     const prefix = "streak-half:" + studentId + ":" + activity + ":" + startDate + ":";
     const prior = await env.DB.prepare("SELECT COALESCE(SUM(points),0) AS points FROM point_events WHERE student_id=? AND event_type='streak_bonus' AND kind='achievement' AND substr(event_key,1,?)=? AND reversed_at IS NULL")
@@ -1918,7 +2047,7 @@ async function recordAutomaticActivityStreak(env, { studentId, groupId, activity
       .bind(uuid(), studentId, activity, startDate, days).run();
     if (Number(inserted?.meta?.changes || 0) > 0) badge = { milestone_days: days, points_awarded: 0 };
   }
-  return { counted: true, days, base_points: baseTotal, streak_bonus: bonus, bonus_rate: days >= 3 ? 0.5 : 0, milestone: badge };
+  return { counted: true, days, base_points: baseTotal, streak_bonus: bonus, bonus_rate: bonusMilestones.includes(days) ? 0.5 : 0, milestone: badge };
 }
 
 async function quranStreak(env, studentId) {
@@ -2405,6 +2534,14 @@ export default {
       const parsed=await parseBody(request); if(parsed.error)return parsed.error; const b=parsed.value;
       const identity=clean(b.identity??b.email,200).toLowerCase(), password=String(b.password||"");
       if(!identity||!password||password.length>1024)return fail(400,"أدخل الاسم الكامل أو اسم الدخول وكلمة المرور");
+      // A per-IP ceiling slows distributed guessing without replacing the
+      // per-identity lockout below. Skipped when the platform supplies no IP
+      // header (for example local tests), so it never blocks local development.
+      const ipKey=clean(request.headers.get("cf-connecting-ip")||request.headers.get("x-forwarded-for")||"",120);
+      if(ipKey){
+        const ipLimit=await rateLimit(env,"login-ip",ipKey,120,3600);
+        if(!ipLimit.allowed)return fail(429,"محاولات دخول كثيرة من هذا الاتصال. انتظر قليلًا ثم أعد المحاولة.");
+      }
       // أسماء الطلاب تُطابق بعد توحيد Unicode وإزالة التشكيل؛ لا نسمح بدخول اسم ملتبس.
       // اختبار هذا المسار مضاف إلى رحلة الطالب المحلية في CI.
       // اسم الطالب الكامل صالح للدخول فقط إذا كان مرتبطًا بحساب نشط وفريد؛
@@ -2426,6 +2563,7 @@ export default {
         return fail(401,"بيانات الدخول غير صحيحة");
       }
       await env.DB.prepare("DELETE FROM login_attempts WHERE identity_normalized=?").bind(loginKey).run();
+      if(passwordNeedsRehash(user.password_hash))await env.DB.prepare("UPDATE users SET password_hash=? WHERE id=?").bind(await passwordHash(password),user.id).run();
       const token=hex(crypto.getRandomValues(new Uint8Array(32)));
       const remember=b.remember===true;
       const sessionLifetimeMs=(remember?30*24:12)*60*60*1000;
@@ -2495,14 +2633,11 @@ export default {
         attendance={date,status:"present",automatic:true};
         attendanceAwards=(await env.DB.prepare("SELECT kind,points,event_key FROM point_events WHERE student_id=? AND event_type='attendance_present' AND awarded_date=? AND event_key=? AND reversed_at IS NULL").bind(student.id,date,"attendance:"+date+":"+student.id).all()).results||[];
       }
-      let hifzAwards=[];
-      if(resolvedKind==="add_points"&&task==="hifz"){
-        const date=academyDate();
-        hifzAwards=await awardPointsForEvent(env,{studentId:student.id,groupId:student.group_id,eventType:"hifz_no_errors",eventKey:"hifz:"+date+":"+student.id,date,reason:"اعتماد حفظ الطالب بمسح البطاقة",sourceCollection:"student_card_scan",sourceId:date+":"+student.id,awardedBy:scanner.id});
-      }
+      // المسح لا يمنح نقاط الحفظ تلقائيًا: يفتح بطاقة الطالب لاختيار المقدار
+      // والجودة، ثم تُعتمد النقاط مرة واحدة. المسح وسيلة تنقل لا مصدر نقاط.
       const totals=await pointsTotals(env,student.id);
       await log(env,scanner.id,"student_card_scan_"+kind,{card_id:card.id,student_id:student.id});
-      return json({ok:true,kind,student:{id:student.id,name:student.name,group_id:student.group_id,group_name:student.group_name||""},totals,attendance,attendance_awards:attendanceAwards,hifz_awards:hifzAwards,next:resolvedKind==="add_points"?"points":"profile"});
+      return json({ok:true,kind,student:{id:student.id,name:student.name,group_id:student.group_id,group_name:student.group_name||""},totals,attendance,attendance_awards:attendanceAwards,requires_quality:resolvedKind==="add_points"&&task==="hifz",next:resolvedKind==="add_points"?"points":"profile"});
     }
     const user=await currentUser(request,env); if(!user)return fail(401,"يرجى تسجيل الدخول");
     if (!bearerSessionToken(request) && cookieSessionToken(request) && ["POST","PUT","PATCH","DELETE"].includes(method) && !csrfIsValid(request)) return fail(403,"تعذّر التحقق من حماية الطلب. حدّث الصفحة ثم أعد المحاولة.");
@@ -2781,7 +2916,8 @@ export default {
       if(user.role!=="admin"&&user.role!=="director")return fail(403,"إيقاف الأفواج للمدير العام أو مدير المدرسة");if(!await canManageGroup(env,user,groupMatch[1]))return fail(403,"الفوج خارج نطاق صلاحيتك");await env.DB.prepare("UPDATE groups SET active=0 WHERE id=?").bind(groupMatch[1]).run();await log(env,user.id,"group_deactivate",{id:groupMatch[1]});return json({ok:true});
     }
     // إنشاء حساب معلّم باسم دخول فريد؛ لا يُشترط بريد إلكتروني.
-    // كلمة المرور الأولية موحدة مؤقتًا، ويمنع must_change_password استعمال المنصة حتى تغييرها.
+    // لكل حساب كلمة مرور مؤقتة عشوائية تُعرض مرة واحدة، ويمنع must_change_password
+    // استعمال المنصة حتى تغييرها.
     if(path==="/api/teachers"&&method==="POST"){
       if(user.role!=="admin")return fail(403,"إنشاء حسابات المعلمين للمدير العام فقط");
       const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
@@ -2794,17 +2930,17 @@ export default {
       const existingStudents=await env.DB.prepare("SELECT display_name FROM students WHERE active=1").all();
       const studentNameConflict=(existingStudents.results||[]).some(row=>normalizeStudentName(row.display_name)===nameKey);
       if(duplicate||studentNameConflict)return fail(409,"الاسم أو معرّف الدخول موجود مسبقًا؛ راجع السجل قبل إنشاء حساب جديد.");
-      const id=uuid();
+      const id=uuid(),temporaryPassword=generateStudentTemporaryPassword();
       try{
         await env.DB.prepare("INSERT INTO users(id,display_name,identity_normalized,password_hash,role,active,must_change_password) VALUES(?,?,?,?, 'teacher',1,1)")
-          .bind(id,name,identity,await passwordHash(INITIAL_STUDENT_PASSWORD)).run();
+          .bind(id,name,identity,await passwordHash(temporaryPassword)).run();
       }catch(error){
         if(String(error?.message||error).toLowerCase().includes("unique"))return fail(409,"اسم الدخول مستخدم بالفعل؛ راجع الحساب الموجود.");
         console.error("Ihsan teacher account creation failed",{message:String(error?.message||error)});
         return fail(500,"تعذّر إنشاء حساب المعلم.");
       }
       await log(env,user.id,"teacher_account_created",{id,role:"teacher"});
-      return json({ok:true,id,name,username:identity,role:"teacher",must_change_password:true,temporary_password:INITIAL_STUDENT_PASSWORD},201);
+      return json({ok:true,id,name,username:identity,role:"teacher",must_change_password:true,temporary_password:temporaryPassword},201);
     }
     if(path==="/api/teachers"&&method==="GET"){
       if(user.role==="admin"){const r=await env.DB.prepare("SELECT id,display_name AS name,identity_normalized AS username FROM users WHERE role='teacher' AND active=1 ORDER BY display_name").all();return json(r.results||[]);}
@@ -3274,7 +3410,7 @@ export default {
             skipped.push({student_id:st.id,name:st.display_name,reason:"ambiguous_existing_account"});
             continue;
           }
-          const account=accountMatches[0],password=INITIAL_STUDENT_PASSWORD,hash=await passwordHash(password);
+          const account=accountMatches[0],password=generateStudentTemporaryPassword(),hash=await passwordHash(password);
           try{
             const linked=await env.DB.batch([
               env.DB.prepare("UPDATE students SET user_id=? WHERE id=? AND user_id IS NULL AND EXISTS (SELECT 1 FROM users u WHERE u.id=? AND u.role='student' AND u.active=1 AND NOT EXISTS (SELECT 1 FROM students s2 WHERE s2.user_id=u.id))").bind(account.id,st.id,account.id),
@@ -3294,7 +3430,7 @@ export default {
           }
           continue;
         }
-        const identity=await uniqueStudentIdentity(env,st.display_name,null,st.id),password=INITIAL_STUDENT_PASSWORD,userId=uuid();
+        const identity=await uniqueStudentIdentity(env,st.display_name,null,st.id),password=generateStudentTemporaryPassword(),userId=uuid();
         try{
           await env.DB.prepare("INSERT INTO users(id,display_name,identity_normalized,password_hash,role,active,must_change_password) VALUES(?,?,?,?, 'student',1,1)").bind(userId,st.display_name,identity,await passwordHash(password)).run();
           const linked=await env.DB.prepare("UPDATE students SET user_id=? WHERE id=? AND user_id IS NULL").bind(userId,st.id).run();
@@ -3486,6 +3622,8 @@ export default {
         studentIds.length?env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS score FROM point_events WHERE student_id IN ("+marks+") AND kind='achievement' AND reversed_at IS NULL AND event_type<>'store_redemption' AND awarded_date>=? AND awarded_date<=? GROUP BY student_id").bind(...studentIds,previousFrom,previousTo).all():Promise.resolve({results:[]})
       ]);
       const currentMap=new Map((currentPoints.results||[]).map(x=>[x.student_id,Number(x.score||0)])),previousMap=new Map((previousPoints.results||[]).map(x=>[x.student_id,Number(x.score||0)]));
+      const makeupRows=studentIds.length?await env.DB.prepare("SELECT student_id,COUNT(*) AS n FROM quran_makeups WHERE student_id IN ("+marks+") AND status IN ('open','planned') GROUP BY student_id").bind(...studentIds).all():{results:[]};
+      const openMakeupsByStudent=new Map((makeupRows.results||[]).map(x=>[x.student_id,Number(x.n||0)]));
       const inRange=(r,from,to)=>String(r.date||"")>=from&&String(r.date||"")<=to;
       const metrics=["attendance","wird","thabit","bring","memorization"];
       const makeRows=(from,to,pointMap)=>{
@@ -3495,8 +3633,9 @@ export default {
           for(const cat of ["wird","thabit","bring"]){const logs=effortRows.filter(r=>r.student_id===student.id&&r.category===cat&&inRange(r,from,to)&&r.status!=="excused");if(logs.length)values[cat]=logs.filter(r=>r.status==="done").length/logs.length;}
           const hifz=quranRows.filter(r=>r.student_id===student.id&&r.activity==="memorization"&&inRange(r,from,to));
           if(hifz.length)values.memorization=hifz.filter(r=>String(r.memorized||"").trim()).length/hifz.length;
-          return {student_id:student.id,name:student.name,group_id:student.group_id,score:Number(pointMap.get(student.id)||0),metrics:Object.fromEntries(metrics.map(k=>[k,values[k]===undefined?null:Math.round(values[k]*100)]))};
-        }).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,"ar"));
+          const openMakeups=Number(openMakeupsByStudent.get(student.id)||0);
+          return {student_id:student.id,name:student.name,group_id:student.group_id,score:Number(pointMap.get(student.id)||0),open_makeups:openMakeups,flagged:openMakeups>0,metrics:Object.fromEntries(metrics.map(k=>[k,values[k]===undefined?null:Math.round(values[k]*100)]))};
+        }).sort((a,b)=>b.score-a.score||((b.metrics.attendance??-1)-(a.metrics.attendance??-1))||a.name.localeCompare(b.name,"ar"));
         return rows.map((row,index)=>({...row,rank:index+1}));
       };
       const rows=makeRows(fromDate,toDate,currentMap),previousRows=makeRows(previousFrom,previousTo,previousMap),previousRanks=new Map(previousRows.map(row=>[row.student_id,row.rank]));
@@ -3561,17 +3700,21 @@ export default {
       if(!memorized&&!reviewed&&!recitation&&!notes&&!feedback&&!nextAssignment)return fail(400,"أدخل الحفظ أو المراجعة أو التسميع أو ملاحظة");
       if(!Number.isInteger(errors)||errors<0||errors>200)return fail(400,"عدد الأخطاء يجب أن يكون بين 0 و200");
       if(grade!==null&&(!Number.isFinite(grade)||grade<0||grade>10))return fail(400,"التقدير يجب أن يكون بين 0 و10");
-      const requestedRecordId=clean(b.id,80),row={id:requestedRecordId&&/^offline-[a-f0-9-]{20,60}$/i.test(requestedRecordId)?requestedRecordId:uuid(),student_id:studentId,group_id:st.group_id,date,activity,memorized,reviewed,recitation,errors,grade,corrected,feedback,next_assignment:nextAssignment,notes,teacher_id:user.id,created_at:nowIso(),updated_at:nowIso()};
+      const progressKindForQuality=activity==="memorization"?"hifz":activity==="revision"?"thabit":"";
+      const progressQuality=progressKindForQuality?normalizeQuranQuality(progressKindForQuality,b.quality):"";
+      const requestedRecordId=clean(b.id,80),row={id:requestedRecordId&&/^offline-[a-f0-9-]{20,60}$/i.test(requestedRecordId)?requestedRecordId:uuid(),student_id:studentId,group_id:st.group_id,date,activity,memorized,reviewed,recitation,errors,grade,corrected,quality:progressQuality,feedback,next_assignment:nextAssignment,notes,teacher_id:user.id,created_at:nowIso(),updated_at:nowIso()};
       if(requestedRecordId&&row.id===requestedRecordId){const existing=await env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection='quran_progress' AND id=?").bind(row.id).first();if(existing){let prior;try{prior=JSON.parse(existing.payload_json)}catch{return fail(500,"تعذّرت قراءة سجل محفوظ")};if(prior.student_id!==studentId||prior.teacher_id!==user.id||prior.date!==date)return fail(409,"يتعارض معرّف التسجيل مع سجل آخر؛ لم تُغيّر البيانات");return json(prior,200)}}
       await saveRecord(env,"quran_progress",row);
       const dailyKind=activity==="memorization"?"hifz":activity==="revision"?"thabit":null;
-      const dailyEntry=dailyKind?await env.DB.prepare("SELECT id,approval_status,amount FROM quran_daily WHERE student_id=? AND day=? AND kind=?").bind(studentId,date,dailyKind).first():null;
+      const dailyEntry=dailyKind?await env.DB.prepare("SELECT id,approval_status,amount,unit,quality FROM quran_daily WHERE student_id=? AND day=? AND kind=?").bind(studentId,date,dailyKind).first():null;
       const activePath=dailyKind?await env.DB.prepare("SELECT 1 AS active FROM quran_paths WHERE student_id=? AND active=1").bind(studentId).first():null;
       const approvedQuranContext=Boolean(dailyEntry||activePath);
       let pointsSource="quran_progress",pointsSourceId=row.id,pointsEventKey="quran:"+row.id,alreadyAwarded=false;
+      let progressComputedPoints=0;
       if(dailyEntry?.approval_status==="pending"){
         await env.DB.prepare("UPDATE quran_daily SET approval_status='approved',reviewed_by=?,reviewed_at=?,approval_note='' WHERE id=? AND approval_status='pending'").bind(user.id,nowIso(),dailyEntry.id).run();
         pointsSource="quran_daily";pointsSourceId=dailyEntry.id;pointsEventKey="quran_daily:"+dailyEntry.id;
+        progressComputedPoints=quranComputedPoints(dailyKind,Number(dailyEntry.amount),dailyEntry.unit,progressQuality||dailyEntry.quality);
       }else if(dailyEntry?.approval_status==="approved"){
         const activeDailyEvent=await env.DB.prepare("SELECT id FROM point_events WHERE student_id=? AND event_type IN ('quran_entry','quran_daily_approved') AND source_collection='quran_daily' AND source_id=? AND reversed_at IS NULL LIMIT 1").bind(studentId,dailyEntry.id).first();
         const progressActivity=activity;
@@ -3579,7 +3722,9 @@ export default {
         alreadyAwarded=Boolean(activeDailyEvent||activeProgressEvent);
       }
       if(!alreadyAwarded&&dailyKind&&approvedQuranContext){
-        await awardPointsForEvent(env,{studentId,groupId:st.group_id,eventType:"quran_daily_approved",eventKey:pointsEventKey,date,reason:"متابعة قرآنية معتمدة ("+activity+")",sourceCollection:pointsSource,sourceId:pointsSourceId,awardedBy:user.id});
+        if(!progressComputedPoints)progressComputedPoints=quranProgressPoints(dailyKind,dailyKind==="hifz"?memorized:reviewed,progressQuality);
+        const progressReason="متابعة قرآنية معتمدة ("+activity+")"+(dailyKind==="hifz"?" ("+quranQualityLabel(dailyKind,progressQuality)+")":"");
+        await awardPointsForEvent(env,{studentId,groupId:st.group_id,eventType:"quran_daily_approved",eventKey:pointsEventKey,date,reason:progressReason,sourceCollection:pointsSource,sourceId:pointsSourceId,awardedBy:user.id,...(progressComputedPoints>0?{achievementPoints:progressComputedPoints,storePoints:progressComputedPoints}:{})});
         await recordAutomaticActivityStreak(env,{studentId,groupId:st.group_id,activity:dailyKind,date,awardedBy:user.id});
       }
       await log(env,user.id,"quran_progress_add",{student_id:studentId,activity,errors,grade,linked_daily_id:dailyEntry?.id||null});
@@ -3594,7 +3739,7 @@ export default {
       const st=await env.DB.prepare("SELECT group_id FROM students WHERE id=? AND active=1").bind(old.student_id).first();
       if(!st||!await canManageGroup(env,user,st.group_id))return fail(403,"لا تملك صلاحية تعديل هذا السجل");
       const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
-      const row={...old,date:b.date===undefined?old.date:clean(b.date,10),activity:b.activity===undefined?old.activity:clean(b.activity,24),memorized:b.memorized===undefined?old.memorized:clean(b.memorized,300),reviewed:b.reviewed===undefined?old.reviewed:clean(b.reviewed,300),recitation:b.recitation===undefined?old.recitation:clean(b.recitation,500),errors:b.errors===undefined?old.errors:Number(b.errors),grade:b.grade===undefined?old.grade:(b.grade===""||b.grade==null?null:Number(b.grade)),corrected:b.corrected===undefined?old.corrected:(b.corrected===true||b.corrected==="true"),feedback:b.feedback===undefined?old.feedback:clean(b.feedback,800),next_assignment:b.next_assignment===undefined?old.next_assignment:clean(b.next_assignment,300),notes:b.notes===undefined?old.notes:clean(b.notes,500),updated_at:nowIso()};
+      const row={...old,date:b.date===undefined?old.date:clean(b.date,10),activity:b.activity===undefined?old.activity:clean(b.activity,24),memorized:b.memorized===undefined?old.memorized:clean(b.memorized,300),reviewed:b.reviewed===undefined?old.reviewed:clean(b.reviewed,300),recitation:b.recitation===undefined?old.recitation:clean(b.recitation,500),errors:b.errors===undefined?old.errors:Number(b.errors),grade:b.grade===undefined?old.grade:(b.grade===""||b.grade==null?null:Number(b.grade)),corrected:b.corrected===undefined?old.corrected:(b.corrected===true||b.corrected==="true"),quality:b.quality===undefined?(old.quality||""):normalizeQuranQuality(b.activity===undefined?(old.activity==="memorization"?"hifz":old.activity==="revision"?"thabit":""):(clean(b.activity,24)==="memorization"?"hifz":clean(b.activity,24)==="revision"?"thabit":""),b.quality),feedback:b.feedback===undefined?old.feedback:clean(b.feedback,800),next_assignment:b.next_assignment===undefined?old.next_assignment:clean(b.next_assignment,300),notes:b.notes===undefined?old.notes:clean(b.notes,500),updated_at:nowIso()};
       if(!validDateOnly(String(row.date||""))||String(row.date)>academyDate()||!["memorization","revision","recitation","correction"].includes(row.activity)||!Number.isInteger(Number(row.errors))||Number(row.errors)<0||Number(row.errors)>200||(row.grade!==null&&(!Number.isFinite(Number(row.grade))||Number(row.grade)<0||Number(row.grade)>10)))return fail(400,"تحقق من التاريخ والنوع وعدد الأخطاء والتقدير");
       await saveRecord(env,"quran_progress",row);await log(env,user.id,"quran_progress_update",{student_id:row.student_id,record_id:row.id});
       return json({ok:true,record:row});
@@ -4817,7 +4962,7 @@ export default {
       if(!groupId)return fail(400,"حدد الفوج");
       const group=await env.DB.prepare("SELECT id FROM groups WHERE id=? AND active=1").bind(groupId).first();
       if(!group||!await canManageGroup(env,user,groupId))return fail(403,"هذا الفوج خارج صلاحيتك");
-      const rows=await env.DB.prepare("SELECT qd.id,qd.student_id,qd.day,qd.kind,qd.amount,qd.unit,qd.repetitions,qd.notes,s.display_name AS student_name FROM quran_daily qd JOIN students s ON s.id=qd.student_id WHERE s.group_id=? AND s.active=1 AND qd.approval_status='pending' AND qd.kind IN ('hifz','thabit') ORDER BY qd.day DESC,qd.created_at DESC LIMIT 100").bind(groupId).all();
+      const rows=await env.DB.prepare("SELECT qd.id,qd.student_id,qd.day,qd.kind,qd.amount,qd.unit,qd.repetitions,qd.quality,qd.notes,s.display_name AS student_name FROM quran_daily qd JOIN students s ON s.id=qd.student_id WHERE s.group_id=? AND s.active=1 AND qd.approval_status='pending' AND qd.kind IN ('hifz','thabit') ORDER BY qd.day DESC,qd.created_at DESC LIMIT 100").bind(groupId).all();
       return json((rows.results||[]).map(row=>({...row,amount:Number(row.amount),repetitions:Number(row.repetitions||0)})));
     }
     if(path==="/api/quran/logs"&&method==="GET"){
@@ -4825,8 +4970,8 @@ export default {
       if(resolved.error)return resolved.error;
       const monthRaw=clean(url.searchParams.get("month"),7);
       const month=/^\d{4}-\d{2}$/.test(monthRaw)?monthRaw:academyDate().slice(0,7);
-      const rows=await env.DB.prepare("SELECT id,day,kind,amount,unit,repetitions,approval_status,approval_note,reviewed_at FROM quran_daily WHERE student_id=? AND day LIKE ? ORDER BY day,created_at").bind(resolved.student.id,month+"-%").all();
-      return json((rows.results||[]).map(r=>({id:r.id,day:r.day,kind:r.kind,amount:Number(r.amount),unit:r.unit,repetitions:Number(r.repetitions||0),approval_status:r.approval_status||"approved",approval_note:r.approval_note||"",reviewed_at:r.reviewed_at||null})));
+      const rows=await env.DB.prepare("SELECT id,day,kind,amount,unit,repetitions,quality,approval_status,approval_note,reviewed_at FROM quran_daily WHERE student_id=? AND day LIKE ? ORDER BY day,created_at").bind(resolved.student.id,month+"-%").all();
+      return json((rows.results||[]).map(r=>({id:r.id,day:r.day,kind:r.kind,amount:Number(r.amount),unit:r.unit,repetitions:Number(r.repetitions||0),quality:r.quality||"",approval_status:r.approval_status||"approved",approval_note:r.approval_note||"",reviewed_at:r.reviewed_at||null})));
     }
     if(path==="/api/quran/today"&&method==="GET"){
       const resolved=await resolveQuranStudent(env,user,url.searchParams.get("student_id"));
@@ -4861,34 +5006,36 @@ export default {
       const repetitions=Number.isInteger(Number(b.repetitions))?Number(b.repetitions):0;
       if(repetitions<0||repetitions>100)return fail(400,"عدد التكرارات يجب أن يكون بين 0 و100");
       const unit=clean(b.unit,20),linkedScope=clean(b.linked_scope,120),notes=clean(b.notes,600);
+      const quality=normalizeQuranQuality(kind,b.quality);
+      const computedPoints=quranComputedPoints(kind,amount,unit,quality);
       if((kind==="hifz"||kind==="thabit")&&user.role!=="student"&&!["admin","teacher"].includes(user.role))return fail(403,"اعتماد الحفظ والتثبيت من صلاحية الشيخ أو الإدارة فقط");
       const requiresApproval=user.role==="student"&&(kind==="hifz"||kind==="thabit");
       const approvalStatus=requiresApproval?"pending":"approved";
       const existing=await env.DB.prepare("SELECT * FROM quran_daily WHERE student_id=? AND day=? AND kind=?").bind(resolved.student.id,day,kind).first();
       if(existing){
         if(existing.approval_status==="rejected"&&user.role==="student"){
-          await env.DB.prepare("UPDATE quran_daily SET amount=?,unit=?,repetitions=?,linked_scope=?,notes=?,approval_status='pending',reviewed_by=NULL,reviewed_at=NULL,approval_note='' WHERE id=?").bind(amount,unit,repetitions,linkedScope,notes,existing.id).run();
+          await env.DB.prepare("UPDATE quran_daily SET amount=?,unit=?,repetitions=?,linked_scope=?,quality=?,notes=?,approval_status='pending',reviewed_by=NULL,reviewed_at=NULL,approval_note='' WHERE id=?").bind(amount,unit,repetitions,linkedScope,quality,notes,existing.id).run();
           const entry=await env.DB.prepare("SELECT * FROM quran_daily WHERE id=?").bind(existing.id).first();
           await log(env,user.id,"quran_daily_resubmit",{student_id:resolved.student.id,day,kind});
-          return json({ok:true,entry,awards:[],streak:{counted:false,pending_approval:true},requires_approval:true,totals:await pointsTotals(env,resolved.student.id)},200);
+          return json({ok:true,entry,awards:[],streak:{counted:false,pending_approval:true},requires_approval:true,points_preview:computedPoints,totals:await pointsTotals(env,resolved.student.id)},200);
         }
-        if(Number(existing.amount)===amount&&existing.unit===unit&&Number(existing.repetitions)===repetitions&&existing.notes===notes)return json({ok:true,duplicate:true,entry:existing,requires_approval:existing.approval_status==="pending",awards:[],streak:{counted:false}});
+        if(Number(existing.amount)===amount&&existing.unit===unit&&Number(existing.repetitions)===repetitions&&existing.notes===notes&&String(existing.quality||"")===quality)return json({ok:true,duplicate:true,entry:existing,requires_approval:existing.approval_status==="pending",awards:[],streak:{counted:false}});
         return fail(409,"سجّلت هذا القسم اليوم بمقدار مختلف. راجع سجل اليوم قبل إعادة التسجيل.");
       }
       const id=uuid(),reviewedBy=approvalStatus==="approved"&&user.role!=="student"?user.id:null,reviewedAt=reviewedBy?nowIso():null;
-      await env.DB.prepare("INSERT INTO quran_daily (id,student_id,day,kind,amount,unit,repetitions,linked_scope,notes,approval_status,reviewed_by,reviewed_at,approval_note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(id,resolved.student.id,day,kind,amount,unit,repetitions,linkedScope,notes,approvalStatus,reviewedBy,reviewedAt,"",user.id).run();
-      await log(env,user.id,"quran_daily_save",{student_id:resolved.student.id,day,kind,amount,approval_status:approvalStatus});
+      await env.DB.prepare("INSERT INTO quran_daily (id,student_id,day,kind,amount,unit,repetitions,linked_scope,quality,notes,approval_status,reviewed_by,reviewed_at,approval_note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(id,resolved.student.id,day,kind,amount,unit,repetitions,linkedScope,quality,notes,approvalStatus,reviewedBy,reviewedAt,"",user.id).run();
+      await log(env,user.id,"quran_daily_save",{student_id:resolved.student.id,day,kind,amount,quality,approval_status:approvalStatus});
       const entry=await env.DB.prepare("SELECT * FROM quran_daily WHERE id=?").bind(id).first();
       let awards=[],streak={counted:false};
       if(approvalStatus==="approved"&&amount>0){
-        const activityReason=kind==="hifz"?"حفظ قرآني (الحفظ الجديد)":kind==="thabit"?"تثبيت محفوظ":"ورد يومي";
-        awards=await awardPointsForEvent(env,{studentId:resolved.student.id,groupId:resolved.student.group_id,eventType:kind==="ward"?"quran_reading":"quran_daily_approved",eventKey:"quran_daily:"+id,date:day,reason:activityReason,sourceCollection:"quran_daily",sourceId:id,awardedBy:user.id});
+        const activityReason=(kind==="hifz"?"حفظ قرآني":kind==="thabit"?"تثبيت محفوظ":"ورد يومي")+(kind==="hifz"?" ("+quranQualityLabel(kind,quality)+")":"");
+        awards=await awardPointsForEvent(env,{studentId:resolved.student.id,groupId:resolved.student.group_id,eventType:kind==="ward"?"quran_reading":"quran_daily_approved",eventKey:"quran_daily:"+id,date:day,reason:activityReason,sourceCollection:"quran_daily",sourceId:id,awardedBy:user.id,achievementPoints:computedPoints,storePoints:computedPoints});
         streak=await recordAutomaticActivityStreak(env,{studentId:resolved.student.id,groupId:resolved.student.group_id,activity:kind,date:day,awardedBy:user.id});
       }else if(requiresApproval){
         streak={counted:false,pending_approval:true};
       }
-      return json({ok:true,entry,awards,streak,requires_approval:requiresApproval,totals:await pointsTotals(env,resolved.student.id)},201);
+      return json({ok:true,entry,awards,streak,requires_approval:requiresApproval,points_preview:computedPoints,totals:await pointsTotals(env,resolved.student.id)},201);
     }
     if(path==="/api/quran/daily/decision"&&method==="POST"){
       if(!["admin","teacher"].includes(user.role))return fail(403,"اعتماد الحفظ والتثبيت من صلاحية الشيخ أو الإدارة");
@@ -4906,18 +5053,22 @@ export default {
         return fail(409,"سبق اتخاذ قرار على هذا السجل؛ لا يمكن تغييره من هنا");
       }
       const reviewedAt=nowIso();
-      await env.DB.prepare("UPDATE quran_daily SET approval_status=?,reviewed_by=?,reviewed_at=?,approval_note=? WHERE id=? AND approval_status='pending'").bind(decision,user.id,reviewedAt,decision==="rejected"?note:"",entryId).run();
+      // الشيخ هو من يثبّت الجودة عند الاعتماد؛ اختيار الطالب استرشادي فقط.
+      const decidedQuality=decision==="approved"?normalizeQuranQuality(entry.kind,b.quality||entry.quality):normalizeQuranQuality(entry.kind,entry.quality);
+      await env.DB.prepare("UPDATE quran_daily SET approval_status=?,reviewed_by=?,reviewed_at=?,approval_note=?,quality=? WHERE id=? AND approval_status='pending'").bind(decision,user.id,reviewedAt,decision==="rejected"?note:"",decidedQuality,entryId).run();
       let awards=[],streak={counted:false};
       if(decision==="approved"&&Number(entry.amount)>0){
         const progressActivity=entry.kind==="hifz"?"memorization":"revision";
         const priorProgress=await env.DB.prepare("SELECT ar.id FROM academy_records ar JOIN point_events pe ON pe.source_collection='quran_progress' AND pe.source_id=ar.id AND pe.student_id=? AND pe.event_type IN ('quran_entry','quran_daily_approved') AND pe.reversed_at IS NULL WHERE ar.collection='quran_progress' AND json_extract(ar.payload_json,'$.student_id')=? AND json_extract(ar.payload_json,'$.date')=? AND json_extract(ar.payload_json,'$.activity')=? LIMIT 1").bind(studentId,studentId,entry.day,progressActivity).first();
         if(!priorProgress){
-          const activityReason=entry.kind==="hifz"?"حفظ قرآني معتمد (الحفظ الجديد)":"تثبيت محفوظ معتمد";
-          awards=await awardPointsForEvent(env,{studentId,groupId:student.group_id,eventType:"quran_daily_approved",eventKey:"quran_daily:"+entryId,date:entry.day,reason:activityReason,sourceCollection:"quran_daily",sourceId:entryId,awardedBy:user.id});
+          const quality=decidedQuality;
+          const computedPoints=quranComputedPoints(entry.kind,Number(entry.amount),entry.unit,quality);
+          const activityReason=(entry.kind==="hifz"?"حفظ قرآني معتمد":"تثبيت محفوظ معتمد")+(entry.kind==="hifz"?" ("+quranQualityLabel(entry.kind,quality)+")":"");
+          awards=await awardPointsForEvent(env,{studentId,groupId:student.group_id,eventType:"quran_daily_approved",eventKey:"quran_daily:"+entryId,date:entry.day,reason:activityReason,sourceCollection:"quran_daily",sourceId:entryId,awardedBy:user.id,achievementPoints:computedPoints,storePoints:computedPoints});
         }
         streak=await recordAutomaticActivityStreak(env,{studentId,groupId:student.group_id,activity:entry.kind,date:entry.day,awardedBy:user.id});
       }
-      await log(env,user.id,"quran_daily_decision",{student_id:studentId,entry_id:entryId,decision,note:decision==="rejected"?note:""});
+      await log(env,user.id,"quran_daily_decision",{student_id:studentId,entry_id:entryId,decision,quality:decidedQuality,note:decision==="rejected"?note:""});
       const updated=await env.DB.prepare("SELECT * FROM quran_daily WHERE id=?").bind(entryId).first();
       return json({ok:true,entry:updated,awards,streak,totals:await pointsTotals(env,studentId)});
     }
@@ -4977,11 +5128,46 @@ export default {
         score=manual;
       }
       const id=uuid();
-      await env.DB.prepare(`INSERT INTO quran_pair_sessions (id,pair_id,day,reciter_id,listener_id,amount,errors,error_positions,hesitations,prompts,minutes,expected_minutes,score,notes,signed_reciter,signed_listener,override_reason,created_by)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      await env.DB.prepare(`INSERT INTO quran_pair_sessions (id,pair_id,day,reciter_id,listener_id,amount,errors,error_positions,hesitations,prompts,minutes,expected_minutes,score,notes,signed_reciter,signed_listener,override_reason,approval_status,approval_note,reviewed_by,reviewed_at,created_by)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending','',NULL,NULL,?)`)
         .bind(id,pair.id,academyDate(),reciterId,listenerId,amount,errors,clean(b.error_positions,600),hesitations,prompts,minutes,expected,score,clean(b.notes,600),b.signed_reciter?1:0,b.signed_listener?1:0,overrideReason,user.id).run();
-      await log(env,user.id,"quran_companion_session",{pair_id:pair.id,reciter_id:reciterId,score});
-      return json({ok:true,session:{id,score,grade:quranGrade(score),computed}},201);
+      const sardPoints=quranSardPoints({errors,score,minutes,expected_minutes:expected});
+      await log(env,user.id,"quran_companion_session",{pair_id:pair.id,reciter_id:reciterId,score,approval_status:"pending"});
+      return json({ok:true,session:{id,score,grade:quranGrade(score),computed,approval_status:"pending",points_preview:sardPoints}},201);
+    }
+    if(path==="/api/quran/companion/pending"&&method==="GET"){
+      if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"عرض جلسات الرفيق للشيخ والمشرف المخوّل");
+      const groupId=clean(url.searchParams.get("group_id"),80);
+      if(!groupId)return fail(400,"حدّد الفوج");
+      if(!await canManageGroup(env,user,groupId))return fail(403,"هذا الفوج خارج صلاحيتك");
+      const rows=await env.DB.prepare("SELECT s.*,ra.display_name AS reciter_name,li.display_name AS listener_name FROM quran_pair_sessions s JOIN students ra ON ra.id=s.reciter_id JOIN students li ON li.id=s.listener_id JOIN students rs ON rs.id=s.reciter_id WHERE rs.group_id=? AND s.approval_status='pending' ORDER BY s.day DESC,s.created_at DESC LIMIT 100").bind(groupId).all();
+      return json((rows.results||[]).map(row=>({...row,points_preview:quranSardPoints(row)})));
+    }
+    if(path==="/api/quran/companion/decision"&&method==="POST"){
+      if(!["admin","teacher"].includes(user.role))return fail(403,"اعتماد سرد الرفيق من صلاحية الشيخ أو الإدارة");
+      const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
+      const sessionId=clean(b.session_id||b.id,80),decision=clean(b.decision,12),note=clean(b.note,500);
+      if(!sessionId||!["approved","rejected"].includes(decision))return fail(400,"بيانات القرار غير مكتملة");
+      if(decision==="rejected"&&note.length<3)return fail(400,"اكتب سبب الرفض ليعرف الطالبان ما الذي يُصحَّح");
+      const session=await env.DB.prepare("SELECT s.*,st.group_id AS reciter_group_id FROM quran_pair_sessions s JOIN students st ON st.id=s.reciter_id WHERE s.id=?").bind(sessionId).first();
+      if(!session)return fail(404,"جلسة التسميع غير موجودة");
+      if(session.approval_status!=="pending"){
+        if(session.approval_status===decision)return json({ok:true,duplicate:true,session});
+        return fail(409,"سبق اتخاذ قرار على هذه الجلسة؛ لا يمكن تغييره من هنا");
+      }
+      if(!await canManageGroup(env,user,session.reciter_group_id))return fail(403,"هذه الجلسة خارج صلاحيتك");
+      if(decision==="approved"&&!(Number(session.signed_reciter)===1&&Number(session.signed_listener)===1))return fail(409,"لا تُعتمد الجلسة قبل توقيع المُسمِّع والمستمع معًا.");
+      await env.DB.prepare("UPDATE quran_pair_sessions SET approval_status=?,approval_note=?,reviewed_by=?,reviewed_at=? WHERE id=? AND approval_status='pending'").bind(decision,decision==="rejected"?note:"",user.id,nowIso(),sessionId).run();
+      let awards=[],sardPoints=0;
+      if(decision==="approved"){
+        sardPoints=quranSardPoints(session);
+        if(sardPoints>0){
+          awards=await awardPointsForEvent(env,{studentId:session.reciter_id,groupId:session.reciter_group_id,eventType:"friday_sard",eventKey:"friday-sard:"+sessionId,date:session.day,reason:Number(session.errors||0)===0?"سرد الجمعة بلا أخطاء":"سرد الجمعة بأخطاء يسيرة",sourceCollection:"quran_pair_session",sourceId:sessionId,awardedBy:user.id,achievementPoints:sardPoints,storePoints:sardPoints});
+        }
+      }
+      await log(env,user.id,"quran_companion_decision",{session_id:sessionId,decision,reciter_id:session.reciter_id,points:sardPoints});
+      const updated=await env.DB.prepare("SELECT * FROM quran_pair_sessions WHERE id=?").bind(sessionId).first();
+      return json({ok:true,session:updated,awards,points:sardPoints});
     }
     if(path==="/api/quran/stations"&&method==="GET"){
       const resolved=await resolveQuranStudent(env,user,url.searchParams.get("student_id"));
@@ -5008,7 +5194,7 @@ export default {
       const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
       const id=clean(b.id,80),status=clean(b.status,20);
       if(!["approved","rejected","cancelled"].includes(status))return fail(400,"حالة المحطة غير صحيحة");
-      const station=await env.DB.prepare("SELECT s.id,s.student_id,st.group_id FROM quran_stations s JOIN students st ON st.id=s.student_id WHERE s.id=?").bind(id).first();
+      const station=await env.DB.prepare("SELECT s.id,s.student_id,s.stage,s.status,st.group_id FROM quran_stations s JOIN students st ON st.id=s.student_id WHERE s.id=?").bind(id).first();
       if(!station)return fail(404,"المحطة غير موجودة");
       if(user.role!=="admin"&&!await canManageGroup(env,user,station.group_id))return fail(403,"هذه المحطة خارج صلاحيتك");
       const scoreRaw=b.score;
@@ -5017,8 +5203,12 @@ export default {
       const errors=Math.max(0,Math.min(10000,Math.round(Number(b.errors)||0)));
       await env.DB.prepare("UPDATE quran_stations SET status=?,score=?,errors=?,notes=?,approved_by=?,approved_at=? WHERE id=?")
         .bind(status,score,errors,clean(b.notes,600),user.id,nowIso(),id).run();
+      let awards=[];
+      if(status==="approved"&&station.status!=="approved"){
+        awards=await awardPointsForEvent(env,{studentId:station.student_id,groupId:station.group_id,eventType:"station_approved",eventKey:"station:"+id,date:academyDate(),reason:"محطة الشيخ "+station.stage+" حزبًا معتمدة",sourceCollection:"quran_station",sourceId:id,awardedBy:user.id});
+      }
       await log(env,user.id,"quran_station_decision",{station_id:id,status,score});
-      return json({ok:true,id,status,score,grade:score===null?null:quranGrade(score)});
+      return json({ok:true,id,status,score,grade:score===null?null:quranGrade(score),awards});
     }
     if(path==="/api/quran/makeups"&&method==="GET"){
       const resolved=await resolveQuranStudent(env,user,url.searchParams.get("student_id"));
@@ -5158,6 +5348,21 @@ export default {
       if(user.role==="student"&&groupId!==user.group_id)return fail(403,"يمكنك رؤية ترتيب فوجك فقط");
       const students=scopeAll?await env.DB.prepare("SELECT s.id,s.display_name,s.group_id,g.name AS group_name FROM students s LEFT JOIN groups g ON g.id=s.group_id WHERE s.active=1 ORDER BY g.name,s.display_name").all():await env.DB.prepare("SELECT s.id,s.display_name,s.group_id,g.name AS group_name FROM students s LEFT JOIN groups g ON g.id=s.group_id WHERE s.group_id=? AND s.active=1 ORDER BY s.display_name").bind(groupId).all();
       const roster=students.results||[];
+      // الترتيب الموحّد: نفس مصدر ترتيب الفترة (نقاط الإنجاز في point_events)،
+      // بلا أي مؤشر مركّب منافس. الفترة الافتراضية هنا كلية (all) حفاظًا على
+      // شكل الرد القديم، مع دعم weekly/monthly/yearly عند طلبها صراحة.
+      const period=["weekly","monthly","yearly","all"].includes(url.searchParams.get("period"))?url.searchParams.get("period"):"all";
+      const today=academyDate();
+      let fromDate="1970-01-01";const toDate=today;
+      if(period==="weekly"){const [y,m,d]=today.split("-").map(Number);const weekday=new Date(Date.UTC(y,m-1,d)).getUTCDay();fromDate=addCalendarDays(today,-((weekday+6)%7));}
+      else if(period==="monthly"){fromDate=today.slice(0,7)+"-01";}
+      else if(period==="yearly"){fromDate=today.slice(0,4)+"-01-01";}
+      const achievementPointsByStudent=new Map();
+      if(roster.length){
+        const marks=roster.map(()=>"?").join(",");
+        const pointRows=await env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS score FROM point_events WHERE kind='achievement' AND reversed_at IS NULL AND event_type<>'store_redemption' AND awarded_date>=? AND awarded_date<=? AND student_id IN ("+marks+") GROUP BY student_id").bind(fromDate,toDate,...roster.map(s=>s.id)).all();
+        for(const row of pointRows.results||[])achievementPointsByStudent.set(row.student_id,Number(row.score||0));
+      }
       const parseStored=rows=>(rows.results||[]).flatMap(row=>{try{return [JSON.parse(row.payload_json)]}catch{return []}});
       const [attendanceResult,quranResult,testResult,claimResult,quranDailyRows]=await Promise.all([
         env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection='attendance'"+(scopeAll?"":" AND group_id=?")).bind(...(scopeAll?[]:[groupId])).all(),
@@ -5180,10 +5385,11 @@ export default {
         const quizRate=quizValues.length?Math.round(quizValues.reduce((n,x)=>n+x,0)/quizValues.length*100):0;
         const challengeCount=claimRows.filter(c=>c.student_id===st.id).length;
         const challengeRate=Math.min(100,Math.round(challengeCount/14*100));
-        // Normalized 0–100 score rewards steady participation and mastery, not raw memorization volume.
-        const points=Math.round(attendanceRate*.25+quranRate*.35+quizRate*.30+challengeRate*.10);
+        // النقاط هي صافي نقاط الإنجاز في الفترة؛ نسب المواظبة والقرآن والاختبارات
+        // أعمدة توضيحية فقط ولا تدخل في الترتيب.
+        const points=achievementPointsByStudent.get(st.id)||0;
         const quizCorrect=testRows.filter(a=>a.student_id===st.id).reduce((n,a)=>n+(Number(a.score)||0),0);
-        return {name:st.display_name,group_id:st.group_id,group_name:st.group_name||"",points,attendance_rate:attendanceRate,quran_rate:quranRate,quiz_rate:quizRate,challenge_rate:challengeRate,present_days:present,quran_records:quran,quiz_correct:quizCorrect,is_self:user.role==="student"&&st.id===user.student_id};
+        return {name:st.display_name,group_id:st.group_id,group_name:st.group_name||"",points,score:points,period,from_date:fromDate,to_date:toDate,attendance_rate:attendanceRate,quran_rate:quranRate,quiz_rate:quizRate,challenge_rate:challengeRate,present_days:present,quran_records:quran,quiz_correct:quizCorrect,is_self:user.role==="student"&&st.id===user.student_id};
       }).sort((a,b)=>b.points-a.points||b.attendance_rate-a.attendance_rate||a.name.localeCompare(b.name,"ar"));
       return json(ranked.map((r,i)=>({...r,rank:i+1})));
     }
@@ -5197,7 +5403,8 @@ export default {
       const ACTIVITY_MAP={
         fajr:{eventType:"fajr",reason:"صلاة الفجر"},shuruq:{eventType:"shuruq",reason:"صلاة الشروق"},maghrib:{eventType:"maghrib",reason:"صلاة المغرب"},
         hizb:{eventType:"quran_reading",reason:"قراءة حزب"},hifz_no_errors:{eventType:"hifz_no_errors",reason:"حفظ ثمن دون أخطاء"},hifz_tajweed:{eventType:"hifz_tajweed",reason:"حفظ ثمن بالتجويد"},
-        poetry:{eventType:"poetry",reason:"حفظ أربعة أبيات"},support:{eventType:"support_others",reason:"دعم الآخرين"},attendance:{eventType:"attendance_present",reason:"حضور"}
+        poetry:{eventType:"poetry",reason:"حفظ أربعة أبيات"},support:{eventType:"support_others",reason:"دعم الآخرين"},attendance:{eventType:"attendance_present",reason:"حضور"},
+        monthly_hifz:{eventType:"monthly_quran_test",reason:"اختبار الحفظ الشهري"},monthly_thabit:{eventType:"monthly_quran_test",reason:"اختبار التثبيت الشهري"},monthly_ward:{eventType:"monthly_quran_test",reason:"اختبار الورد الشهري"}
       };
       const map=ACTIVITY_MAP[activity];
       if(!map)return fail(400,"نوع النشاط غير صحيح؛ الأنواع: حضور، حفظ، مراجعة، تثبيت، ورد");
@@ -5214,9 +5421,16 @@ export default {
       }
       const requestId=activity==="poetry"?clean(b.request_id,80):"";
       if(activity==="poetry"&&!requestId)return fail(400,"يلزم معرّف مستقل لكل مجموعة من أربعة أبيات");
-      const eventKey=activity==="poetry"?"poetry:"+date+":"+s.id+":"+requestId:activity==="attendance"?"attendance:"+date+":"+s.id:"manual:"+activity+":"+date+":"+s.id;
-      const basePoints=activity==="support"?Number(b.base_points):undefined;
+      const isMonthlyTest=activity.startsWith("monthly_");
+      const eventKey=activity==="poetry"?"poetry:"+date+":"+s.id+":"+requestId:activity==="attendance"?"attendance:"+date+":"+s.id:isMonthlyTest?"monthly-quran-test:"+activity+":"+date.slice(0,7)+":"+s.id:"manual:"+activity+":"+date+":"+s.id;
+      let basePoints=activity==="support"?Number(b.base_points):undefined;
       if(activity==="support"&&(!Number.isInteger(basePoints)||basePoints<1||basePoints>1000))return fail(400,"أدخل نقاط الإنجاز الأصلي ليحسب النظام زيادة 30%");
+      if(isMonthlyTest){
+        const gradePercent=Number(b.grade_percent);
+        if(!Number.isInteger(gradePercent)||gradePercent<0||gradePercent>100)return fail(400,"أدخل درجة الاختبار الشهري من 0 إلى 100");
+        if(gradePercent<60)return fail(409,"لم ينجح الطالب في الاختبار الشهري بعد (أقل من 60%)؛ لا نقاط ولا صعود حتى يعيد وينجح.");
+        basePoints=gradePercent>=90?30:20;
+      }
       const awards=await awardPointsForEvent(env,{studentId:s.id,groupId:s.group_id,eventType:map.eventType,eventKey,date,reason:map.reason+(note?" — "+note:""),sourceCollection:"points_activity",sourceId:eventKey,awardedBy:user.id,achievementPoints:basePoints,storePoints:basePoints});
       const streakActivity={fajr:"fajr",shuruq:"shuruq",maghrib:"maghrib",hizb:"ward",hifz_no_errors:"hifz",hifz_tajweed:"hifz",attendance:"attendance"}[activity];
       const streak=streakActivity?await recordAutomaticActivityStreak(env,{studentId:s.id,groupId:s.group_id,activity:streakActivity,date,awardedBy:user.id}):null;
@@ -5365,6 +5579,43 @@ export default {
       }
       await log(env,user.id,"points_general_adjustment",{student_id:student.id,delta,reason,event_key:eventKey});
       return json({ok:true,events,totals:await pointsTotals(env,student.id)},201);
+    }
+    if(path==="/api/points/balances"&&method==="GET"){
+      if(user.role!=="admin")return fail(403,"أرصدة جميع الطلاب للشيخ وحده");
+      const roster=await env.DB.prepare("SELECT s.id,s.display_name,s.group_id,g.name AS group_name FROM students s LEFT JOIN groups g ON g.id=s.group_id WHERE s.active=1 ORDER BY s.display_name").all();
+      const rows=[];
+      for(const student of roster.results||[]){
+        const totals=await pointsTotals(env,student.id);
+        rows.push({id:student.id,name:student.display_name,group_id:student.group_id,group_name:student.group_name||"",achievement:Number(totals.achievement||0),store:Number(totals.store||0),balance:Number(totals.balance||0)});
+      }
+      return json(rows);
+    }
+    // تصفير دورة النقاط بأمر الشيخ وحده: دفتر إضافي لا حذف؛ تُسجَّل حركة عكسية
+    // لكل رصيد طالب (إنجاز ومتجر) فتصبح الأرصدة صفرًا ويبقى التاريخ كاملًا.
+    if(path==="/api/points/reset-cycle"&&method==="POST"){
+      if(user.role!=="admin")return fail(403,"تصفير نقاط الدورة للشيخ وحده");
+      const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
+      const reason=clean(b.reason,500);
+      if(reason.length<3)return fail(400,"اكتب سبب التصفير (3 أحرف على الأقل)، مثل: بدء دورة جديدة");
+      if(b.confirm!=="RESET_CYCLE")return fail(400,"تأكيد التصفير غير مكتمل");
+      const date=academyDate(),stamp=new Date().toISOString();
+      const pendingRedemptions=await env.DB.prepare("SELECT COUNT(*) AS n FROM store_redemptions WHERE status='pending'").first();
+      if(Number(pendingRedemptions?.n||0)>0)return fail(409,"توجد طلبات صرف معلقة؛ اعتمدها أو ارفضها أولًا ثم صفّر الدورة.");
+      const roster=await env.DB.prepare("SELECT id,group_id FROM students WHERE active=1 ORDER BY display_name").all();
+      let studentsReset=0,eventsInserted=0,skippedZero=0;
+      for(const student of roster.results||[]){
+        const totals=await pointsTotals(env,student.id);
+        let studentEvents=0;
+        for(const kind of POINT_KINDS){
+          const balance=Number(kind==="achievement"?totals.achievement:totals.store);
+          if(!Number.isFinite(balance)||balance===0)continue;
+          const inserted=await insertPointEvent(env,{student_id:student.id,group_id:student.group_id||null,rule_id:null,event_type:"cycle_reset",kind,points:-balance,reason:"تصفير دورة النقاط: "+reason,event_key:"cycle-reset:"+stamp+":"+student.id+":"+kind,awarded_date:date,awarded_by:user.id});
+          if(inserted.inserted){eventsInserted++;studentEvents++}
+        }
+        if(studentEvents>0)studentsReset++;else skippedZero++;
+      }
+      await log(env,user.id,"points_cycle_reset",{reason,date,students_reset:studentsReset,events_inserted:eventsInserted,skipped_zero:skippedZero});
+      return json({ok:true,date,reason,students_reset:studentsReset,events_inserted:eventsInserted,skipped_zero:skippedZero});
     }
     if(path==="/api/points/streak"&&method==="GET"){
       const studentId=user.role==="student"?user.student_id:clean(url.searchParams.get("student_id"),80);
@@ -5997,7 +6248,7 @@ export default {
       const schools=d.quran_schools.map(x=>isObj(x)?{id:x.id,name:x.name,description:x.description,active:x.active,sort_order:x.sort_order,created_at:x.created_at}:null);
       const records=d.academy_records.map(x=>isObj(x)?{collection:x.collection,id:x.id,owner_user_id:x.owner_user_id??null,group_id:x.group_id??null,student_id:x.student_id??null,updated_at:x.updated_at,payload:x.payload}:null);
       const audit=d.audit_log.map(x=>isObj(x)?{id:x.id,user_id:x.user_id??null,action:x.action,metadata_json:x.metadata_json,created_at:x.created_at}:null);
-      if(users.some(x=>!x||!idOk(x.id)||!txt(x.display_name,120)||!txt(x.identity_normalized,200)||!/^[a-f0-9]{32}$/.test(String(x.password_hash||"").split("$")[2]||"")||!/^pbkdf2-sha256\$50000\$[a-f0-9]{32}\$[a-f0-9]{64}$/.test(String(x.password_hash||""))||!["admin","director","teacher","supervisor","student"].includes(x.role)||!activeOk(x.active)||!(x.must_change_password===0||x.must_change_password===1)||!dateOk(x.created_at)))return fail(400,"تحتوي النسخة على بيانات حساب غير صالحة");
+      if(users.some(x=>!x||!idOk(x.id)||!txt(x.display_name,120)||!txt(x.identity_normalized,200)||!/^[a-f0-9]{32}$/.test(String(x.password_hash||"").split("$")[2]||"")||!/^pbkdf2-sha256\$\d{4,7}\$[a-f0-9]{32}\$[a-f0-9]{64}$/.test(String(x.password_hash||""))||!["admin","director","teacher","supervisor","student"].includes(x.role)||!activeOk(x.active)||!(x.must_change_password===0||x.must_change_password===1)||!dateOk(x.created_at)))return fail(400,"تحتوي النسخة على بيانات حساب غير صالحة");
       if(groups.some(x=>!x||!idOk(x.id)||!txt(x.name,160)||!optIdOk(x.school_id)||!optIdOk(x.teacher_id)||!activeOk(x.active)||!dateOk(x.created_at)))return fail(400,"تحتوي النسخة على بيانات فوج غير صالحة");
       if(students.some(x=>!x||!idOk(x.id)||!optIdOk(x.user_id)||!txt(x.display_name,160)||!optIdOk(x.group_id)||!activeOk(x.active)||!dateOk(x.created_at)))return fail(400,"تحتوي النسخة على بيانات طالب غير صالحة");
       if(schools.some(x=>!x||!idOk(x.id)||!txt(x.name,200)||typeof x.description!=="string"||x.description.length>10000||!activeOk(x.active)||!Number.isInteger(x.sort_order)||!dateOk(x.created_at)))return fail(400,"تحتوي النسخة على بيانات مدرسة غير صالحة");
@@ -6041,7 +6292,7 @@ export default {
       if(quranPairs.some(x=>!x||!idOk(x.id)||(x.group_id!==null&&!groupIds.has(x.group_id))||!studentIds.has(x.student_a)||!studentIds.has(x.student_b)||x.student_a===x.student_b||!activeOk(x.active)||!optIdOk(x.created_by)||!dateOk(x.created_at)))return badRow("أزواج الرفيق");
       if(!unique(quranPairs.map(x=>x.id)))return fail(400,"تحتوي النسخة على معرفات مكررة: أزواج الرفيق");
       const pairIds=new Set(quranPairs.map(x=>x.id));
-      const quranPairSessions=d.quran_pair_sessions.map(x=>isObj(x)?{id:x.id,pair_id:x.pair_id,day:x.day,reciter_id:x.reciter_id,listener_id:x.listener_id,amount:x.amount===undefined?"":x.amount,errors:x.errors===undefined?0:x.errors,error_positions:x.error_positions===undefined?"":x.error_positions,hesitations:x.hesitations===undefined?0:x.hesitations,prompts:x.prompts===undefined?0:x.prompts,minutes:x.minutes===undefined?0:x.minutes,expected_minutes:x.expected_minutes===undefined?0:x.expected_minutes,score:x.score,notes:x.notes===undefined?"":x.notes,signed_reciter:x.signed_reciter===undefined?0:x.signed_reciter,signed_listener:x.signed_listener===undefined?0:x.signed_listener,override_reason:x.override_reason===undefined?"":x.override_reason,created_by:x.created_by===undefined?null:x.created_by,created_at:x.created_at}:null);
+      const quranPairSessions=d.quran_pair_sessions.map(x=>isObj(x)?{id:x.id,pair_id:x.pair_id,day:x.day,reciter_id:x.reciter_id,listener_id:x.listener_id,amount:x.amount===undefined?"":x.amount,errors:x.errors===undefined?0:x.errors,error_positions:x.error_positions===undefined?"":x.error_positions,hesitations:x.hesitations===undefined?0:x.hesitations,prompts:x.prompts===undefined?0:x.prompts,minutes:x.minutes===undefined?0:x.minutes,expected_minutes:x.expected_minutes===undefined?0:x.expected_minutes,score:x.score,notes:x.notes===undefined?"":x.notes,signed_reciter:x.signed_reciter===undefined?0:x.signed_reciter,signed_listener:x.signed_listener===undefined?0:x.signed_listener,override_reason:x.override_reason===undefined?"":x.override_reason,approval_status:["pending","approved","rejected"].includes(x.approval_status)?x.approval_status:"approved",approval_note:x.approval_note===undefined?"":x.approval_note,reviewed_by:x.reviewed_by===undefined?null:x.reviewed_by,reviewed_at:x.reviewed_at===undefined?null:x.reviewed_at,created_by:x.created_by===undefined?null:x.created_by,created_at:x.created_at}:null);
       if(quranPairSessions.some(x=>!x||!idOk(x.id)||!pairIds.has(x.pair_id)||!dateOk(x.day)||!studentIds.has(x.reciter_id)||!studentIds.has(x.listener_id)||x.reciter_id===x.listener_id||typeof x.amount!=="string"||x.amount.length>200||!intOk(x.errors,0,10000)||typeof x.error_positions!=="string"||x.error_positions.length>500||!intOk(x.hesitations,0,10000)||!intOk(x.prompts,0,10000)||!numOk(x.minutes,0,1000)||!numOk(x.expected_minutes,0,1000)||!intOk(x.score,0,100)||typeof x.notes!=="string"||x.notes.length>2000||!activeOk(x.signed_reciter)||!activeOk(x.signed_listener)||typeof x.override_reason!=="string"||x.override_reason.length>500||!optIdOk(x.created_by)||!dateOk(x.created_at)))return badRow("جلسات الرفيق");
       if(!unique(quranPairSessions.map(x=>x.id)))return fail(400,"تحتوي النسخة على معرفات مكررة: جلسات الرفيق");
       const quranStations=d.quran_stations.map(x=>isObj(x)?{id:x.id,student_id:x.student_id,stage:x.stage,scheduled_for:x.scheduled_for,memorized_amount:x.memorized_amount===undefined?"":x.memorized_amount,score:x.score===undefined?null:x.score,errors:x.errors===undefined?0:x.errors,notes:x.notes===undefined?"":x.notes,status:x.status,reviewed_by:x.reviewed_by??x.approved_by??null,reviewed_at:x.reviewed_at??x.approved_at??null,created_by:x.created_by===undefined?null:x.created_by,created_at:x.created_at}:null);
@@ -6140,7 +6391,7 @@ export default {
       restoreBuildStage="quranPaths";for(const x of quranPaths)statements.push(env.DB.prepare("INSERT INTO quran_paths (student_id,group_id,hifz_plan,hifz_amount,hifz_unit,hifz_category,ward_ahzab,rest_day,start_date,active,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id) DO UPDATE SET group_id=excluded.group_id,hifz_plan=excluded.hifz_plan,hifz_amount=excluded.hifz_amount,hifz_unit=excluded.hifz_unit,hifz_category=excluded.hifz_category,ward_ahzab=excluded.ward_ahzab,rest_day=excluded.rest_day,start_date=excluded.start_date,active=excluded.active,updated_by=excluded.updated_by,created_at=excluded.created_at,updated_at=excluded.updated_at").bind(x.student_id,x.group_id,x.hifz_plan,x.hifz_amount,x.hifz_unit,x.hifz_category,x.ward_ahzab,x.rest_day,x.start_date,x.active,x.updated_by,x.created_at,x.updated_at));
       restoreBuildStage="quranDaily";for(const x of quranDaily)statements.push(env.DB.prepare("INSERT INTO quran_daily (id,student_id,day,kind,amount,unit,repetitions,linked_scope,notes,approval_status,reviewed_by,reviewed_at,approval_note,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET student_id=excluded.student_id,day=excluded.day,kind=excluded.kind,amount=excluded.amount,unit=excluded.unit,repetitions=excluded.repetitions,linked_scope=excluded.linked_scope,notes=excluded.notes,approval_status=excluded.approval_status,reviewed_by=excluded.reviewed_by,reviewed_at=excluded.reviewed_at,approval_note=excluded.approval_note,created_by=excluded.created_by,created_at=excluded.created_at").bind(x.id,x.student_id,x.day,x.kind,x.amount,x.unit,x.repetitions,x.linked_scope,x.notes,x.approval_status,x.reviewed_by,x.reviewed_at,x.approval_note,x.created_by,x.created_at));
       restoreBuildStage="quranPairs";for(const x of quranPairs)statements.push(env.DB.prepare("INSERT INTO quran_pairs (id,group_id,student_a,student_b,active,created_by,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET group_id=excluded.group_id,student_a=excluded.student_a,student_b=excluded.student_b,active=excluded.active,created_by=excluded.created_by,created_at=excluded.created_at").bind(x.id,x.group_id,x.student_a,x.student_b,x.active,x.created_by,x.created_at));
-      restoreBuildStage="quranPairSessions";for(const x of quranPairSessions)statements.push(env.DB.prepare("INSERT INTO quran_pair_sessions (id,pair_id,day,reciter_id,listener_id,amount,errors,error_positions,hesitations,prompts,minutes,expected_minutes,score,notes,signed_reciter,signed_listener,override_reason,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET pair_id=excluded.pair_id,day=excluded.day,reciter_id=excluded.reciter_id,listener_id=excluded.listener_id,amount=excluded.amount,errors=excluded.errors,error_positions=excluded.error_positions,hesitations=excluded.hesitations,prompts=excluded.prompts,minutes=excluded.minutes,expected_minutes=excluded.expected_minutes,score=excluded.score,notes=excluded.notes,signed_reciter=excluded.signed_reciter,signed_listener=excluded.signed_listener,override_reason=excluded.override_reason,created_by=excluded.created_by,created_at=excluded.created_at").bind(x.id,x.pair_id,x.day,x.reciter_id,x.listener_id,x.amount,x.errors,x.error_positions,x.hesitations,x.prompts,x.minutes,x.expected_minutes,x.score,x.notes,x.signed_reciter,x.signed_listener,x.override_reason,x.created_by,x.created_at));
+      restoreBuildStage="quranPairSessions";for(const x of quranPairSessions)statements.push(env.DB.prepare("INSERT INTO quran_pair_sessions (id,pair_id,day,reciter_id,listener_id,amount,errors,error_positions,hesitations,prompts,minutes,expected_minutes,score,notes,signed_reciter,signed_listener,override_reason,approval_status,approval_note,reviewed_by,reviewed_at,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET pair_id=excluded.pair_id,day=excluded.day,reciter_id=excluded.reciter_id,listener_id=excluded.listener_id,amount=excluded.amount,errors=excluded.errors,error_positions=excluded.error_positions,hesitations=excluded.hesitations,prompts=excluded.prompts,minutes=excluded.minutes,expected_minutes=excluded.expected_minutes,score=excluded.score,notes=excluded.notes,signed_reciter=excluded.signed_reciter,signed_listener=excluded.signed_listener,override_reason=excluded.override_reason,approval_status=excluded.approval_status,approval_note=excluded.approval_note,reviewed_by=excluded.reviewed_by,reviewed_at=excluded.reviewed_at,created_by=excluded.created_by,created_at=excluded.created_at").bind(x.id,x.pair_id,x.day,x.reciter_id,x.listener_id,x.amount,x.errors,x.error_positions,x.hesitations,x.prompts,x.minutes,x.expected_minutes,x.score,x.notes,x.signed_reciter,x.signed_listener,x.override_reason,x.approval_status,x.approval_note,x.reviewed_by,x.reviewed_at,x.created_by,x.created_at));
       restoreBuildStage="quranStations";for(const x of quranStations)statements.push(env.DB.prepare("INSERT INTO quran_stations (id,student_id,stage,scheduled_for,memorized_amount,score,errors,notes,status,reviewed_by,reviewed_at,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET student_id=excluded.student_id,stage=excluded.stage,scheduled_for=excluded.scheduled_for,memorized_amount=excluded.memorized_amount,score=excluded.score,errors=excluded.errors,notes=excluded.notes,status=excluded.status,reviewed_by=excluded.reviewed_by,reviewed_at=excluded.reviewed_at,created_by=excluded.created_by,created_at=excluded.created_at").bind(x.id,x.student_id,x.stage,x.scheduled_for,x.memorized_amount,x.score,x.errors,x.notes,x.status,x.reviewed_by,x.reviewed_at,x.created_by,x.created_at));
       restoreBuildStage="quranMakeups";for(const x of quranMakeups)statements.push(env.DB.prepare("INSERT INTO quran_makeups (id,student_id,kind,due_date,amount,reason,reason_note,status,proposed_date,blocks_new,completed_at,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET student_id=excluded.student_id,kind=excluded.kind,due_date=excluded.due_date,amount=excluded.amount,reason=excluded.reason,reason_note=excluded.reason_note,status=excluded.status,proposed_date=excluded.proposed_date,blocks_new=excluded.blocks_new,completed_at=excluded.completed_at,created_by=excluded.created_by,created_at=excluded.created_at,updated_at=excluded.updated_at").bind(x.id,x.student_id,x.kind,x.due_date,x.amount,x.reason,x.reason_note,x.status,x.proposed_date,x.blocks_new,x.completed_at,x.created_by,x.created_at,x.updated_at));
       restoreBuildStage="competitionCategories";for(const x of competitionCategories)statements.push(env.DB.prepare("INSERT INTO competition_categories (id,name,code,kind,min_hizb,max_hizb,min_age,max_age,active,sort_order,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,code=excluded.code,kind=excluded.kind,min_hizb=excluded.min_hizb,max_hizb=excluded.max_hizb,min_age=excluded.min_age,max_age=excluded.max_age,active=excluded.active,sort_order=excluded.sort_order,created_at=excluded.created_at").bind(x.id,x.name,x.code,x.kind,x.min_hizb,x.max_hizb,x.min_age,x.max_age,x.active,x.sort_order,x.created_at));
