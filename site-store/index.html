@@ -221,7 +221,7 @@
       const categoryOf=item=>{
         const text=String(item.name||"")+" "+String(item.description||"");
         if(/مصحف|قرآن|جزء|تفسير|سورة|تجويد/.test(text))return categories[1];
-        if(/إلكترون|الكترون|سماعة|شاحن|جهاز|ساعة|مصباح|إضاءة/.test(text))return categories[2];
+        if(/إلكترون|الكترون|سماعة|سماع|شاحن|جهاز|ساعة|مصباح|إضاءة/.test(text))return categories[2];
         if(/رياضة|كرة|رياضي|ترفيه|نادي/.test(text))return categories[3];
         if(/قرطاسية|دفتر|قلم|كتاب|كتب|مكتبة|مستلزمات الدراسة/.test(text))return categories[4];
         if(/رحلة|قسيم|بطاقة|كوبون|تذكرة|مقاعد/.test(text))return categories[5];
