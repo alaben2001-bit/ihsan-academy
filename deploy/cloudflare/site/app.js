@@ -3122,11 +3122,162 @@ async function pendingStudentHome(v){
  v.innerHTML=html;
  await wireJoinForms(v,()=>pendingStudentHome(v));
 }
+// ---- لوحة اليوم: ملخص وروابط لكل دور من البيانات المسموح بها فقط، دون صلاحيات إضافية ----
+function todayDateParts(){
+ try{
+  const now=new Date();
+  return {
+   gregorian:new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(now),
+   hijri:new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura",{day:"numeric",month:"long",year:"numeric"}).format(now)
+  };
+ }catch{return {gregorian:localDateISO(),hijri:""}}
+}
+function todayGreeting(){const hour=new Date().getHours();return hour<12?"صباح الخير":hour<17?"طاب نهارك":"مساء الخير"}
+function todayCanOpen(id){return items().some(x=>x[0]===id)&&!isIhsanDeferredSection(id)}
+function todayOpenButton(id,label){
+ if(!id)return "";
+ if(!todayCanOpen(id))return '<span class="today-unavailable">قيد الإنتاج</span>';
+ return '<button type="button" class="btn secondary today-mini-btn" data-today-go="'+esc(id)+'">'+esc(label)+'</button>';
+}
+function todayQuickButton(id,label,icon){
+ if(!todayCanOpen(id))return "";
+ return '<button type="button" class="today-quick" data-today-go="'+esc(id)+'"><span class="today-quick-icon" aria-hidden="true">'+icon+'</span><strong>'+esc(label)+'</strong></button>';
+}
+function todayStat(label,value){return '<div class="today-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>'}
+function todayEmpty(text){return '<div class="today-empty">'+esc(text)+'</div>'}
+function todayBoardHead(eyebrow,title,note){
+ const date=todayDateParts();
+ return '<header class="today-head"><div class="today-head-copy"><span class="eyebrow">'+esc(eyebrow)+'</span><h3 id="today-title">'+esc(title)+'</h3><p class="muted small">'+esc(note)+'</p></div><div class="today-head-date"><strong>'+esc(date.gregorian)+'</strong>'+(date.hijri?'<small>'+esc(date.hijri)+' هـ</small>':"")+'</div></header>';
+}
+function todayTaskTarget(task){return task.type==="assignment"?"assignments":(task.type==="memorization"||task.type==="revision")?"quran":"attendance"}
+function studentTodayBoard(data){
+ const {tasks=[],quranRows=[],attendanceRows=[],tests=[],board=[],gam=null}=data||{};
+ const today=localDateISO(),qToday=quranRows.find(r=>r.date===today),attToday=attendanceRows.find(r=>r.date===today),me=(board||[]).find(x=>x.is_self);
+ const open=tasks.filter(t=>t.status==="pending"||t.status==="late"),done=tasks.filter(t=>t.status==="done"),submitted=tasks.filter(t=>t.status==="submitted"),unanswered=tests.filter(t=>!t.my_attempt);
+ const attLabel=attToday?({"present":"حاضر","absent":"غائب","late":"متأخر","excused":"بعذر"}[attToday.status]||attToday.status):"لم يُسجّل بعد";
+ const openRows=open.slice(0,4).map(task=>{
+  const target=todayTaskTarget(task);
+  return '<div class="today-row"><div class="today-row-copy"><strong>'+esc(task.title)+'</strong><small>'+esc(task.type_label||"مهمة")+(task.due_date?' · آخر موعد '+esc(task.due_date):"")+'</small></div><span class="pill'+(task.status==="late"?" today-pill-warn":"")+'">'+esc(task.status_label||task.status)+'</span>'+todayOpenButton(target,"فتح")+'</div>';
+ }).join("");
+ const doneRows=[
+  '<div class="today-row"><div class="today-row-copy"><strong>مهام منجزة</strong><small>أكملتها من قائمة مهامك</small></div><span class="pill">'+done.length+'</span></div>',
+  submitted.length?'<div class="today-row"><div class="today-row-copy"><strong>بانتظار التصحيح</strong><small>سلّمتها وينتظرها المعلم</small></div><span class="pill">'+submitted.length+'</span></div>':"",
+  '<div class="today-row"><div class="today-row-copy"><strong>متابعة القرآن</strong><small>'+(qToday?"سجّلت متابعة اليوم":"لم تُسجّل اليوم بعد")+'</small></div><span class="pill">'+esc(qToday?(qToday.activity?quranActivityName(qToday.activity):"مسجّلة"):"—")+'</span></div>',
+  '<div class="today-row"><div class="today-row-copy"><strong>حضور اليوم</strong><small>من سجل الحضور المعتمد</small></div><span class="pill">'+esc(attLabel)+'</span></div>'
+ ].join("");
+ const nextList=[];
+ const late=open.find(t=>t.status==="late"),pending=open.find(t=>t.status==="pending");
+ if(late)nextList.push({title:"أكمل مهمة متأخرة",meta:late.title,go:todayTaskTarget(late),label:"فتح"});
+ else if(pending)nextList.push({title:"تابع مهمتك القادمة",meta:pending.title,go:todayTaskTarget(pending),label:"فتح"});
+ if(!attToday)nextList.push({title:"حضورك لم يُسجّل اليوم",meta:"راجع سجل الحضور بعد انتهاء الحلقة.",go:"attendance",label:"حضوري"});
+ if(!qToday)nextList.push({title:"لم تُسجّل متابعة قرآن اليوم",meta:"سمّع وردك واطلب من معلمك تسجيله.",go:"quran",label:"مسار القرآن"});
+ if(unanswered.length)nextList.push({title:"لديك اختبار لم ترسله",meta:unanswered[0].title||"اختبار متاح",go:"tests",label:"الاختبارات"});
+ nextList.push({title:"راجع ملفك وتقدمك",meta:"صفحتك الشخصية تجمع سجلاتك ونقاطك.",go:"profile",label:"ملفي"});
+ const next=nextList.find(item=>todayCanOpen(item.go))||nextList[nextList.length-1];
+ return '<section class="today-board student-today" aria-labelledby="today-title">'
+  +todayBoardHead("لوحة اليوم","اليوم معك يا "+String(S.user.name||"طالب").trim().split(/\s+/)[0],"ماذا عليك اليوم، وما أنجزته، وتقدمك، وخطوتك التالية.")
+  +'<div class="today-grid">'
+  +'<article class="card today-card"><header class="today-card-head"><h3>عليك اليوم</h3><span class="pill">'+open.length+'</span></header><div class="today-list">'+(openRows||todayEmpty("لا مهام عاجلة الآن. أحسنت."))+'</div></article>'
+  +'<article class="card today-card"><header class="today-card-head"><h3>ما أنجزته</h3></header><div class="today-list">'+doneRows+'</div></article>'
+  +'<article class="card today-card"><header class="today-card-head"><h3>تقدمك</h3></header><div class="today-stats">'+todayStat("رصيد النقاط",gam?Number(gam.points||0):"—")+todayStat("أيام القرآن",gam?Number(gam.stats?.quran_days||0):"—")+todayStat("ترتيب فوجك",me?"#"+Number(me.rank):"—")+todayStat("اختبارات مكتملة",tests.filter(t=>t.my_attempt).length+" / "+tests.length)+'</div><p class="muted small today-note">الأرقام من سجلاتك الموجودة كما هي، دون حساب جديد.</p></article>'
+  +'<article class="card today-card today-next"><header class="today-card-head"><h3>خطوتك التالية</h3></header><strong>'+esc(next.title)+'</strong><p class="muted small">'+esc(next.meta)+'</p>'+todayOpenButton(next.go,next.label)+'</article>'
+  +'</div></section>';
+}
+function staffTodayGroupMarkup(groupId,attendanceRows,pendingRows){
+ const group=(S.groups||[]).find(g=>String(g.id)===String(groupId))||null;
+ if(!group)return todayEmpty("لا يوجد فوج ضمن نطاقك بعد.");
+ const roster=(S.students||[]).filter(st=>String(st.group_id)===String(groupId)).slice().sort((a,b)=>compareStudentNames(a.name,b.name));
+ const attKnown=Array.isArray(attendanceRows),pendKnown=Array.isArray(pendingRows);
+ const attBy=new Map((attendanceRows||[]).map(row=>[String(row.student_id),row]));
+ const pendingBy=new Map();
+ for(const row of pendingRows||[]){const key=String(row.student_id);if(!pendingBy.has(key))pendingBy.set(key,[]);pendingBy.get(key).push(row)}
+ const unmarked=attKnown?roster.filter(st=>!attBy.has(String(st.id))):[];
+ const followIds=[...new Set([...unmarked.map(st=>String(st.id)),...pendingBy.keys()])];
+ const follow=followIds.slice(0,6).map(id=>{
+  const st=roster.find(x=>String(x.id)===id);if(!st)return "";
+  const reasons=[];if(attKnown&&!attBy.has(id))reasons.push("لم يُسجّل حضوره اليوم");const pending=pendingBy.get(id)||[];if(pending.length)reasons.push(pending.length+" سجل حفظ/تثبيت للاعتماد");
+  return '<button type="button" class="today-student" data-today-student="'+esc(id)+'"><span><strong>'+esc(studentDisplayName(st.name))+'</strong><small>'+esc(reasons.join(" · "))+'</small></span><span aria-hidden="true">←</span></button>';
+ }).join("");
+ const markedCount=roster.filter(st=>attBy.has(String(st.id))).length;
+ return '<div class="today-stats">'+todayStat("طلاب الفوج",roster.length)+todayStat("حضور مسجّل اليوم",attKnown?markedCount+" / "+roster.length:"تعذّر التحميل")+todayStat("حفظ/تثبيت للاعتماد",pendKnown?(pendingRows||[]).length:"تعذّر التحميل")+'</div>'
+  +(attKnown?"":'<div class="notice error">تعذّر تحميل حضور اليوم لهذا الفوج؛ لم تُعرض أسماء ناقصة الحضور.</div>')
+  +(pendKnown?"":'<div class="notice error">تعذّر تحميل سجلات الاعتماد لهذا الفوج.</div>')
+  +'<div class="today-followup"><h4>طلاب يحتاجون متابعة</h4>'+(follow||todayEmpty("لا يحتاج طلاب هذا الفوج متابعة عاجلة اليوم."))+'</div>';
+}
+async function staffTodayBoard(d){
+ const role=S.user.role;
+ const groups=assignedGroups().slice().sort((a,b)=>compareStudentNames(a.name,b.name));
+ const savedGroup=safeStore.getSession("ihsan_today_group");
+ const groupId=groups.some(g=>String(g.id)===String(savedGroup))?savedGroup:(groups[0]?.id||"");
+ const canJoin=["admin","director","teacher"].includes(role);
+ const [joinResult,planResult,redeemResult]=await Promise.allSettled([
+  canJoin?api("/join/requests?status=pending"):Promise.resolve(null),
+  api("/journey/review?status=pending"),
+  api("/store/redemptions?status=pending")
+ ]);
+ let attendanceRows=null,pendingRows=null;
+ if(groupId){
+  const [attResult,pendResult]=await Promise.allSettled([
+   api("/attendance?group_id="+encodeURIComponent(groupId)+"&date="+encodeURIComponent(localDateISO())),
+   api("/quran/daily/pending?group_id="+encodeURIComponent(groupId))
+  ]);
+  attendanceRows=attResult.status==="fulfilled"?attResult.value:null;
+  pendingRows=pendResult.status==="fulfilled"?pendResult.value:null;
+ }
+ const joinRequests=joinResult.status==="fulfilled"?(joinResult.value||[]):null;
+ const planCount=planResult.status==="fulfilled"?Number(planResult.value?.counts?.pending||0):null;
+ const redemptionRows=redeemResult.status==="fulfilled"?(redeemResult.value||[]):null;
+ const approvals=[];
+ if(canJoin)approvals.push({title:"طلبات انضمام معلقة",meta:"مكان واحد فقط: راجعها واعتمدها من صفحتها.",count:joinRequests===null?"تعذّر التحميل":joinRequests.length,go:"join-requests",label:"طلبات الانضمام"});
+ approvals.push({title:"خطط طلاب بانتظار قرارك",meta:"اعتماد الخطة أو طلب تعديل بملاحظة واضحة.",count:planCount===null?"تعذّر التحميل":planCount,go:"quran",label:"خطط الطلاب"});
+ approvals.push({title:"طلبات صرف من المتجر",meta:"اعتماد أو رفض أو تنفيذ طلب الصرف.",count:redemptionRows===null?"تعذّر التحميل":redemptionRows.length,go:"points",label:"النقاط والمتجر"});
+ const approvalRows=approvals.map(item=>'<div class="today-row"><div class="today-row-copy"><strong>'+esc(item.title)+'</strong><small>'+esc(item.meta)+'</small></div><span class="pill">'+esc(item.count)+'</span>'+todayOpenButton(item.go,item.label)+'</div>').join("");
+ const scopeStudents=(S.students||[]).filter(st=>groups.some(g=>String(g.id)===String(st.group_id))).length;
+ const summary=(role==="admin"||role==="director")
+  ?'<div class="today-stats">'+todayStat("الطلاب في نطاق الإدارة",Number(d?.students_count||0))+todayStat("الأفواج",Number(d?.groups_count||0))+todayStat("نسبة حضور اليوم",Number(d?.attendance_rate||0)+"%")+'</div>'
+  :'<div class="today-stats">'+todayStat("أفواجك",groups.length)+todayStat("طلاب نطاقك",scopeStudents)+todayStat("نسبة حضور اليوم",Number(d?.attendance_rate||0)+"%")+'</div>';
+ const groupOptions=groups.map(g=>'<option value="'+esc(g.id)+'" '+(String(g.id)===String(groupId)?"selected":"")+'>'+esc(g.name)+'</option>').join("");
+ const quick=[
+  todayQuickButton("effort","تسجيل الحضور",navIcon("attendance")),
+  '<button type="button" class="today-quick" data-today-scan><span class="today-quick-icon" aria-hidden="true">'+navIcon("scan")+'</span><strong>مسح QR</strong></button>',
+  '<button type="button" class="today-quick" data-today-search><span class="today-quick-icon" aria-hidden="true">⌕</span><strong>بحث شامل</strong></button>',
+  canJoin?todayQuickButton("join-requests","طلبات الانضمام",navIcon("join-requests")):"",
+  todayQuickButton("points","النقاط والمتجر",navIcon("points")),
+  todayQuickButton("students","الطلاب",navIcon("students"))
+ ].filter(Boolean).join("");
+ const firstName=String(S.user.name||"").trim().split(/\s+/)[0];
+ return '<section class="today-board staff-today" aria-labelledby="today-title">'
+  +todayBoardHead("لوحة اليوم",todayGreeting()+(firstName?"، "+firstName:""),"مهام اليوم، وما يحتاج قرارك أو متابعتك، ووصول سريع للأدوات.")
+  +'<div class="today-grid">'
+  +'<article class="card today-card today-card-wide"><header class="today-card-head"><h3>متابعة فوج اليوم</h3>'+(groups.length?'<label class="field today-group-field">الفوج<select data-today-group>'+groupOptions+'</select></label>':"")+'</header><div id="today-group-body">'+staffTodayGroupMarkup(groupId,attendanceRows,pendingRows)+'</div></article>'
+  +'<article class="card today-card"><header class="today-card-head"><h3>موافقات تحتاج قرارك</h3></header><div class="today-list">'+(approvalRows||todayEmpty("لا موافقات في نطاقك."))+'</div></article>'
+  +'<article class="card today-card"><header class="today-card-head"><h3>ملخص المتابعة</h3></header>'+summary+'<div class="today-quick-grid">'+quick+'</div></article>'
+  +'</div></section>';
+}
+async function refreshTodayGroup(v,groupId){
+ const host=v.querySelector("#today-group-body");if(!host)return;
+ host.innerHTML='<div class="loading">جار تحديث بيانات الفوج…</div>';
+ const [attResult,pendResult]=await Promise.allSettled([
+  api("/attendance?group_id="+encodeURIComponent(groupId)+"&date="+encodeURIComponent(localDateISO())),
+  api("/quran/daily/pending?group_id="+encodeURIComponent(groupId))
+ ]);
+ host.innerHTML=staffTodayGroupMarkup(groupId,attResult.status==="fulfilled"?attResult.value:null,pendResult.status==="fulfilled"?pendResult.value:null);
+ wireTodayBoard(v);
+}
+function wireTodayBoard(v){
+ v.querySelectorAll("[data-today-go]").forEach(btn=>btn.onclick=()=>go(btn.dataset.todayGo));
+ v.querySelectorAll("[data-today-scan]").forEach(btn=>btn.onclick=()=>{safeStore.setSession("ihsan_followup_view","manual");go("effort")});
+ v.querySelectorAll("[data-today-search]").forEach(btn=>btn.onclick=()=>{const input=$("#nav-search");input?.focus();input?.select?.();window.scrollTo({top:0,behavior:"smooth"})});
+ v.querySelectorAll("[data-today-student]").forEach(btn=>btn.onclick=()=>openStudentProfileDeep(btn.dataset.todayStudent));
+ v.querySelectorAll("[data-today-group]").forEach(select=>select.onchange=()=>{safeStore.setSession("ihsan_today_group",select.value);refreshTodayGroup(v,select.value)});
+}
+
 async function home(v){
 if(S.user?.role==="visitor")return visitorHome(v);
 if(S.user?.role==="student"&&!S.user?.group_id)return pendingStudentHome(v);
 const d=await api("/dashboard");let html="";
 if(S.user.role!=="student"){
+  html+=await staffTodayBoard(d);
   const studentLabel=S.user.role==="director"?"طلاب المدرسة":"الطلاب";
   const visibleGroups=["teacher","director","supervisor"].includes(S.user.role)?assignedGroups():S.groups;
   const visibleStudents=["teacher","director","supervisor"].includes(S.user.role)?S.students.filter(st=>visibleGroups.some(g=>String(g.id)===String(st.group_id))):S.students;
@@ -3134,18 +3285,20 @@ if(S.user.role!=="student"){
  html+='<div class="stats"><button type="button" class="stat stat-link" data-go="students"><span class="stat-icon" aria-hidden="true">'+navIcon("students")+'</span><small>'+studentLabel+'</small><strong>'+(S.studentsLoadError?"—":visibleStudents.length)+'</strong></button><button type="button" class="stat stat-link" data-go="groups"><span class="stat-icon" aria-hidden="true">'+navIcon("groups")+'</span><small>الأفواج</small><strong>'+visibleGroups.length+'</strong></button>'+attendanceStat+'</div>';
 
 } else {
- const result=await Promise.allSettled([api("/quran/progress"),api("/attendance?history=1"),api("/tests"),api("/leaderboard"),api("/gamification"),api("/assignments")]);
+ const result=await Promise.allSettled([api("/quran/progress"),api("/attendance?history=1"),api("/tests"),api("/leaderboard"),api("/gamification"),api("/assignments"),api("/tasks")]);
  const quranRows=result[0].status==="fulfilled"?result[0].value:[];
  const attendanceRows=result[1].status==="fulfilled"?result[1].value:[];
  const tests=result[2].status==="fulfilled"?result[2].value:[];
  const board=result[3].status==="fulfilled"?result[3].value:[];
  const gam=result[4].status==="fulfilled"?result[4].value:null;
  const assignments=result[5].status==="fulfilled"?result[5].value:[];
+ const taskData=result[6].status==="fulfilled"?result[6].value:{tasks:[],counts:{}};
  const me=board.find(x=>x.is_self);
  const today=S.date;
  const qToday=quranRows.find(x=>x.date===today);
  const todayAttendance=attendanceRows.find(x=>x.date===today);
  const unanswered=tests.filter(t=>!t.my_attempt).length;
+ html+=studentTodayBoard({tasks:taskData.tasks||[],quranRows,attendanceRows,tests,board,gam});
  html+='<div class="student-dashboard">'+(gam?'<section class="card achievement-card"><h3>إنجازك اليوم</h3><p>النقاط: <strong>'+Number(gam.points||0)+'</strong> · أيام التقدم في القرآن: <strong>'+Number(gam.stats?.quran_days||0)+'</strong> · الاختبارات: <strong>'+Number(gam.stats?.tests||0)+'</strong></p><p>تحدي اليوم: '+esc(gam.daily_challenge?.title||'ورد اليوم')+' — '+esc(gam.daily_challenge?.description||'اقرأ وردك وراجعه بإتقان.')+'</p><p class="muted small">'+(gam.badges||[]).map(b=>esc(b.name)).join(' · ')+'</p>'+(gam.challenge_claimed?'<p class="notice">استلمت مكافأة اليوم بالفعل.</p>':'<button class="btn" data-claim-challenge="'+esc(gam.daily_challenge?.id||"daily-quran")+'">استلام مكافأة التحدي</button>')+'</section>': '')+'<div class="card student-welcome"><div class="eyebrow">خطوتك اليوم</div><h3>﴿ وَقُلْ رَبِّ زِدْنِي عِلْمًا ﴾</h3><p>اختر مهمة صغيرة، أنجزها بإتقان، ثم سجّل تقدمك. الاستمرار أهم من كثرة البداية.</p><div class="student-actions"><button class="btn" data-go="quran">الحفظ والمراجعة</button><button class="btn secondary" data-go="tests">ابدأ اختبارًا</button></div></div><div class="stats"><div class="stat"><small>متابعات القرآن</small><strong>'+quranRows.length+'</strong></div><div class="stat"><small>سجلات الحضور</small><strong>'+attendanceRows.length+'</strong></div><div class="stat"><small>اختبارات متاحة</small><strong>'+tests.length+'</strong></div><div class="stat"><small>واجبات غير منجزة</small><strong>'+assignments.filter(a=>!a.my_submission||a.my_submission.status!=="reviewed").length+'</strong></div><div class="stat"><small>ترتيب فوجك</small><strong>'+(me?"#"+me.rank:"—")+'</strong></div></div><section class="card path-cards-section"><div class="section-head"><div><h3>مساراتك وبطاقات تقدمك</h3><p>اختر الخطوة التالية، وتابع تقدمك دون مقارنة جائرة بغيرك.</p></div></div><div class="path-cards"><button class="path-card" data-go="quran"><span class="path-icon">۞</span><strong>مسار القرآن</strong><small>'+(gam?.plan?esc(({starter:"المسار التمهيدي","15":"ختمة 15 يومًا","30":"ختمة 30 يومًا","45":"ختمة 45 يومًا",khatma:"الختمة الكاملة"}[gam.plan.path_id]||"خطة القرآن")):"اختر مسار ختمتك")+'</small><span class="path-meter"><i style="width:'+Math.min(100,quranRows.length*5)+'%"></i></span><small>'+quranRows.length+' متابعة مسجلة</small></button><button class="path-card" data-go="tests"><span class="path-icon">✧</span><strong>الاختبارات</strong><small>تعلّم، اختبر، ثم راجع أخطاءك</small><span class="path-meter"><i style="width:'+Math.min(100,tests.length?tests.filter(t=>t.my_attempt).length/tests.length*100:0)+'%"></i></span><small>'+tests.filter(t=>t.my_attempt).length+' من '+tests.length+' مكتمل</small></button><button class="path-card" data-go="assignments"><span class="path-icon">✓</span><strong>واجباتي</strong><small>اطلع على التكليفات وسلّم إجابتك وتابع ملاحظات المعلم</small><span class="path-meter"><i style="width:'+Math.min(100,assignments.length?assignments.filter(a=>a.my_submission&&a.my_submission.status==="reviewed").length/assignments.length*100:0)+'%"></i></span><small>'+assignments.filter(a=>a.my_submission&&a.my_submission.status==="reviewed").length+' من '+assignments.length+' تمت مراجعتها</small></button><button class="path-card" data-open-ihsan><span class="path-icon">'+navIcon("allah")+'</span><strong>تخصصات العلم</strong><small>الله تعالى، الرسول ﷺ، القرآن، السنة، الأدب والعمل</small><span class="path-link">استكشف المسارات ←</span></button></div></section><div class="card"><h3>اقتراح اليوم</h3><p>'+(qToday?'سُجّلت متابعة قرآن اليوم. أحسنت، راجع ما حفظته وثبّته.':"راجع وردك من القرآن، واطلب من معلمك تسجيل الحفظ والمراجعة عند التسميع.")+'</p><p>'+(todayAttendance?'حضور اليوم مسجّل: '+esc(({"present":"حاضر","absent":"غائب","late":"متأخر","excused":"بعذر"}[todayAttendance.status]||todayAttendance.status))+'.':"تحقق من سجل حضورك بعد انتهاء الحلقة.")+'</p><p>'+(unanswered?'لديك '+unanswered+' اختبار/اختبارات لم ترسلها بعد.':'راجع نتائج اختباراتك السابقة إن وُجدت.')+'</p><button class="btn secondary" data-go="profile">عرض ملفي وتقدّمي</button></div></div>';
 }
 const daySeed=Math.floor(Math.random()*1000000);
@@ -3200,7 +3353,7 @@ html+='<section class="daily-nourishment-grid"><article class="card daily-nouris
 const quickIds=["admin"].includes(S.user.role)?["attendance","quran","effort"]:["teacher","supervisor"].includes(S.user.role)?["attendance","quran","tests"]:[];
 const quickItems=items().filter(x=>quickIds.includes(x[0]));
 if(quickItems.length)html+='<section class="card quick-actions-card"><div class="section-head"><div><h3>خطوات سريعة</h3><p>انتقل مباشرةً إلى أكثر المهام استخدامًا.</p></div></div><div class="quick-actions">'+quickItems.map(x=>'<button class="quick-action" type="button" data-go="'+x[0]+'"><span class="quick-action-icon">'+navIcon(x[0])+'</span><span class="quick-action-copy"><strong>'+esc(x[1])+'</strong><small>فتح القسم</small></span><span class="quick-action-arrow" aria-hidden="true">←</span></button>').join("")+'</div></section>';
-v.innerHTML=html;v.querySelectorAll("[data-go]").forEach(b=>{b.onclick=()=>{const next=b.dataset.go;if(S.user.role==="admin"&&next==="groups"&&safeStore.get("ihsan_admin_focus")!=="full")safeStore.set("ihsan_admin_focus","full");go(next)}});v.querySelectorAll("[data-open-ihsan]").forEach(b=>b.onclick=()=>openIhsanTeaser());v.querySelectorAll("[data-claim-challenge]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api("/gamification/claim",{method:"POST",body:JSON.stringify({challenge_id:b.dataset.claimChallenge})});toast("تم تسجيل إنجازك ومكافأتك اليومية");await page()}catch(e){toast(e.message,true);b.disabled=false}})}
+v.innerHTML=html;v.querySelectorAll("[data-go]").forEach(b=>{b.onclick=()=>{const next=b.dataset.go;if(S.user.role==="admin"&&next==="groups"&&safeStore.get("ihsan_admin_focus")!=="full")safeStore.set("ihsan_admin_focus","full");go(next)}});v.querySelectorAll("[data-open-ihsan]").forEach(b=>b.onclick=()=>openIhsanTeaser());v.querySelectorAll("[data-claim-challenge]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api("/gamification/claim",{method:"POST",body:JSON.stringify({challenge_id:b.dataset.claimChallenge})});toast("تم تسجيل إنجازك ومكافأتك اليومية");await page()}catch(e){toast(e.message,true);b.disabled=false}});wireTodayBoard(v)}
 async function groups(v){
 if(S.user.role==="teacher"){
  const ownGroups=S.groups.filter(g=>g.teacher_id===S.user.id);

@@ -38,3 +38,13 @@ assert.match(app,/id="scan-daily-effort"/,"scanned student profile must expose o
 assert.match(app,/data-scan-effort-task=/,"scanned student profile must allow individual daily task statuses");
 assert.match(app,/api\("\/effort",\{method:"POST"/,"scanned student profile must save the selected daily tasks");
 assert.match(css,/\.scan-daily-effort-grid\{display:grid/,"scanned student daily tasks must use a responsive organized grid");
+
+// Today board: one role-aware summary that never widens permissions or repeats a request.
+assert.match(app,/function todayCanOpen\(id\)\{return items\(\)\.some\(x=>x\[0\]===id\)&&!isIhsanDeferredSection\(id\)\}/,"today links must stay inside the role's own navigation");
+assert.match(app,/const canJoin=\["admin","director","teacher"\]\.includes\(role\)/,"join request review must stay with the roles the backend allows");
+assert.match(app,/api\("\/join\/requests\?status=pending"\)/,"the approvals center must read pending join requests from the existing endpoint");
+assert.match(app,/api\("\/journey\/review\?status=pending"\)/,"plan approvals must use the existing scoped review endpoint");
+assert.match(app,/api\("\/store\/redemptions\?status=pending"\)/,"store approvals must use the existing scoped redemptions endpoint");
+assert.match(app,/assignedGroups\(\)\.slice\(\)\.sort\(\(a,b\)=>compareStudentNames\(a\.name,b\.name\)\);\n const savedGroup=safeStore\.getSession\("ihsan_today_group"\)/,"the today group selector must be limited to the role's assigned groups");
+assert.equal((app.match(/طلبات انضمام معلقة/g)||[]).length,1,"pending join requests must be summarized once, without repetition");
+console.log("Today board checks passed.");
