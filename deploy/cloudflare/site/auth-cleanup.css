@@ -1,0 +1,32 @@
+/* Login page cleanup: keep the basmala still and remove obsolete decorative imagery. */
+body:has(.auth-layout) #app > .auth-layout,
+body:has(.auth-layout) .auth-layout .eyebrow,
+body:has(.auth-layout) .auth-layout .welcome,
+body:has(.auth-layout) .auth-layout .welcome::before,
+body:has(.auth-layout) .auth-layout .welcome::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+body:has(.auth-layout) .auth-layout .eyebrow {
+  transform: none !important;
+  opacity: 1 !important;
+  will-change: auto !important;
+}
+
+/* Remove old login-page photos/illustrations without touching the academy logo. */
+body:has(.auth-layout) img:not(.brand-mark img),
+body:has(.auth-layout) picture,
+body:has(.auth-layout) video,
+body:has(.auth-layout) #app [style*="background-image"],
+body:has(.auth-layout) footer img {
+  display: none !important;
+}
+
+/* No leftover media spacing on the login page. */
+body:has(.auth-layout) #app img,
+body:has(.auth-layout) #app picture,
+body:has(.auth-layout) #app video {
+  margin: 0 !important;
+  padding: 0 !important;
+}
