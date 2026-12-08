@@ -3130,6 +3130,37 @@ footer a{text-decoration:none}
 @media print{.topbar,.sidebar,.nav-btn,.section-head .student-actions,.qcal-nav,button[data-sch-print]{display:none !important}}
 @media(max-width:560px){.qcal-cell{min-height:54px}.qcal-daynum{font-size:.9rem}}
 
+/* ============ QURAN JOURNEY — رحلتي القرآنية: عرض فوق النموذج المعتمد ============ */
+.quran-journey-hero{border:1px solid var(--line);background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--gold) 16%,transparent),transparent 46%),linear-gradient(160deg,color-mix(in srgb,var(--green) 6%,var(--surface)),var(--surface-2))}
+.quran-journey-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.quran-journey-metric{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.quran-journey-metric small{color:var(--muted);font-size:.75rem;font-weight:700}
+.quran-journey-metric strong{font-size:1.05rem;color:var(--ink)}
+.quran-journey-metric span{color:var(--muted);font-size:.75rem;line-height:1.7}
+.quran-journey-equation{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;border:1px dashed color-mix(in srgb,var(--gold) 45%,var(--line));background:color-mix(in srgb,var(--gold) 8%,var(--surface));font-size:.9rem}
+.quran-journey-equation small{color:var(--muted);line-height:1.8}
+.quran-journey-status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}
+.quran-journey-status-row{display:flex;flex-direction:column;gap:2px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.quran-journey-status-row span{color:var(--muted);font-size:.82rem}
+.quran-journey-link{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}
+.quran-journey-link small{color:var(--muted);line-height:1.8}
+.quran-journey-cumulative{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.quran-journey-cumulative span{padding:6px 11px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:.8rem}
+.quran-journey-table td{vertical-align:top}
+.quran-journey-table td>span,.quran-journey-table td small{display:block}
+.quran-journey-table td small{color:var(--muted);font-size:.74rem}
+.quran-journey-na{color:var(--muted);font-size:.76rem;font-style:italic}
+.quran-journey-pending{color:#8a641d}
+.quran-journey-rejected{color:var(--red)}
+.quran-journey-week-plan{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.quran-journey-week-plan span{padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);font-size:.8rem}
+.quran-journey-decisions{margin:16px 0;padding:16px;border:1px solid color-mix(in srgb,var(--gold) 40%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--gold) 6%,var(--surface))}
+.quran-journey-decisions h3{margin:0 0 4px}
+.quran-journey-decision-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:12px 0}
+.quran-journey-decision{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.quran-journey-decision p{margin:4px 0 0;color:var(--muted);font-size:.8rem;line-height:1.8}
+@media(max-width:640px){.quran-journey-metrics{grid-template-columns:1fr}.quran-journey-status-grid{grid-template-columns:1fr}}
+
 /* ============ اختبارات: مراجعة بعد التسليم (اختيار الطالب + الإجابة الصحيحة + الشرح) ============ */
 .quiz-review-list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .quiz-review{padding:12px 14px}
