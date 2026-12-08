@@ -1,0 +1,66 @@
+/* أكاديمية الإحسان — طبقة الهوية التحريرية الهادئة، فوق الأنماط الحالية دون المساس بالمكونات الوظيفية */
+:root{
+ --ih-emerald:#064e3b;--ih-emerald-2:#0b6b50;--ih-gold:#c9a86a;--ih-champagne:#e7d7b5;
+ --ih-paper:#f5f3ed;--ih-ink:#17221e;--ih-muted:#7b827d;--ih-line:rgba(201,168,106,.22);
+ --ih-radius:20px;
+}
+html[data-appearance="dark"]{
+ --ih-surface:#111b18;--ih-surface-2:#17231f;--ih-border:rgba(231,215,181,.13);
+}
+html[data-appearance="light"]{
+ --ih-surface:#fffefa;--ih-surface-2:#f7f5ef;--ih-border:rgba(6,78,59,.12);
+}
+body{letter-spacing:0;line-height:1.65}
+.topbar{
+ backdrop-filter:blur(22px);border-bottom:1px solid var(--ih-line);
+ box-shadow:0 8px 36px rgba(0,0,0,.08)
+}
+.brand{gap:13px}
+.brand-mark{border-radius:15px;box-shadow:0 8px 24px rgba(6,78,59,.22)}
+.brand-copy strong{letter-spacing:-.035em;font-weight:800}
+.shell{max-width:1480px}
+.workspace-head,.page-head,.section-head{align-items:flex-end}
+.workspace-head h1,.page-head h1,.page-title{letter-spacing:-.045em;line-height:1.18;font-weight:850}
+.eyebrow,.nav-section-title{
+ letter-spacing:.11em;text-transform:uppercase;font-size:.72rem;font-weight:750
+}
+.card,.stat,.settings-section,.student-card,.group-card,.dashboard-card{
+ border:1px solid var(--ih-border);border-radius:var(--ih-radius);
+ box-shadow:0 14px 42px rgba(0,0,0,.08);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease
+}
+.card:hover,.dashboard-card:hover,.group-card:hover{
+ transform:translateY(-2px);border-color:rgba(201,168,106,.42);box-shadow:0 18px 48px rgba(0,0,0,.12)
+}
+.btn{border-radius:13px;font-weight:750;transition:transform .18s ease,filter .18s ease}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
+input,select,textarea{border-radius:12px}
+.nav-section{margin-block:18px}
+.nav-section-title{padding-inline:13px;color:var(--ih-gold)}
+.nav-btn{border-radius:13px;min-height:48px;transition:background .18s ease,transform .18s ease}
+.nav-btn:hover{transform:translateX(-2px)}
+.nav-btn.active{box-shadow:inset -3px 0 0 var(--ih-gold);background:linear-gradient(90deg,rgba(6,78,59,.06),rgba(6,78,59,.18))}
+.nav-store-external{margin-top:24px;padding-top:18px;border-top:1px solid var(--ih-line)}
+.nav-external-store{display:flex;text-decoration:none;color:inherit;background:linear-gradient(110deg,rgba(6,78,59,.2),rgba(201,168,106,.09));border:1px solid rgba(201,168,106,.3)}
+.nav-external-store small{display:block;font-size:.72rem;color:var(--ih-muted);font-weight:500}
+.nav-external-store .nav-chevron{opacity:.75}
+.stats{gap:14px}
+.stat{padding:20px}
+.stat strong{font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.table-wrap{border-radius:16px;border:1px solid var(--ih-border)}
+table{border-collapse:separate;border-spacing:0}
+thead th{font-size:.78rem;letter-spacing:.02em}
+tbody tr:hover{background:rgba(201,168,106,.055)}
+dialog{border-radius:24px}
+@media(min-width:1000px){
+ .shell{padding-inline:clamp(24px,3vw,52px)}
+ .card{padding:clamp(18px,2vw,28px)}
+}
+@media(max-width:700px){
+ .topbar{padding-inline:12px}
+ .brand-copy strong{font-size:.9rem}
+ .card,.stat{border-radius:16px}
+ .nav-external-store{min-height:54px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
