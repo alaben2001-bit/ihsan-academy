@@ -150,3 +150,11 @@ body{
 .daily-benefit-card h3{font-size:1.12rem;line-height:1.9;margin:12px 0}
 .daily-garden .eyebrow{color:var(--accent-strong,var(--accent,#9c7a35));font-weight:750}
 @media(max-width:720px){.daily-garden{grid-template-columns:minmax(0,1fr)}.daily-garden>.card{padding:18px}.daily-arabic{font-size:1.25rem}}
+
+
+/* V79 — avoid sticky translucent bars obscuring content on small screens. */
+.top{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#f4f5f6!important}
+@media(max-width:720px){
+  .top{position:relative!important;top:auto!important;z-index:1!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .main{padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+}
