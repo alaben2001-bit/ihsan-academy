@@ -132,6 +132,9 @@ async function main() {
   const blockOn = await call("/api/quran/makeups/update", { method: "POST", token: admin, body: { id: makeupId, status: "open", blocks_new: true } });
   check("staff can block new memorization", blockOn.status === 200, JSON.stringify(blockOn.data));
 
+  const blockedToday = await call("/api/quran/today", { token: studentA.token });
+  check("student sees the blocking makeup so the new-memorization form can be replaced", blockedToday.status === 200 && blockedToday.data?.blocked === true && (blockedToday.data?.makeups || []).some(row => Number(row.blocks_new) === 1), JSON.stringify(blockedToday.data));
+
   const blockedHifz = await call("/api/quran/daily", { method: "POST", token: studentA.token, body: { kind: "hifz", amount: 5, unit: "سطر" } });
   check("blocked student cannot log new memorization", blockedHifz.status === 409, JSON.stringify(blockedHifz.data));
 

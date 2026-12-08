@@ -152,7 +152,6 @@ const shiftLocalDateISO=(dateOnly,days)=>{
  return shifted.getUTCFullYear()+"-"+String(shifted.getUTCMonth()+1).padStart(2,"0")+"-"+String(shifted.getUTCDate()).padStart(2,"0");
 };
 const S={token:"",user:null,tab:"home",mode:"hub",groups:[],students:[],teachers:[],staff:[],schools:[],date:safeStore.get("ihsan_attendance_date")||localDateISO()};
-let offlineSessionActive=false;
 
 const knowledgeVerses=[
  {text:"رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِنْ لَدُنْكَ رَحْمَةً إِنَّكَ أَنْتَ الْوَهَّابُ",reference:"سورة آل عمران، الآية 8"},
@@ -222,105 +221,13 @@ function purgePrivateOfflineData(){
  }catch{}
 }
 purgePrivateOfflineData();
+// سياسة الخصوصية: لا تُحفظ هوية ولا سجلات طلابية للاستخدام دون اتصال على
+// جهاز قد يكون مشتركًا، ولا توجد مزامنة مؤجلة. Service Worker يحفظ غلاف التطبيق فقط.
 function rememberOfflineUser(){}
 function loadOfflineUser(){return null}
-function offlineQueueKey(){return S.user?.id?"ihsan_offline_pending_v1_"+S.user.id:""}
-function readOfflineQueue(){
- const key=offlineQueueKey();if(!key)return [];
- try{const q=JSON.parse(safeStore.get(key)||"[]");return Array.isArray(q)?q:[]}catch{return []}
-}
-function writeOfflineQueue(q){const key=offlineQueueKey();if(!key)return false;try{localStorage.setItem(key,JSON.stringify(q.slice(-300)));return true}catch{return false}}
-function offlineCacheKey(path){return "ihsan_offline_cache_"+(S.user?.id||"anonymous")+"_"+encodeURIComponent(path)}
-function cacheableApiPath(){return false}
-function parseOfflineBody(body){
- if(body&&typeof body==="object")return body;
- if(typeof body==="string"){try{return JSON.parse(body)}catch{}}
- return null;
-}
-function canQueueOffline(){return false}
-function enqueueOfflineWrite(path,method,body){
- if(!S.user?.id||!canQueueOffline(path,method)||!body)return false;
- const q=readOfflineQueue(),base=String(path).split("?")[0],id=String(body.id||"");
- const entry={queue_id:crypto.randomUUID?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2),userId:S.user.id,path,method,body,created_at:new Date().toISOString()};
- if(base==="/attendance"){
-  const day=String(body.date||""),group=String(body.group_id||"");
-  for(let i=q.length-1;i>=0;i--)if(q[i].userId===S.user.id&&q[i].path==="/attendance"&&String(q[i].body?.date)===day&&String(q[i].body?.group_id)===group)q.splice(i,1);
- }else if(base==="/quran/progress"&&id){
-  for(let i=q.length-1;i>=0;i--)if(q[i].userId===S.user.id&&q[i].path==="/quran/progress"&&String(q[i].body?.id)===id)q.splice(i,1);
- }else if(base==="/groups"&&method==="POST"&&id){
-  for(let i=q.length-1;i>=0;i--)if(q[i].userId===S.user.id&&q[i].path==="/groups"&&String(q[i].body?.id)===id)q.splice(i,1);
- }else if(method==="PATCH"){
-  for(let i=q.length-1;i>=0;i--)if(q[i].userId===S.user.id&&q[i].path===path&&q[i].method==="PATCH")q.splice(i,1);
- }
- q.push(entry);return writeOfflineQueue(q);
-}
-function mergeOfflineQueue(path,value){
- if(!Array.isArray(value))return value;
- const url=new URL(path,location.origin),base=url.pathname,queue=readOfflineQueue().filter(x=>x.userId===S.user?.id);
- const merged=value.slice();
- if(base==="/groups"){
-  for(const item of queue){
-   if(item.method==="POST"&&item.path==="/groups"&&item.body?.id&&!merged.some(g=>g.id===item.body.id)){
-    merged.push({id:item.body.id,name:item.body.name,school_id:item.body.school_id||"qs-rahman",teacher_id:item.body.teacher_id||null,active:1,offline_pending:true});
-   }
-   if(item.method==="PATCH"&&/^\/groups\/[^/]+$/.test(item.path)){
-    const id=item.path.split("/").pop(),index=merged.findIndex(g=>g.id===id);
-    if(index>=0)merged[index]={...merged[index],...item.body,offline_pending:true};
-   }
-  }
- }
- if(base==="/attendance"){
-  const targetGroup=url.searchParams.get("group_id")||"",targetDate=url.searchParams.get("date")||"";
-  for(const item of queue.filter(x=>x.method==="POST"&&x.path==="/attendance")){
-   const b=item.body||{};
-   if(targetGroup&&String(b.group_id)!==targetGroup)continue;
-   if(targetDate&&String(b.date)!==targetDate)continue;
-   for(const row of (b.items||[])){
-    const r={id:String(b.date)+":"+String(row.student_id),student_id:row.student_id,group_id:b.group_id,date:b.date,status:row.status,note:row.note||"",updated_at:item.created_at,offline_pending:true};
-    const n=merged.findIndex(x=>x.student_id===r.student_id&&x.date===r.date);
-    if(n>=0)merged[n]=r;else merged.push(r);
-   }
-  }
-  merged.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
- }
- if(base==="/quran/progress"){
-  const targetStudent=url.searchParams.get("student_id")||(S.user?.role==="student"?S.user.student_id:"");
-  for(const item of queue.filter(x=>x.method==="POST"&&x.path==="/quran/progress")){
-   const b=item.body||{};if(targetStudent&&String(b.student_id)!==String(targetStudent))continue;
-   const student=S.students.find(st=>st.id===b.student_id);
-   const r={...b,group_id:b.group_id||student?.group_id||"",teacher_id:S.user?.id,created_at:item.created_at,updated_at:item.created_at,offline_pending:true};
-   const n=merged.findIndex(x=>x.id===r.id);if(n>=0)merged[n]=r;else merged.push(r);
-  }
-  merged.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||String(b.created_at||"").localeCompare(String(a.created_at||"")));
- }
- return merged;
-}
-let offlineFlushRunning=false;
-async function flushOfflineQueue(quiet=true){
- if(offlineFlushRunning||!navigator.onLine||!S.user?.id)return;
- offlineFlushRunning=true;let synced=0;
- try{
-  const queue=readOfflineQueue();
-  for(const item of queue){
-   if(item.userId!==S.user.id)continue;
-   try{
-    const headers={"content-type":"application/json"},csrf=readCsrfCookie();if(csrf)headers["x-csrf-token"]=csrf;
-    const response=await fetch("/api"+item.path,{method:item.method,credentials:"same-origin",headers,body:JSON.stringify(item.body)});
-    if(!response.ok)break;
-    let latest=readOfflineQueue();latest=latest.filter(x=>x.queue_id!==item.queue_id);writeOfflineQueue(latest);synced++;
-   }catch{break}
-  }
- }finally{offlineFlushRunning=false}
- if(synced&&!quiet)toast("تمت مزامنة "+synced+" عملية محفوظة دون اتصال.");
-}
-window.addEventListener("online",()=>flushOfflineQueue(false));
 async function api(path,opt={}){
- const method=String(opt.method||"GET").toUpperCase(),base=String(path).split("?")[0];
- let bodyData=parseOfflineBody(opt.body),requestOptions={...opt};
- if(method==="POST"&&(base==="/quran/progress"||base==="/groups")&&bodyData&&!bodyData.id){
-  bodyData={...bodyData,id:"offline-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2))};
-  requestOptions.body=JSON.stringify(bodyData);
- }
+ const method=String(opt.method||"GET").toUpperCase();
+ const requestOptions={...opt};
  const h={"content-type":"application/json",...(S.token?{authorization:"Bearer "+S.token}:{}),...(requestOptions.headers||{})};
  if(["POST","PUT","PATCH","DELETE"].includes(method)){const csrf=readCsrfCookie();if(csrf)h["x-csrf-token"]=csrf}
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
@@ -330,24 +237,12 @@ async function api(path,opt={}){
   try{d=raw?JSON.parse(raw):{}}
   catch{const type=r.headers.get("content-type")||"غير محدد";const preview=raw.replace(/\\s+/g," ").slice(0,180);throw Error("رد غير صالح من الخادم — "+r.status+" — نوع المحتوى: "+type+(preview?" — "+preview:" — استجابة فارغة"))}
   if(!r.ok)throw Error(d.error||("فشل الطلب ("+r.status+")"));
-  if(offlineSessionActive){offlineSessionActive=false;rememberOfflineUser()}
-  if(cacheableApiPath(path,method)){
-   try{const serialized=JSON.stringify({saved_at:Date.now(),value:d});if(serialized.length<1500000)safeStore.set(offlineCacheKey(path),serialized)}catch{}
-  }
   return d;
  }catch(e){
   if(e instanceof TypeError||(!navigator.onLine&&e.name!=="AbortError")){
-   if(canQueueOffline(path,method)&&enqueueOfflineWrite(path,method,bodyData)){
-    if(base==="/attendance")return {ok:true,saved:(bodyData?.items||[]).length,queued_offline:true};
-    if(base==="/quran/progress")return {...bodyData,queued_offline:true};
-    if(base==="/groups"&&method==="POST")return {...bodyData,queued_offline:true};
-    if(method==="PATCH")return {ok:true,queued_offline:true};
-   }
-   if(method==="GET"&&cacheableApiPath(path,method)){
-    try{const raw=safeStore.get(offlineCacheKey(path));if(raw){const cached=JSON.parse(raw),value=mergeOfflineQueue(path,cached.value);return value}}catch{}
-   }
    if(e.name==="AbortError")throw Error("انتهت مهلة الاتصال بالخادم بعد 12 ثانية. أعد المحاولة عند استقرار الشبكة.");
-   throw Error(method==="GET"?"لا يوجد اتصال؛ تعذّر الاتصال بالخادم ولا توجد نسخة محفوظة لهذا القسم على هذا الجهاز.":"لا يوجد اتصال. لم تُحفظ العملية محليًا لهذا النوع؛ أعدها عند عودة الشبكة.");
+   // لا طابور ولا نسخة محلية للسجلات الخاصة: الرسالة تصف الواقع بدقة.
+   throw Error(method==="GET"?"لا يوجد اتصال؛ تعذّر الاتصال بالخادم. أعد المحاولة عند عودة الشبكة.":"لا يوجد اتصال. لم تُحفظ العملية على هذا الجهاز؛ أعدها عند عودة الشبكة.");
   }
   if(e.name==="AbortError")throw Error("انتهت مهلة الاتصال بالخادم بعد 12 ثانية أثناء انتظار الاستجابة. أعد المحاولة؛ إذا تكرر الأمر فالمشكلة في مسار API أو قاعدة البيانات.");
   if(e instanceof TypeError)throw Error("تعذّر الاتصال بخادم الأكاديمية. تحقق من الاتصال ثم أعد المحاولة.");
@@ -627,8 +522,8 @@ function isOfflineNetworkError(error){
  return !navigator.onLine||/لا يوجد اتصال|تعذّر الاتصال بالخادم|تعذر الاتصال بخادم الأكاديمية|انتهت مهلة الاتصال بالخادم/.test(message);
 }
 function startOfflineFromCache(){
- const cachedUser=loadOfflineUser();if(!cachedUser)return false;
- offlineSessionActive=true;S.user=cachedUser;S.token="";start();toast("وضع دون اتصال: عُرضت البيانات المحفوظة على هذا الجهاز. ستُزامن العمليات المعلّقة عند عودة الاتصال.");return true;
+ // لا تُستعاد هوية ولا سجلات خاصة دون اتصال؛ Service Worker يكفي لغلاف التطبيق.
+ return false;
 }
 async function boot(){
  try{
@@ -680,7 +575,7 @@ const prayers=[
 {title:"استوداع وأمل",text:"حفظك الله أينما كنت، وفتح لك أبواب الخير، وجعل علمك نافعًا وعملك صالحًا، ورزقك الإخلاص والقبول.",kind:"دعاء بصياغة الأكاديمية"}
 ];
 const prayer=prayers[Math.floor(Math.random()*prayers.length)];
-ihsanPrayerDialog({title:prayer.title,text:prayer.text,source:prayer.source||(prayer.kind?prayer.kind+"؛ ليس نصًا منسوبًا إلى السنة":""),icon:"☾",primary:"تسجيل الخروج",secondary:"البقاء في الأكاديمية",onPrimary:async()=>{try{await api("/logout",{method:"POST",body:"{}"})}catch{}try{history.replaceState({ihsanMode:"auth"},"",location.pathname+"#login")}catch{}document.body.classList.remove("app-authenticated");offlineSessionActive=false;S.token="";S.user=null;S.mode="hub";S.tab="home";safeStore.removeSession("ihsan_last_mode");safeStore.removeSession("ihsan_last_tab");safeStore.remove(offlineUserKey());clearSessionToken();auth(false)}})}
+ihsanPrayerDialog({title:prayer.title,text:prayer.text,source:prayer.source||(prayer.kind?prayer.kind+"؛ ليس نصًا منسوبًا إلى السنة":""),icon:"☾",primary:"تسجيل الخروج",secondary:"البقاء في الأكاديمية",onPrimary:async()=>{try{await api("/logout",{method:"POST",body:"{}"})}catch{}try{history.replaceState({ihsanMode:"auth"},"",location.pathname+"#login")}catch{}document.body.classList.remove("app-authenticated");S.token="";S.user=null;S.mode="hub";S.tab="home";safeStore.removeSession("ihsan_last_mode");safeStore.removeSession("ihsan_last_tab");safeStore.remove(offlineUserKey());clearSessionToken();auth(false)}})}
 async function load(){
  const jobs=[api("/groups"),api("/students")];
  const teachersIndex=["admin","director"].includes(S.user.role)?jobs.push(api("/teachers"))-1:-1;
@@ -773,7 +668,8 @@ function navigationGroups(){
  const list=items();
  if(S.mode==="ihsan")return [{title:"منهج الإحسان",items:list}];
  const makeGroup=(title,ids)=>({title,items:list.filter(x=>ids.includes(x[0]))});
- const effortGroup=()=>makeGroup("الترتيب",["effort-ranking"]);
+ // الترتيب العام صفحة شرعية للطلاب والطاقم، فلا تبقى مخفية عن التنقل.
+ const effortGroup=()=>makeGroup("الترتيب",["effort-ranking","leaderboard"]);
  if(S.user.role==="visitor"||(S.user.role==="student"&&!S.user.group_id))return [makeGroup("الرئيسية",["home"])];
  if(S.user.role==="student")return [
   makeGroup("عالمي",["world","card"]),
@@ -793,7 +689,9 @@ function navigationGroups(){
   makeGroup("الإدارة والمؤسسة",["groups","teams","hierarchy"]),
   makeGroup("النقاط والمتجر",["points"]),
   makeGroup("التقارير والتنبيهات",["reports","notifications","messages","gradebook"]),
-  makeGroup("الواجبات والاختبارات",["assignments","tests","hadith","competitions"])
+  makeGroup("الواجبات والاختبارات",["assignments","tests","hadith","competitions"]),
+  // أداة تشخيص مقصودة للشيخ فقط؛ تظهر له في مكان واضح ولا تُضاف لأدوار أخرى.
+  makeGroup("أدوات الشيخ",["sheikh-check"])
  ];
  if(manager||sheikh||senior){
   groups.push(makeGroup("أدوات الإدارة",["system-check","roadmap","audit","backup","teachers"].filter(id=>{
@@ -837,7 +735,6 @@ async function ihsanPrayerDialog({title,text,source="",icon="✦",primary="مت�
 }
 function start(){
  startLiveSync();
- rememberOfflineUser();flushOfflineQueue(true);
  renderTopActions();
  const pending=pendingScan();
  const savedMode=safeStore.getSession("ihsan_last_mode"),savedTab=safeStore.getSession("ihsan_last_tab");
@@ -1252,6 +1149,7 @@ async function page(){const v=$("#view");try{window.IhsanScanner&&window.IhsanSc
 if(S.mode==="ihsan"){S.mode="hub";moduleChooser(false);return}
 if((S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id))&&S.tab!=="home")S.tab="home";
 const allowedTabs=items().map(x=>x[0]);
+// scan ليس قسمًا للتصفح: يُفتح بعد مسح بطاقة ويحتاج سياق الطالب، لذلك يبقى خارج items() والتنقل.
 if(S.tab==="scan"&&["admin","teacher","director","supervisor"].includes(S.user?.role)&&!allowedTabs.includes("scan"))allowedTabs.push("scan");
 if(!allowedTabs.includes(S.tab))S.tab=S.user?.role==="student"&&allowedTabs.includes("world")?"world":(allowedTabs[0]||"home");
 if(isIhsanDeferredSection(S.tab)){const section=items().find(x=>x[0]===S.tab);v.innerHTML=head(section?.[1]||"هذا القسم","") + '<div class="notice">هذا القسم قيد الإنتاج، وسيُفعّل في مرحلة لاحقة. لم تُحذف بياناته أو إعداداته.</div>';return}
@@ -3471,7 +3369,7 @@ async function attendance(v){
  if(student)return;
  $("#ag").addEventListener("change",async()=>{const g=$("#ag").value;if(!g){marked=[];redraw();return}try{const h=await api("/attendance?group_id="+encodeURIComponent(g)+"&history=1");marked=[...new Set(h.map(r=>r.date).filter(Boolean))];redraw()}catch(e){toast("تعذّر تحميل الأيام المسجّلة: "+e.message,true)}});
  $("#weekly-report-toggle").addEventListener("click",async()=>{const host=$("#weekly-report-inline"),button=$("#weekly-report-toggle");if(!host)return;if(!host.hidden){host.hidden=true;button.setAttribute("aria-expanded","false");return}const gid=$("#ag").value;if(!gid)return toast("اختر الفوج أولًا",true);host.hidden=false;button.setAttribute("aria-expanded","true");host.innerHTML='<div class="loading">جار إعداد التقرير الدوري…</div>';try{const rows=await api("/attendance?group_id="+encodeURIComponent(gid)+"&history=1");const period=$("#attendance-report-period")?.value||"week",today=localDateISO(),cutoff=period==="month"?today.slice(0,7)+"-01":shiftLocalDateISO(today,-6),periodRows=rows.filter(r=>String(r.date)>=cutoff&&String(r.date)<=today),students=S.students.filter(st=>String(st.group_id)===String(gid)).slice().sort((a,b)=>compareStudentNames(a.name,b.name)),count=(id,status)=>periodRows.filter(r=>r.student_id===id&&r.status===status).length;const present=periodRows.filter(r=>r.status==="present").length,absent=periodRows.filter(r=>r.status==="absent").length,late=periodRows.filter(r=>r.status==="late").length,periodLabel=period==="month"?"الشهري":"الأسبوعي",reportTitle="التقرير "+periodLabel+" للحضور — "+((S.groups.find(g=>String(g.id)===String(gid))||{}).name||"الفوج");const reportTable='<table><thead><tr><th>الطالب</th><th>حاضر</th><th>غائب</th><th>متأخر</th><th>بعذر</th><th>السجلات</th></tr></thead><tbody>'+students.map(st=>'<tr><td>'+esc(studentDisplayName(st.name))+'</td><td>'+count(st.id,"present")+'</td><td>'+count(st.id,"absent")+'</td><td>'+count(st.id,"late")+'</td><td>'+count(st.id,"excused")+'</td><td>'+periodRows.filter(r=>String(r.student_id)===String(st.id)).length+'</td></tr>').join("")+'</tbody></table>';host.innerHTML='<section class="card weekly-inline-report"><div class="section-head"><div><h3>'+esc(reportTitle)+'</h3><p class="muted small">'+esc(cutoff)+' إلى '+esc(today)+'</p></div><div class="report-actions"><button class="btn secondary" id="share-weekly-inline" type="button">مشاركة</button><button class="btn secondary" id="print-weekly-inline" type="button">تحميل PDF</button></div></div><div class="stats"><div class="stat"><small>سجلات الفترة</small><strong>'+periodRows.length+'</strong></div><div class="stat"><small>حاضر</small><strong>'+present+'</strong></div><div class="stat"><small>غائب</small><strong>'+absent+'</strong></div><div class="stat"><small>متأخر</small><strong>'+late+'</strong></div></div><div class="table-wrap">'+reportTable+'</div></section>';$("#share-weekly-inline").onclick=async()=>{const textReport=reportTitle+"\nالفترة: "+cutoff+" إلى "+today+"\nحضور: "+present+"، غياب: "+absent+"، تأخر: "+late+"\n"+students.map(st=>st.name+": حاضر "+count(st.id,"present")+"، غائب "+count(st.id,"absent")+"، متأخر "+count(st.id,"late")+"، بعذر "+count(st.id,"excused")).join("\n");try{if(navigator.share)await navigator.share({title:reportTitle,text:textReport});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(textReport);toast("نُسخ التقرير للمشاركة")}else toast("المشاركة غير مدعومة في هذا المتصفح.",true)}catch(e){if(e.name!=="AbortError")toast("تعذّرت مشاركة التقرير.",true)}};$("#print-weekly-inline").onclick=()=>printReportWindow(reportTitle,reportTable,cutoff+" إلى "+today);}catch(e){host.innerHTML='<div class="notice error">'+esc(e.message)+'</div>'}});
- async function showAttendance(edit){const group=$("#ag").value,day=$("#ad").value;if(!group)return toast("اختر الفوج",true);try{const pair=await Promise.all([api("/students?group_id="+encodeURIComponent(group)),api("/attendance?group_id="+encodeURIComponent(group)+"&date="+encodeURIComponent(day))]);const students=pair[0],old={};pair[1].forEach(x=>old[x.student_id]=x);const host=$("#att-list");if(!students.length){host.innerHTML='<div class="empty">لا يوجد طلاب في هذا الفوج.</div>';return}const statusName=x=>({"present":"حاضر","absent":"غائب","late":"متأخر","excused":"بعذر"}[x]||"غير مسجل");if(!edit){host.innerHTML='<div class="card"><h3>معاينة سجل الحضور</h3><p class="muted small">'+esc((S.groups.find(g=>g.id===group)||{}).name||"الفوج")+' · '+esc(day)+' · '+students.length+' طالبًا</p><div class="table-wrap"><table><thead><tr><th>الطالب</th><th>الحالة المسجلة</th><th>الملاحظة</th></tr></thead><tbody>'+students.map(st=>'<tr><td>'+esc(studentDisplayName(st.name))+'</td><td><span class="pill">'+statusName(old[st.id]?.status)+'</span></td><td>'+esc(old[st.id]?.note||"—")+'</td></tr>').join("")+'</tbody></table></div><p class="muted small">هذه معاينة فقط؛ لم يُحفظ أي تغيير.</p><button id="edit-after-preview" class="btn">تعديل هذا السجل</button></div>';$("#edit-after-preview").onclick=()=>showAttendance(true);return}host.innerHTML='<form id="attform"><p class="muted small">غيّر الحالات ثم اضغط «حفظ الحضور». لن تُحفظ التغييرات قبل الضغط.</p><div class="attendance-bulk-actions"><button type="button" id="att-all-present" class="btn secondary">الكل حاضر</button><button type="button" id="att-all-absent" class="btn secondary">الكل غائب</button></div><div class="table-wrap"><table><thead><tr><th>الطالب</th><th>الحالة</th><th>ملاحظة</th></tr></thead><tbody>'+students.map(st=>'<tr><td>'+esc(studentDisplayName(st.name))+'</td><td><select class="status-select" name="st_'+esc(st.id)+'"><option value="present" '+((old[st.id]?.status||"present")==="present"?"selected":"")+'>حاضر</option><option value="absent" '+(old[st.id]?.status==="absent"?"selected":"")+'>غائب</option><option value="late" '+(old[st.id]?.status==="late"?"selected":"")+'>متأخر</option><option value="excused" '+(old[st.id]?.status==="excused"?"selected":"")+'>بعذر</option></select></td><td><input name="note_'+esc(st.id)+'" value="'+esc(old[st.id]?.note||"")+'" style="width:120px" placeholder="اختياري"></td></tr>').join("")+'</tbody></table></div><button class="btn" style="margin-top:15px">حفظ الحضور</button><button type="button" id="back-preview" class="btn secondary" style="margin:15px 8px 0">رجوع إلى المعاينة</button></form>';$("#back-preview").onclick=()=>showAttendance(false);$("#att-all-present").onclick=()=>{$("#attform").querySelectorAll(".status-select").forEach(sel=>sel.value="present");toast("تم تحديد جميع الطلبة حاضرين؛ اضغط حفظ الحضور للتأكيد")};$("#att-all-absent").onclick=()=>{$("#attform").querySelectorAll(".status-select").forEach(sel=>sel.value="absent");toast("تم تحديد جميع الطلبة غائبين؛ اضغط حفظ الحضور للتأكيد")};$("#attform").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget),items=students.map(st=>({student_id:st.id,status:f.get("st_"+st.id),note:f.get("note_"+st.id)}));try{const r=await api("/attendance",{method:"POST",body:JSON.stringify({group_id:group,date:day,items})});toast(r.queued_offline?"حُفظ الحضور على هذا الجهاز، وسيتزامن عند عودة الاتصال.":"تم حفظ حضور "+r.saved+" طالبًا");marked=[...new Set([...marked,day])];redraw();showAttendance(false)}catch(x){toast(x.message,true)}}}catch(x){toast(x.message,true)}}
+ async function showAttendance(edit){const group=$("#ag").value,day=$("#ad").value;if(!group)return toast("اختر الفوج",true);try{const pair=await Promise.all([api("/students?group_id="+encodeURIComponent(group)),api("/attendance?group_id="+encodeURIComponent(group)+"&date="+encodeURIComponent(day))]);const students=pair[0],old={};pair[1].forEach(x=>old[x.student_id]=x);const host=$("#att-list");if(!students.length){host.innerHTML='<div class="empty">لا يوجد طلاب في هذا الفوج.</div>';return}const statusName=x=>({"present":"حاضر","absent":"غائب","late":"متأخر","excused":"بعذر"}[x]||"غير مسجل");if(!edit){host.innerHTML='<div class="card"><h3>معاينة سجل الحضور</h3><p class="muted small">'+esc((S.groups.find(g=>g.id===group)||{}).name||"الفوج")+' · '+esc(day)+' · '+students.length+' طالبًا</p><div class="table-wrap"><table><thead><tr><th>الطالب</th><th>الحالة المسجلة</th><th>الملاحظة</th></tr></thead><tbody>'+students.map(st=>'<tr><td>'+esc(studentDisplayName(st.name))+'</td><td><span class="pill">'+statusName(old[st.id]?.status)+'</span></td><td>'+esc(old[st.id]?.note||"—")+'</td></tr>').join("")+'</tbody></table></div><p class="muted small">هذه معاينة فقط؛ لم يُحفظ أي تغيير.</p><button id="edit-after-preview" class="btn">تعديل هذا السجل</button></div>';$("#edit-after-preview").onclick=()=>showAttendance(true);return}host.innerHTML='<form id="attform"><p class="muted small">غيّر الحالات ثم اضغط «حفظ الحضور». لن تُحفظ التغييرات قبل الضغط.</p><div class="attendance-bulk-actions"><button type="button" id="att-all-present" class="btn secondary">الكل حاضر</button><button type="button" id="att-all-absent" class="btn secondary">الكل غائب</button></div><div class="table-wrap"><table><thead><tr><th>الطالب</th><th>الحالة</th><th>ملاحظة</th></tr></thead><tbody>'+students.map(st=>'<tr><td>'+esc(studentDisplayName(st.name))+'</td><td><select class="status-select" name="st_'+esc(st.id)+'"><option value="present" '+((old[st.id]?.status||"present")==="present"?"selected":"")+'>حاضر</option><option value="absent" '+(old[st.id]?.status==="absent"?"selected":"")+'>غائب</option><option value="late" '+(old[st.id]?.status==="late"?"selected":"")+'>متأخر</option><option value="excused" '+(old[st.id]?.status==="excused"?"selected":"")+'>بعذر</option></select></td><td><input name="note_'+esc(st.id)+'" value="'+esc(old[st.id]?.note||"")+'" style="width:120px" placeholder="اختياري"></td></tr>').join("")+'</tbody></table></div><button class="btn" style="margin-top:15px">حفظ الحضور</button><button type="button" id="back-preview" class="btn secondary" style="margin:15px 8px 0">رجوع إلى المعاينة</button></form>';$("#back-preview").onclick=()=>showAttendance(false);$("#att-all-present").onclick=()=>{$("#attform").querySelectorAll(".status-select").forEach(sel=>sel.value="present");toast("تم تحديد جميع الطلبة حاضرين؛ اضغط حفظ الحضور للتأكيد")};$("#att-all-absent").onclick=()=>{$("#attform").querySelectorAll(".status-select").forEach(sel=>sel.value="absent");toast("تم تحديد جميع الطلبة غائبين؛ اضغط حفظ الحضور للتأكيد")};$("#attform").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget),items=students.map(st=>({student_id:st.id,status:f.get("st_"+st.id),note:f.get("note_"+st.id)}));try{const r=await api("/attendance",{method:"POST",body:JSON.stringify({group_id:group,date:day,items})});toast("تم حفظ حضور "+r.saved+" طالبًا");marked=[...new Set([...marked,day])];redraw();showAttendance(false)}catch(x){toast(x.message,true)}}}catch(x){toast(x.message,true)}}
  $("#preview-att").onclick=()=>showAttendance(false);$("#load-att").onclick=()=>showAttendance(true);
 }
 
@@ -3575,8 +3473,15 @@ function quranEnrollMarkup(existing){
     '<p class="muted small">المكثفة: صفحتان يوميًا · المتوسطة: صفحة واحدة · المتدرجة: وجه. يوم استدراك أسبوعي اختياري وأسبوع بعد كل شهر، ويمكن تغيير اليوم لاحقًا.</p>'+
     '<button class="btn" type="submit">'+(editing?"حفظ التعديل":"بدء المسار")+'</button></form></section>';
 }
-function quranLogCard(kind,pathInfo,logged){
+function quranBlockedNotice(makeup){
+  return '<div class="notice error"><strong>الحفظ الجديد موقوف باستدراك مفتوح.</strong> '+
+    (makeup?'المتأخر: '+esc(QURAN_KIND_UI[makeup.kind]?.label||makeup.kind)+' · استحقاق '+esc(makeup.due_date||"")+'. ':"")+
+    'أكمل الاستدراك واعتمده أولًا، ثم عُد لتسجيل الحفظ.</div>'+
+    '<button class="btn" type="button" data-quran-tab="stations">الذهاب إلى الاستدراك</button>';
+}
+function quranLogCard(kind,pathInfo,logged,options={}){
   const meta=QURAN_KIND_UI[kind];
+  const blocked=kind==="hifz"&&options.blocked===true;
   const defaults=kind==="thabit"?{amount:pathInfo.thabit_amount,unit:"حزب",reps:15,link:"ربط المحفوظ بما سبقه"}
     :kind==="ward"?{amount:pathInfo.ward_ahzab,unit:"حزب",reps:0,link:""}
     :{amount:"",unit:pathInfo.hifz_unit||"سطر",reps:0,link:""};
@@ -3589,12 +3494,12 @@ function quranLogCard(kind,pathInfo,logged){
   if(pending){
     content='<div class="notice">سجّلت '+meta.label+' بمقدار '+esc(quranFmtAmount(logged.amount,logged.unit))+'؛ وهو الآن بانتظار مراجعة الشيخ. لا تُضاف نقاط الإنجاز أو الاستمرارية قبل الاعتماد.</div>';
   }else if(rejected){
-    content='<div class="notice error"><strong>لم يُعتمد هذا السجل.</strong> '+esc(logged.approval_note||"راجع ملاحظة الشيخ ثم أعد الإرسال.")+'</div>'+formMarkup;
+    content='<div class="notice error"><strong>لم يُعتمد هذا السجل.</strong> '+esc(logged.approval_note||"راجع ملاحظة الشيخ ثم أعد الإرسال.")+'</div>'+(blocked?quranBlockedNotice(options.makeup):formMarkup);
   }else if(logged){
     const reviewed=Boolean(logged.reviewed_by),doneTitle=kind==="ward"?"سجّلت وردك اليوم":reviewed?"اعتمد الشيخ "+meta.label+" اليوم":"سجل محفوظ سابقًا";
     content='<div class="quran-log-done"><strong>'+doneTitle+'</strong><small>'+esc(quranFmtAmount(logged.amount,logged.unit))+(Number(logged.repetitions)?' · '+Number(logged.repetitions)+' تكرار':'')+'</small>'+(logged.notes?'<small>'+esc(logged.notes)+'</small>':"")+'</div>';
   }else{
-    content=formMarkup;
+    content=blocked?quranBlockedNotice(options.makeup):formMarkup;
   }
   const state=pending?"is-pending":rejected?"is-rejected":logged?"is-done":"";
   const label=pending?"بانتظار الشيخ":rejected?"يحتاج تصحيحًا":logged?"معتمد":"لم يُسجّل";
@@ -3616,7 +3521,9 @@ function quranDailyMarkup(pathData,todayData,summary,stations){
   const blocked=Boolean(todayData?.blocked);
   const rest=todayData?.is_rest_day;
   const header='<section class="card quran-path-hero"><div class="section-head"><div><span class="eyebrow">فئة '+esc(pathInfo.hifz_category_label||"")+'</span><h3>'+esc(pathInfo.hifz_plan_label||"خطتك")+'</h3><p>'+esc(QURAN_CAT_UI[pathInfo.hifz_category]?.hint||"")+'</p></div><span class="quran-streak">🔥 '+Number(todayData?.streak||0)+'</span></div><div class="quran-path-chips"><span class="world-chip"><b>حفظ</b> '+esc(pathInfo.hifz_amount||"—")+' '+esc(pathInfo.hifz_unit||"")+'</span><span class="world-chip"><b>تثبيت</b> '+esc(pathInfo.thabit_label||"")+'</span><span class="world-chip"><b>ورد</b> '+esc(pathInfo.ward_label||"")+'</span>'+(pathInfo.rest_day!==null&&pathInfo.rest_day!==undefined?'<span class="world-chip"><b>استدراك</b> '+esc(QURAN_WEEKDAYS[Number(pathInfo.rest_day)]||"")+'</span>':"")+'</div>'+(rest?'<div class="notice">اليوم يوم استدراك وراحة؛ إن شئت راجع ما فاتك دون إضافة مقدار جديد.</div>':"")+(blocked?'<div class="notice error">لديك مقدار أساسي غير منجز. أكمل الاستدراك واعتمده قبل تسجيل حفظ جديد.</div>':"")+'</section>';
-  const cards=quranLogCard("hifz",pathInfo,logs.hifz)+quranLogCard("thabit",pathInfo,logs.thabit)+quranLogCard("ward",pathInfo,logs.ward);
+  // الاستدراك المفتوح يمنع الحفظ الجديد في الخادم؛ نعرض المسار بدل نموذج سيفشل.
+  const blockingMakeup=(todayData?.makeups||[]).find(row=>Number(row.blocks_new)===1)||null;
+  const cards=quranLogCard("hifz",pathInfo,logs.hifz,{blocked,makeup:blockingMakeup})+quranLogCard("thabit",pathInfo,logs.thabit)+quranLogCard("ward",pathInfo,logs.ward);
   return header+'<div class="quran-daily-grid">'+cards+'</div>'+quranJourneyMarkup(summary,pathInfo,stations)+'<details class="quran-plan-edit"><summary class="btn secondary">تعديل خطة المسار</summary>'+quranEnrollMarkup(pathInfo)+'</details>';
 }
 function quranCompanionMarkup(data){

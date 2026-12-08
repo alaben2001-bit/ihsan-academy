@@ -361,7 +361,7 @@ assert.doesNotMatch(app, /id="admin-focus-toggle"/, "administration must not swi
 assert.match(app, /function navigationGroups\(\)\{/, "one shared navigation must serve every staff role");
 assert.match(app, /makeGroup\("الرئيسية",\["home"\]\)/, "one unified navigation must present a clear home entry for every role");
 assert.doesNotMatch(app, /makeGroup\("الرئيسية والطلاب"/, "the legacy admin-only daily interface must not return");
-assert.match(app, /const effortGroup=\(\)=>makeGroup\("الترتيب",\["effort-ranking"\]\)/, "navigation must expose one ranking entry without duplicate ranking groups");
+assert.match(app, /const effortGroup=\(\)=>makeGroup\("الترتيب",\["effort-ranking","leaderboard"\]\)/, "navigation must expose both ranking views in one ranking group without duplicates");
 assert.doesNotMatch(app, /sheikh-combined-ranking|combined-rank-group|combined-rank-period|combined-rank-results|loadCombinedStudentRanking/, "the broken duplicate home ranking and its delegated event handler must stay removed");
 assert.match(app, /الترتيب الأسبوعي\/الشهري/, "staff must retain a visible path to the official effort ranking");
 assert.match(app, /S\.tab==="effort-ranking"\)return effortRankingPage\(v\)/, "the official effort ranking must remain routed");
@@ -430,9 +430,11 @@ const healthBlock = healthStart >= 0 && healthEnd > healthStart ? backend.slice(
 assert.ok(healthBlock && !healthBlock.includes("COUNT(*) AS n FROM users") && !healthBlock.includes("users:users?.n"), "public health checks must not disclose account totals");
 
 
-assert.match(app, /function enqueueOfflineWrite\(/, "offline writes must enter an explicit local queue");
-assert.match(app, /function mergeOfflineQueue\(/, "cached reads must merge queued attendance and Quran records");
-assert.match(app, /async function flushOfflineQueue\(quiet=true\)/, "queued records must sync when connectivity returns");
+assert.doesNotMatch(app, /queued_offline/, "the interface must not promise queued offline writes");
+assert.doesNotMatch(app, /flushOfflineQueue|writeOfflineQueue|mergeOfflineQueue/, "no pending-sync queue may remain in the app");
+assert.doesNotMatch(app, /ستُزامن العمليات المعلّقة/, "the interface must not promise later syncing of pending operations");
+assert.match(serviceWorker, /if \(url\.pathname\.startsWith\("\/api\/"\)\) return;/, "the service worker must never cache API responses");
+assert.doesNotMatch(serviceWorker, /self\.registration\.sync|periodicSync/, "the service worker must not register background sync");
 assert.match(app, /function showAcademyUpdateNotice\(\)/, "the installed app must announce an available update");
 assert.match(app, /id="settings-notifications-enable"/, "notification permission must be a user-controlled setting");
 assert.match(app, /id="settings-notifications-test"/, "notification settings must provide a test action");
@@ -467,10 +469,9 @@ assert.match(app, /function purgePrivateOfflineData\(\)/, "startup must purge an
 assert.match(app, /purgePrivateOfflineData\(\);/, "legacy student records and offline identities must be cleared on startup");
 assert.match(app, /function rememberOfflineUser\(\)\{\}/, "the app must not persist an offline user profile");
 assert.match(app, /function loadOfflineUser\(\)\{return null\}/, "offline mode must never restore a cached student or staff identity");
-assert.match(app, /function cacheableApiPath\(\)\{return false\}/, "private API responses must never be stored in browser storage");
-assert.match(app, /function canQueueOffline\(\)\{return false\}/, "attendance and Quran records must not be queued in local storage while offline");
+assert.doesNotMatch(app, /function offlineCacheKey\(/, "private API responses must never be stored in browser storage");
 assert.match(app, /function isOfflineNetworkError\(error\)/, "offline fallback must distinguish network failures from authorization errors");
-assert.match(app, /function startOfflineFromCache\(\)/, "the shell may provide offline resources without restoring private records");
+assert.match(app, /function startOfflineFromCache\(\)\{[\s\S]{0,320}?return false;/, "offline mode must not restore private records or promise pending sync");
 
 assert.match(app, /صيانة 22 أكتوبر 2026 · منشورة/, "the feature history must reflect the successful production deployment");
 assert.match(app, /اجتازت فحوص الكود والبناء والنشر/, "the feature history must separate deployment success from pending hands-on acceptance testing");
@@ -753,3 +754,12 @@ assert.match(backend, /export function quranDailyAsProgressRow/, "daily Quran ro
 assert.match(backend, /if\(user\.role==="student"\).*quranProgressWithDaily\(env,\{studentId\}\)/, "student Quran progress must include approved daily rows");
 assert.match(backend, /records\(env,"attendance"," AND group_id=\?",\[user\.group_id\]\),quranProgressWithDaily\(env,\{studentId:user\.student_id\}\)/, "home gamification must read merged Quran progress");
 assert.match(backend, /quranDailyProgressRows\(env,\{groupId:scopeAll\?"":groupId\}\)/, "group ranking must read approved daily Quran rows");
+
+// P1: navigation must expose legitimate pages, and a memorization form blocked
+// by an open makeup must route to the makeup path instead of failing server-side.
+assert.match(app, /makeGroup\("الترتيب",\["effort-ranking","leaderboard"\]\)/, "staff navigation must expose the overall leaderboard");
+assert.match(app, /makeGroup\("أدوات الشيخ",\["sheikh-check"\]\)/, "the sheikh diagnostic page must be reachable for the sheikh");
+assert.match(app, /data-quran-tab="stations">الذهاب إلى الاستدراك/, "a blocked memorization form must link to the makeup path");
+assert.match(app, /const blocked=kind==="hifz"&&options\.blocked===true/, "only new memorization may be blocked by an open makeup");
+assert.match(app, /blocked\?quranBlockedNotice\(options\.makeup\):formMarkup/, "the blocked form must be replaced instead of failing on the server");
+assert.match(app, /querySelectorAll\("\[data-quran-tab\]"\)/, "Quran tab buttons must switch to the makeup view");
