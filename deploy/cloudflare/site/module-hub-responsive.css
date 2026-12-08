@@ -1,0 +1,142 @@
+/* Mobile-first repair for the academy module hub.
+   Scoped to the hub only: no typography, identity, copy, routes or app logic changes. */
+body:has(.module-grid) #app.shell {
+  width: min(1120px, calc(100% - 32px)) !important;
+  max-width: 1120px !important;
+  margin: clamp(16px, 3vw, 30px) auto 34px !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+}
+
+body:has(.module-grid) .module-welcome {
+  width: 100% !important;
+  box-sizing: border-box;
+  margin: 0 0 clamp(14px, 2vw, 22px) !important;
+  padding: clamp(18px, 3vw, 32px) !important;
+}
+
+body:has(.module-grid) .module-grid {
+  display: grid !important;
+  width: 100% !important;
+  max-width: none !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: clamp(12px, 2vw, 20px) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+}
+
+body:has(.module-grid) .module-card {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  box-sizing: border-box !important;
+  padding: clamp(20px, 3vw, 28px) !important;
+  gap: 12px !important;
+  justify-content: flex-start !important;
+  align-items: flex-start !important;
+  text-align: right !important;
+}
+
+body:has(.module-grid) .module-card .module-desc {
+  flex: 0 1 auto !important;
+  max-width: 100% !important;
+}
+
+body:has(.module-grid) .module-card .module-link {
+  margin-top: 12px !important;
+  padding-top: 0 !important;
+}
+
+body:has(.module-grid) .module-about-action {
+  display: flex !important;
+  justify-content: center !important;
+  width: 100% !important;
+  margin: 14px auto 0 !important;
+}
+
+body:has(.module-grid) .module-about-action .btn {
+  width: min(100%, 320px) !important;
+  min-height: 50px !important;
+}
+
+body:has(.module-grid) .module-foot {
+  margin: 16px auto 10px !important;
+  padding: 12px 8px !important;
+  line-height: 1.9 !important;
+  text-align: center !important;
+}
+
+/* No decorative sweep or shimmer on the destination cards. */
+body:has(.module-grid) .module-card::after {
+  animation: none !important;
+  transform: none !important;
+  opacity: 0 !important;
+}
+
+body:has(.module-grid) .academy-back-to-top {
+  display: none !important;
+}
+
+@media (max-width: 760px) {
+  body:has(.module-grid) #app.shell {
+    width: calc(100% - 28px) !important;
+    margin: 14px auto 26px !important;
+  }
+
+  body:has(.module-grid) .module-welcome {
+    border-radius: 20px !important;
+    margin-bottom: 14px !important;
+    padding: 18px 18px 20px !important;
+  }
+
+  body:has(.module-grid) .module-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  body:has(.module-grid) .module-card {
+    min-height: 0 !important;
+    padding: 20px 20px 22px !important;
+    gap: 10px !important;
+    border-radius: 20px !important;
+  }
+
+  body:has(.module-grid) .module-card .module-art {
+    width: 48px !important;
+    height: 48px !important;
+    flex: 0 0 48px !important;
+  }
+
+  body:has(.module-grid) .module-card .module-art svg {
+    width: 27px !important;
+    height: 27px !important;
+  }
+
+  body:has(.module-grid) .module-card .module-link {
+    margin-top: 10px !important;
+  }
+
+  body:has(.module-grid) .module-about-action {
+    margin-top: 12px !important;
+  }
+
+  body:has(.module-grid) .module-foot {
+    margin-top: 12px !important;
+    padding-bottom: 8px !important;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 980px) {
+  body:has(.module-grid) .module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:has(.module-grid) .module-card {
+    transition: none !important;
+  }
+}
