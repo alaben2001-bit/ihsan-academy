@@ -132,6 +132,7 @@ footer{margin-top:34px;padding:14px 4%;font-size:11px}
 
 
 /* Palette correction: the old Ruby Noir enforcement must now follow the active identity variables. */
+@media screen{
 html:root:root[data-identity] :is(body,#app,.shell,.content,.content-area,.workspace,.app-shell,.layout,main){
   background-color:var(--id-paper)!important;color:var(--id-ink)!important
 }
@@ -170,3 +171,4 @@ html:root:root[data-identity] :is(input,select,textarea,.field input,.field sele
 html:root:root[data-identity] :is(table,th,td,.table-wrap){border-color:var(--id-line)!important;color:var(--id-ink)!important}
 html:root:root[data-identity] :is(th,thead){background-color:var(--id-surface-2)!important;background-image:none!important;color:var(--id-gold)!important}
 html:root:root[data-identity] footer{background-color:var(--id-surface-2)!important;color:var(--id-muted)!important;border-color:var(--id-line)!important}
+}
