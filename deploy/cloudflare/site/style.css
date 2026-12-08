@@ -4707,3 +4707,121 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
 .store-admin-item-facts{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
 .store-admin-item .student-actions{margin-top:auto}
 @media(max-width:680px){.store-admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.store-admin-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* ==========================================================
+   UNIFIED UI STATES (2026-12-08)
+   One visual language for confirmation, warning, error,
+   success, loading, notifications and pending requests.
+   Tones derive from the active identity; no new palette.
+   ========================================================== */
+:root{
+  --ui-ok:#1e7a4f;--ui-warn:#8a5c0a;--ui-bad:#a3241d;--ui-note:#1e5f86;
+  --ui-tone:var(--ui-note);
+}
+html[data-appearance="dark"]{--ui-ok:#63d6a4;--ui-warn:#ecc56f;--ui-bad:#f28b8e;--ui-note:#93cdf0}
+
+/* Inline notices: one tone vocabulary on top of the existing .notice base. */
+.notice.success{background:#eef8f1;color:#1e6b45;border-color:#bfe3cd}
+.notice.warning{background:#fdf6e3;color:#7a5a12;border-color:#efdfb0}
+.notice.info{background:#eef5ff;color:#245b8c;border-color:#c8dcf5}
+.notice.pending{background:#fdf6e3;color:#7a5a12;border-color:#e6cf8f;border-inline-start:4px dashed #b98a2a}
+html[data-identity] .notice.error{
+  background-color:color-mix(in srgb,var(--ui-bad) 15%,var(--id-surface))!important;background-image:none!important;
+  color:color-mix(in srgb,var(--ui-bad) 48%,var(--id-ink))!important;
+  border-color:color-mix(in srgb,var(--ui-bad) 42%,var(--id-line))!important;border-inline-start:4px solid var(--ui-bad)!important;
+}
+html[data-identity] .notice.success{
+  background-color:color-mix(in srgb,var(--ui-ok) 15%,var(--id-surface))!important;background-image:none!important;
+  color:color-mix(in srgb,var(--ui-ok) 46%,var(--id-ink))!important;
+  border-color:color-mix(in srgb,var(--ui-ok) 42%,var(--id-line))!important;border-inline-start:4px solid var(--ui-ok)!important;
+}
+html[data-identity] .notice.warning{
+  background-color:color-mix(in srgb,var(--ui-warn) 15%,var(--id-surface))!important;background-image:none!important;
+  color:color-mix(in srgb,var(--ui-warn) 46%,var(--id-ink))!important;
+  border-color:color-mix(in srgb,var(--ui-warn) 42%,var(--id-line))!important;border-inline-start:4px solid var(--ui-warn)!important;
+}
+html[data-identity] .notice.info{
+  background-color:color-mix(in srgb,var(--ui-note) 14%,var(--id-surface))!important;background-image:none!important;
+  color:color-mix(in srgb,var(--ui-note) 42%,var(--id-ink))!important;
+  border-color:color-mix(in srgb,var(--ui-note) 38%,var(--id-line))!important;border-inline-start:4px solid var(--ui-note)!important;
+}
+html[data-identity] .notice.pending{
+  background-color:color-mix(in srgb,var(--ui-warn) 12%,var(--id-surface))!important;background-image:none!important;
+  color:color-mix(in srgb,var(--ui-warn) 44%,var(--id-ink))!important;
+  border-color:color-mix(in srgb,var(--ui-warn) 38%,var(--id-line))!important;border-inline-start:4px dashed var(--ui-warn)!important;
+}
+html[data-identity] .pill.pending{
+  background-color:color-mix(in srgb,var(--ui-warn) 15%,var(--id-surface))!important;background-image:none!important;
+  color:color-mix(in srgb,var(--ui-warn) 46%,var(--id-ink))!important;
+  border:1px dashed color-mix(in srgb,var(--ui-warn) 48%,var(--id-line))!important;
+}
+html[data-identity] :is(.stat,.quran-program-stats>div).is-pending{
+  background-color:color-mix(in srgb,var(--ui-warn) 8%,var(--id-surface))!important;
+  border-color:color-mix(in srgb,var(--ui-warn) 40%,var(--id-line))!important;
+}
+html[data-identity] :is(.stat,.quran-program-stats>div).is-pending strong{color:color-mix(in srgb,var(--ui-warn) 55%,var(--id-ink))!important}
+
+/* Toasts: one shell, four tones, above the mobile navigation. */
+.toast{display:flex;align-items:flex-start;gap:10px;text-align:start;z-index:120;max-width:min(520px,calc(100% - 24px));padding:12px 14px;line-height:1.7;font-weight:650;--ui-tone:var(--ui-note);border-inline-start:4px solid var(--ui-tone)}
+.toast[data-tone="success"]{--ui-tone:var(--ui-ok)}
+.toast[data-tone="error"]{--ui-tone:var(--ui-bad)}
+.toast[data-tone="warning"]{--ui-tone:var(--ui-warn)}
+.toast-icon{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;margin-top:2px;border-radius:50%;font-weight:900;font-size:13px;background:color-mix(in srgb,var(--ui-tone) 20%,transparent);color:var(--ui-tone)}
+.toast-text{flex:1;min-width:0}
+.toast-close{flex:0 0 auto;width:32px;height:32px;padding:0;border:0;border-radius:9px;background:transparent;color:inherit;font-size:20px;line-height:1;opacity:.8}
+.toast-close:hover,.toast-close:focus-visible{background:color-mix(in srgb,currentColor 12%,transparent);opacity:1}
+html[data-identity] .toast{border-inline-start:4px solid var(--ui-tone)!important}
+html[data-identity] .toast .toast-icon{background:color-mix(in srgb,var(--ui-tone) 22%,transparent)!important;color:var(--ui-tone)!important}
+@media(max-width:820px){body.app-authenticated .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
+
+/* Confirmation and input sheets: shared desktop dialog / mobile sheet. */
+.ui-dialog{
+  width:min(520px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:min(88dvh,720px);padding:0;overflow:auto;overscroll-behavior:contain;
+  border:1px solid var(--id-line,var(--line));border-radius:20px;color:var(--id-ink,var(--ink));
+  background:linear-gradient(155deg,var(--id-surface,var(--surface,#fff)),var(--id-surface-2,var(--surface-2,#f8fbf7)));
+  box-shadow:var(--id-shadow,0 24px 70px rgba(0,0,0,.3));
+  --ui-tone:var(--ui-note);
+}
+.ui-dialog[data-tone="question"]{--ui-tone:var(--id-gold,var(--gold))}
+.ui-dialog[data-tone="warning"]{--ui-tone:var(--ui-warn)}
+.ui-dialog[data-tone="danger"]{--ui-tone:var(--ui-bad)}
+.ui-dialog[data-tone="success"]{--ui-tone:var(--ui-ok)}
+.ui-dialog::backdrop{background:var(--id-backdrop,rgba(6,25,18,.58));backdrop-filter:blur(5px)}
+.ui-dialog-form{display:grid;gap:0}
+.ui-dialog-head{display:flex;align-items:center;gap:12px;padding:18px 20px 10px}
+.ui-dialog-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;border:1px solid color-mix(in srgb,var(--ui-tone) 45%,var(--id-line,var(--line)));background:color-mix(in srgb,var(--ui-tone) 16%,var(--id-surface,var(--surface,#fff)));color:var(--ui-tone);font-weight:900;font-size:18px}
+.ui-dialog h2{margin:0;font-size:19px;line-height:1.5}
+.ui-dialog-body{display:grid;gap:14px;padding:4px 20px 16px}
+.ui-dialog-message{margin:0;line-height:1.9;font-size:14px}
+.ui-dialog-fields{display:grid;gap:12px}
+.ui-dialog-field{display:grid;gap:6px;font-size:13px;font-weight:700}
+.ui-dialog-field small{font-weight:400;color:var(--id-muted,var(--muted))}
+.ui-dialog-field :is(input,textarea,select){width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--id-line,var(--line));border-radius:11px;background:var(--id-input,var(--input-bg,#fcfefc));color:inherit}
+.ui-dialog-field textarea{min-height:96px;resize:vertical}
+.ui-dialog-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:14px 20px calc(16px + env(safe-area-inset-bottom,0px));border-top:1px solid color-mix(in srgb,var(--id-line,var(--line)) 70%,transparent)}
+.ui-dialog-actions .btn{min-height:44px;min-width:104px}
+@media(max-width:560px){
+  .ui-dialog{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:100%;max-height:92dvh;border-radius:22px 22px 0 0;border-bottom:0}
+  .ui-dialog-head{padding:16px 16px 8px}
+  .ui-dialog-body{padding:4px 16px 14px}
+  .ui-dialog-actions{display:grid;grid-template-columns:1fr 1fr;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+  .ui-dialog-actions .btn{min-width:0;width:100%}
+}
+@media(pointer:coarse){
+  .ui-dialog-actions .btn{min-height:46px}
+  .toast-close{width:44px;height:44px}
+}
+
+/* Loading and in-flight requests: one busy language for buttons. */
+[aria-busy="true"]{cursor:progress}
+button[aria-busy="true"]:before{content:"";display:inline-block;width:14px;height:14px;margin-inline-end:7px;vertical-align:-2px;border:2px solid color-mix(in srgb,currentColor 30%,transparent);border-top-color:currentColor;border-radius:50%;animation:ihsan-loading-spin .8s linear infinite}
+#settings-notification-state[data-state="granted"]{color:var(--ui-ok)!important}
+#settings-notification-state[data-state="denied"]{color:var(--ui-bad)!important}
+#settings-notification-state[data-state="default"],#settings-notification-state[data-state="unsupported"]{color:var(--ui-warn)!important}
+
+@media(prefers-reduced-motion:reduce){
+  .toast,.ui-dialog,.ui-dialog *{animation:none!important;transition:none!important}
+  button[aria-busy="true"]:before{animation:none!important}
+}
+html.ihsan-reduced-motion .toast,html.ihsan-reduced-motion .ui-dialog,html.ihsan-reduced-motion .ui-dialog *{animation:none!important;transition:none!important}
+html.ihsan-reduced-motion button[aria-busy="true"]:before{animation:none!important}

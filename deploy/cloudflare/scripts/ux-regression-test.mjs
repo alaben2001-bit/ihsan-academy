@@ -38,3 +38,18 @@ assert.match(app,/id="scan-daily-effort"/,"scanned student profile must expose o
 assert.match(app,/data-scan-effort-task=/,"scanned student profile must allow individual daily task statuses");
 assert.match(app,/api\("\/effort",\{method:"POST"/,"scanned student profile must save the selected daily tasks");
 assert.match(css,/\.scan-daily-effort-grid\{display:grid/,"scanned student daily tasks must use a responsive organized grid");
+
+// Unified UI states: one language for decisions, feedback, loading and pending work.
+assert.doesNotMatch(app,/(?<![.\w])confirm\(/,"native confirm must be replaced by the unified decision dialog");
+assert.doesNotMatch(app,/(?<![.\w])prompt\(/,"native prompt must be replaced by the unified input dialog");
+assert.match(app,/function uiAsk\(options=\{\}\)/,"confirmation and input must share one dialog implementation");
+assert.match(app,/async function uiConfirm\(message,options=\{\}\)/,"uiConfirm must wrap the shared dialog");
+assert.match(app,/async function uiPrompt\(message,options=\{\}\)/,"uiPrompt must wrap the shared dialog");
+assert.match(app,/element\.dataset\.tone=kind/,"toasts must expose their tone to CSS and assistive tech");
+assert.match(app,/aria-live/,"feedback must announce updates to assistive technology");
+assert.match(app,/function setBusy\(control,busy=true,label=""\)/,"in-flight actions must share one busy state");
+assert.match(css,/\.ui-dialog\{/,"the unified decision sheet must be styled");
+assert.match(css,/\.notice\.pending\{/,"pending requests must have a distinct notice tone");
+assert.match(css,/\.toast\[data-tone="error"\]/,"error toasts must have a distinct tone");
+assert.match(css,/@media\(max-width:560px\)\{\s*\.ui-dialog\{position:fixed/,"the decision dialog must become a mobile sheet");
+assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\s*\.toast,\.ui-dialog/,"the unified states must respect reduced motion");
