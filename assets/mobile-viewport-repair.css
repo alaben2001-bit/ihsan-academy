@@ -333,3 +333,81 @@
     max-width: calc(100vw - 16px) !important;
   }
 }
+
+
+/* V80 — final phone layout and login cleanup.
+   Loaded last to override older animation, glass and sticky-header layers. */
+@media screen and (max-width: 900px), screen and (max-device-width: 900px) {
+  #appView .top {
+    position: static !important;
+    top: auto !important;
+    z-index: auto !important;
+    animation: none !important;
+    transform: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: transparent !important;
+    margin-bottom: 18px !important;
+  }
+  #appView .main {
+    padding-bottom: calc(124px + env(safe-area-inset-bottom)) !important;
+  }
+  #appView #bottomNav,
+  #appView .bottom {
+    position: fixed !important;
+    inset-inline: 0 !important;
+    bottom: 0 !important;
+    z-index: 100 !important;
+    min-height: 64px;
+    padding-bottom: max(6px, env(safe-area-inset-bottom)) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  #appView .top,
+  #appView .top *,
+  #appView .main::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  #loginView .login-art {
+    background-image: linear-gradient(145deg,#064e3b,#0b5b45) !important;
+    background-color: #064e3b !important;
+  }
+  #loginView .login-art::before,
+  #loginView .login-art::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  #loginView .login-welcome {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  #loginView .login-welcome .welcome-poem,
+  #loginView .login-feature-cards {
+    display: none !important;
+  }
+  #loginView .login-about-link {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+  #loginView .bismillah,
+  #loginView .login-welcome,
+  #loginView .login-brand {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #appView .top, #appView #view, #appView #view *,
+  #loginView .login-art, #loginView .login-welcome,
+  #loginView .bismillah {
+    animation: none !important;
+    transition: none !important;
+  }
+}
