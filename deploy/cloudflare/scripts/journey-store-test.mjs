@@ -47,8 +47,8 @@ async function call(path, { method = "GET", token = "", body, headers = {} } = {
   return { status: response.status, data };
 }
 
-async function login(identity, password) {
-  const response = await fetch(BASE + "/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identity, password }) });
+async function login(identity, password, remember = false) {
+  const response = await fetch(BASE + "/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identity, password, remember }) });
   const data = await response.json().catch(() => ({}));
   const cookies = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
   let token = "";
@@ -56,7 +56,7 @@ async function login(identity, password) {
     const match = /__Host-ihsan_session=([a-f0-9]{64})/i.exec(cookie);
     if (match) token = match[1];
   }
-  return { status: response.status, data, token };
+  return { status: response.status, data, token, cookies };
 }
 
 async function makeStudent(admin, groupId, name, username, password) {
@@ -118,6 +118,10 @@ async function main() {
   check("admin bootstrap (created or already exists)", [201, 409].includes(bootstrap.status), JSON.stringify(bootstrap.data));
   const adminLogin = await login(ADMIN.email, ADMIN.password);
   check("admin login returns a session token", adminLogin.status === 200 && adminLogin.token.length === 64, JSON.stringify(adminLogin.data));
+  check("non-remembered session uses a browser-session cookie", adminLogin.cookies.length >= 2 && adminLogin.cookies.every(cookie => !/Max-Age=/i.test(cookie)), JSON.stringify(adminLogin.cookies));
+  const rememberedLogin = await login(ADMIN.email, ADMIN.password, true);
+  check("remember-me sets both cookies to 30 days", rememberedLogin.status === 200 && rememberedLogin.cookies.length >= 2 && rememberedLogin.cookies.every(cookie => /Max-Age=2592000/i.test(cookie) && /Secure/i.test(cookie)), JSON.stringify(rememberedLogin.cookies));
+  check("remember-me keeps the session cookie HttpOnly and CSRF cookie readable", rememberedLogin.cookies.some(cookie => /__Host-ihsan_session=/.test(cookie) && /HttpOnly/i.test(cookie)) && rememberedLogin.cookies.some(cookie => /__Host-ihsan_csrf=/.test(cookie) && !/HttpOnly/i.test(cookie)), JSON.stringify(rememberedLogin.cookies));
   const admin = adminLogin.token;
 
   const group = await call("/api/groups", { method: "POST", token: admin, body: { name: "فوج اختبار الرحلة والمتجر " + RUN } });
