@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+<title id="t">مشهد تعليمي لأكاديمية الإحسان</title><desc id="d">ساحة مسجد ذات أقواس ومآذن ومصحف مفتوح ونباتات وزخارف خضراء وذهبية.</desc>
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b8e4f5"/><stop offset=".52" stop-color="#f7edcf"/><stop offset="1" stop-color="#d8c08b"/></linearGradient>
+ <linearGradient id="emerald" x2="0" y2="1"><stop stop-color="#167451"/><stop offset="1" stop-color="#062b21"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0b4"/><stop offset=".48" stop-color="#d5a94d"/><stop offset="1" stop-color="#8d6426"/></linearGradient>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#fffdf3"/><stop offset="1" stop-color="#d9c9a6"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fff9df" stop-opacity=".95"/><stop offset="1" stop-color="#fff9df" stop-opacity="0"/></radialGradient>
+ <pattern id="tile" width="72" height="72" patternUnits="userSpaceOnUse"><path d="M36 4 68 36 36 68 4 36Z" fill="none" stroke="#d7b66b" stroke-opacity=".22" stroke-width="2"/><circle cx="36" cy="36" r="8" fill="none" stroke="#d7b66b" stroke-opacity=".2"/></pattern>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/><circle cx="800" cy="270" r="340" fill="url(#sun)"/>
+<path d="M0 660Q250 540 470 650T920 635T1600 620V900H0Z" fill="#d8c48e"/>
+<!-- distant mosque -->
+<g fill="url(#stone)" stroke="#b79a61" stroke-width="5">
+ <path d="M80 670V480Q80 390 170 340Q260 390 260 480V670Z"/><path d="M300 670V445Q300 350 400 300Q500 350 500 445V670Z"/>
+ <path d="M1100 670V445Q1100 350 1200 300Q1300 350 1300 445V670Z"/><path d="M1340 670V480Q1340 390 1430 340Q1520 390 1520 480V670Z"/>
+ <path d="M700 670V360Q700 220 800 160Q900 220 900 360V670Z"/>
+</g>
+<g fill="#d9b96f"><path d="M800 120 780 165H820Z"/><path d="M400 255 380 300H420Z"/><path d="M1200 255 1180 300H1220Z"/><path d="M170 300 152 340H188Z"/><path d="M1430 300 1412 340H1448Z"/></g>
+<!-- arches -->
+<g fill="#f8f1df" stroke="#b89a60" stroke-width="5">
+ <path d="M0 680V550Q90 400 180 550V680Z"/><path d="M180 680V550Q270 400 360 550V680Z"/><path d="M1240 680V550Q1330 400 1420 550V680Z"/><path d="M1420 680V550Q1510 400 1600 550V680Z"/>
+</g>
+<g fill="#123f32" opacity=".88"><path d="M35 680V580Q90 485 145 580V680Z"/><path d="M215 680V580Q270 485 325 580V680Z"/><path d="M1275 680V580Q1330 485 1385 580V680Z"/><path d="M1455 680V580Q1510 485 1565 580V680Z"/></g>
+<!-- minarets -->
+<g fill="url(#stone)" stroke="#b89b63" stroke-width="4">
+ <path d="M560 670V250H605V670Z"/><path d="M550 250 582 190 615 250Z"/><path d="M575 190V120H590V190Z"/><path d="M570 120 582 88 595 120Z"/>
+ <path d="M995 670V250H1040V670Z"/><path d="M985 250 1017 190 1050 250Z"/><path d="M1010 190V120H1025V190Z"/><path d="M1005 120 1017 88 1030 120Z"/>
+</g>
+<g fill="#d4b46a"><path d="M552 290H613V305H552Z"/><path d="M987 290H1048V305H987Z"/><path d="M555 420H610V435H555Z"/><path d="M990 420H1045V435H990Z"/></g>
+<!-- foreground floor -->
+<path d="M0 690H1600V900H0Z" fill="#e9dec1"/><path d="M0 710H1600V900H0Z" fill="url(#tile)"/>
+<path d="M0 770Q400 700 800 770T1600 770V900H0Z" fill="#0a3b2d" opacity=".96"/>
+<path d="M0 770Q400 700 800 770T1600 770" fill="none" stroke="url(#gold)" stroke-width="12"/>
+<!-- open Quran on stand -->
+<g transform="translate(570 545)">
+ <path d="M0 110 130 70 260 110 260 220 130 180 0 220Z" fill="#5a341c" stroke="#d6b46b" stroke-width="8"/>
+ <path d="M130 70V180" stroke="#d6b46b" stroke-width="5"/>
+ <path d="M12 92Q70 60 124 92V178Q70 145 12 178Z" fill="#fff4d8" stroke="#b48a45" stroke-width="4"/>
+ <path d="M136 92Q190 60 248 92V178Q190 145 136 178Z" fill="#fff4d8" stroke="#b48a45" stroke-width="4"/>
+ <g stroke="#c7a35e" stroke-width="3" opacity=".9"><path d="M28 112q42-15 82 0M28 130q42-15 82 0M28 148q42-15 82 0M150 112q42-15 82 0M150 130q42-15 82 0M150 148q42-15 82 0"/></g>
+ <path d="M-12 225 130 185 272 225 130 266Z" fill="#4a2d1a" stroke="#c69d53" stroke-width="7"/>
+</g>
+<!-- lanterns -->
+<g stroke="#b88834" stroke-width="7" fill="none"><path d="M230 0V115M1370 0V115"/><path d="M195 115H265L250 205H210Z" fill="#f5d68a"/><path d="M1335 115H1405L1390 205H1350Z" fill="#f5d68a"/><path d="M210 205 230 230 250 205M1350 205 1370 230 1390 205"/></g>
+<!-- foliage -->
+<g fill="#176b43"><path d="M0 900Q40 780 110 745Q95 840 0 900ZM0 850Q90 760 160 770Q100 850 0 850ZM1600 900Q1560 780 1490 745Q1505 840 1600 900ZM1600 850Q1510 760 1440 770Q1500 850 1600 850Z"/></g>
+<g fill="#65a95c"><ellipse cx="95" cy="780" rx="18" ry="48" transform="rotate(-35 95 780)"/><ellipse cx="145" cy="815" rx="17" ry="44" transform="rotate(35 145 815)"/><ellipse cx="1505" cy="780" rx="18" ry="48" transform="rotate(35 1505 780)"/><ellipse cx="1455" cy="815" rx="17" ry="44" transform="rotate(-35 1455 815)"/></g>
+<path d="M0 0H1600V900H0Z" fill="none" stroke="#d4b46a" stroke-width="18"/><path d="M20 20H1580V880H20Z" fill="none" stroke="#0b4b37" stroke-width="5"/>
+</svg>
