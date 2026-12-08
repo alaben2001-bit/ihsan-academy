@@ -64,3 +64,68 @@ dialog{border-radius:24px}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* تحسينات عملية للهوية والقراءة والتنقل */
+.brand-copy{display:grid;gap:3px;min-width:0}
+.brand-copy strong{font-size:clamp(14px,1.15vw,17px);line-height:1.4}
+.brand-tagline{display:block;color:var(--ih-muted,#7b827d);font-size:10px;line-height:1.45;letter-spacing:.015em}
+.auth-layout{width:min(1080px,100%);grid-template-columns:minmax(0,1.05fr) minmax(360px,.95fr);gap:22px;align-items:stretch;margin:clamp(20px,4vh,44px) auto}
+.auth-layout>.welcome{min-height:440px;padding:clamp(26px,4vw,48px);border:1px solid rgba(201,168,106,.24);box-shadow:0 24px 60px rgba(4,35,26,.17)}
+.auth-layout>.welcome h1{font-family:"Reem Kufi",sans-serif;font-size:clamp(27px,3.2vw,39px);line-height:1.45;letter-spacing:-.035em}
+.auth-layout>.panel{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:clamp(22px,3vw,34px);border-radius:24px}
+.auth-layout .field{gap:8px;color:var(--ink,#17221e);font-size:13px}
+.auth-layout .field input,.auth-layout .field select,.auth-layout .field textarea{
+ min-height:48px;padding:12px 14px;background:#fffefa!important;color:#17221e!important;border:1px solid #cbd6cf!important;border-radius:12px;box-shadow:none
+}
+.auth-layout .field input::placeholder{color:#87918b}
+.auth-layout .field input:focus,.auth-layout .field select:focus,.auth-layout .field textarea:focus{outline:0;border-color:#43836a!important;box-shadow:0 0 0 3px rgba(6,78,59,.1)!important}
+.auth-layout .remember-option{display:flex;align-items:center;gap:10px;min-height:42px;color:var(--ink,#17221e);font-size:12px}
+.auth-layout .remember-option input{width:17px;height:17px;accent-color:#0b6b50;flex:0 0 auto}
+.auth-layout .btn{min-height:47px;border-radius:12px}
+.auth-taysir-link{line-height:1.9}
+.layout{grid-template-columns:minmax(205px,235px) minmax(0,1fr);gap:20px}
+.sidebar{padding:10px;border-radius:20px;background:var(--ih-surface,#fffefa);border-color:var(--ih-border,rgba(6,78,59,.12));box-shadow:0 10px 28px rgba(0,0,0,.045)}
+.content{min-width:0}
+#view{min-width:0}
+#view .hero{border-radius:22px;border-color:var(--ih-border,rgba(6,78,59,.12));padding:clamp(20px,2.5vw,30px)}
+#view .hero h1,#view .hero h2{font-family:"Reem Kufi",sans-serif;letter-spacing:-.025em;line-height:1.45}
+#view .stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+#view .stat{min-width:0;padding:17px;border-radius:17px;background:var(--ih-surface,#fffefa);border-color:var(--ih-border,rgba(6,78,59,.12))}
+#view .stat strong{font-family:"Reem Kufi",sans-serif;font-size:clamp(22px,2.3vw,30px);overflow-wrap:anywhere}
+#view .list-row{border-radius:14px;padding:14px 15px}
+#view .table-wrap{max-width:100%;overflow:auto;border-radius:16px}
+#view :is(input,select,textarea){max-width:100%;color:var(--ink,#17221e)}
+#view :is(input,select,textarea):focus-visible,.btn:focus-visible,.nav-btn:focus-visible{
+ outline:3px solid rgba(201,168,106,.65);outline-offset:2px
+}
+.nav-store-external{margin-top:20px}
+.nav-external-store{padding:11px 12px}
+footer{margin-top:34px;padding:14px 4%;font-size:11px}
+@media(max-width:900px){
+ .auth-layout{grid-template-columns:1fr;max-width:620px}
+ .auth-layout>.welcome{min-height:280px}
+ .layout{grid-template-columns:1fr}
+ .sidebar{position:static;display:flex;overflow-x:auto;overscroll-behavior-inline:contain;white-space:nowrap}
+ .sidebar .nav-btn{flex:0 0 auto;min-width:max-content}
+}
+@media(max-width:620px){
+ .topbar{min-height:66px;padding:9px 12px;gap:10px}
+ .brand{gap:9px;min-width:0}
+ .brand-mark{width:39px;height:39px;border-radius:13px}
+ .brand-mark img{width:32px;height:32px}
+ .brand-copy strong{font-size:12px;white-space:normal}
+ .brand-tagline{font-size:9px}
+ .topbar>.btn{padding:8px 10px;font-size:11px;white-space:nowrap}
+ .shell{width:calc(100% - 22px);margin:16px auto 34px}
+ .auth-layout{margin:12px auto;gap:13px}
+ .auth-layout>.welcome{min-height:230px;padding:22px;border-radius:20px}
+ .auth-layout>.welcome h1{font-size:25px;margin:12px 0}
+ .auth-layout>.panel{padding:19px;border-radius:19px}
+ #view .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view .stat{padding:13px}
+ #view .stat strong{font-size:22px}
+ footer{gap:10px;flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){
+ .auth-layout>.welcome,.auth-layout>.panel,.sidebar,.nav-btn{transition:none!important;animation:none!important}
+}
