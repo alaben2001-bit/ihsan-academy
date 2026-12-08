@@ -411,3 +411,27 @@
     transition: none !important;
   }
 }
+
+
+/* V81 — static, non-illustrated login and non-animated page header on every screen. */
+#appView .top {
+  animation: none !important;
+  transform: none !important;
+}
+#loginView .login-art {
+  background-image: linear-gradient(145deg,#064e3b,#0b5b45) !important;
+  background-color: #064e3b !important;
+}
+#loginView .login-welcome,
+#loginView .bismillah,
+#loginView .login-brand,
+#loginView .login-about-link {
+  animation: none !important;
+  transform: none !important;
+  transition: none !important;
+}
+#loginView .login-welcome,
+#loginView .login-about-link {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
