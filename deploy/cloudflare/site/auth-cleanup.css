@@ -1,32 +1,48 @@
-/* Login page cleanup: keep the basmala still and remove obsolete decorative imagery. */
+/* Login-only motion and legacy media cleanup. The academy identity and logo remain intact. */
 body:has(.auth-layout) #app > .auth-layout,
-body:has(.auth-layout) .auth-layout .eyebrow,
-body:has(.auth-layout) .auth-layout .welcome,
-body:has(.auth-layout) .auth-layout .welcome::before,
-body:has(.auth-layout) .auth-layout .welcome::after {
+body:has(.auth-layout) .auth-layout,
+body:has(.auth-layout) .auth-layout *,
+body:has(.auth-layout) .auth-layout *::before,
+body:has(.auth-layout) .auth-layout *::after {
   animation: none !important;
   transition: none !important;
+  scroll-behavior: auto !important;
 }
 
-body:has(.auth-layout) .auth-layout .eyebrow {
+body:has(.auth-layout) #app > .auth-layout {
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+body:has(.auth-layout) .auth-layout .welcome .eyebrow {
+  animation: none !important;
+  transition: none !important;
   transform: none !important;
   opacity: 1 !important;
   will-change: auto !important;
 }
 
-/* Remove old login-page photos/illustrations without touching the academy logo. */
+/* Remove obsolete photos/media from the login screen and its footer.
+   Keep the academy mark in the top bar and the Google sign-in control. */
 body:has(.auth-layout) img:not(.brand-mark img),
 body:has(.auth-layout) picture,
 body:has(.auth-layout) video,
-body:has(.auth-layout) #app [style*="background-image"],
-body:has(.auth-layout) footer img {
+body:has(.auth-layout) iframe,
+body:has(.auth-layout) canvas,
+body:has(.auth-layout) object,
+body:has(.auth-layout) embed {
   display: none !important;
 }
 
-/* No leftover media spacing on the login page. */
-body:has(.auth-layout) #app img,
-body:has(.auth-layout) #app picture,
-body:has(.auth-layout) #app video {
-  margin: 0 !important;
-  padding: 0 !important;
+body:has(.auth-layout) footer,
+body:has(.auth-layout) footer *,
+body:has(.auth-layout) footer::before,
+body:has(.auth-layout) footer::after {
+  background-image: none !important;
+}
+
+body:has(.auth-layout) #app [style*="background-image"],
+body:has(.auth-layout) #app [style*="url("],
+body:has(.auth-layout) footer [style*="background"] {
+  background-image: none !important;
 }
