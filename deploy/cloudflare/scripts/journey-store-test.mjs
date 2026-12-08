@@ -106,6 +106,13 @@ async function journeySave(token, key, value) {
 async function main() {
   await waitForServer();
 
+  // Public catalog: read-only and intentionally excludes all student/session/balance/order data.
+  const publicCatalogResponse = await fetch(BASE + "/api/public/store/items", { headers: { origin: "https://a-ihsan-store.pages.dev" } });
+  const publicCatalog = await publicCatalogResponse.json().catch(() => ({}));
+  check("public catalog is readable without a session", publicCatalogResponse.status === 200 && Array.isArray(publicCatalog.items), JSON.stringify(publicCatalog));
+  check("public catalog grants CORS only to the standalone store origin", publicCatalogResponse.headers.get("access-control-allow-origin") === "https://a-ihsan-store.pages.dev", publicCatalogResponse.headers.get("access-control-allow-origin"));
+  check("public catalog exposes no balances or personal fields", !("balance" in publicCatalog) && !("recommendations" in publicCatalog) && (publicCatalog.items || []).every(item => !("student_id" in item) && !("used" in item) && !("max_per_student" in item)), JSON.stringify(publicCatalog));
+
   // 1) Setup: admin, one group, two students, two teachers (inside/outside the group)
   const bootstrap = await call("/api/admin/bootstrap", { method: "POST", headers: { "x-bootstrap-secret": BOOTSTRAP_SECRET }, body: ADMIN });
   check("admin bootstrap (created or already exists)", [201, 409].includes(bootstrap.status), JSON.stringify(bootstrap.data));
@@ -284,6 +291,12 @@ async function main() {
   const hiddenItem = await call("/api/store/items", { method: "POST", token: admin, body: { name: "مادة مخفية اختبار " + RUN, cost: 1, stock: 9, active: false, sort_order: 4 } });
   check("admin creates real store items", [affordable, expensive, soldOutItem, hiddenItem].every(result => result.status === 201 && result.data?.item?.id), JSON.stringify([affordable.data, expensive.data, soldOutItem.data, hiddenItem.data]));
   const affordableId = affordable.data.item.id, expensiveId = expensive.data.item.id, soldOutId = soldOutItem.data.item.id, hiddenId = hiddenItem.data.item.id;
+
+  const publicAfterCreateResponse = await fetch(BASE + "/api/public/store/items", { headers: { origin: "https://a-ihsan-store.pages.dev" } });
+  const publicAfterCreate = await publicAfterCreateResponse.json().catch(() => ({}));
+  const publicIds = (publicAfterCreate.items || []).map(item => item.id);
+  check("public catalog shows active approved items and hides inactive items", publicAfterCreateResponse.status === 200 && publicIds.includes(affordableId) && publicIds.includes(soldOutId) && !publicIds.includes(hiddenId), JSON.stringify(publicIds));
+  check("public catalog fields are restricted to safe product details", (publicAfterCreate.items || []).every(item => Object.keys(item).every(key => ["id","name","description","icon","image_url","cost","stock","sort_order"].includes(key))), JSON.stringify(publicAfterCreate.items));
 
   const catalog = await call("/api/store/items", { token: studentA.token });
   const catalogIds = (catalog.data?.items || []).map(item => item.id);
