@@ -1011,3 +1011,26 @@ input:focus,select:focus,textarea:focus{outline:none!important;border-color:#58a
   #view .att-row .seg { grid-template-columns: minmax(0,1fr); }
   #view .empty { padding: 20px 10px; }
 }
+
+
+/* V79 — clear Arabic typography and a calm, image-free login panel. */
+:root{
+  --font:"IBM Plex Sans Arabic","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;
+  --font-head:"IBM Plex Sans Arabic","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;
+}
+body{font-family:var(--font);font-size:15.5px;line-height:1.8}
+h1,h2,h3{font-family:var(--font-head);font-weight:700;letter-spacing:0;line-height:1.55}
+button,input,select,textarea{font-family:var(--font)}
+.login-art{
+  background:linear-gradient(145deg,#092f27 0%,#104b3b 62%,#173f34 100%)!important;
+  position:relative;isolation:isolate;
+}
+.login-art:before,.login-art:after{display:none!important;content:none!important}
+.login-illustration{display:none!important;filter:none!important;animation:none!important}
+.login-art h1{font-family:var(--font-head);font-size:clamp(34px,4vw,54px);line-height:1.5;letter-spacing:0}
+.login-art .login-lead{font-size:16px;line-height:2.05}
+.login-form{background:#faf8f2!important}
+.login-form form{background:#fff!important}
+.login-form .form-intro{color:#53665d!important}
+.login-form .field>span{color:#263d33!important}
+.login-form .field input{color:#1d2b26!important;background:#fff!important}
