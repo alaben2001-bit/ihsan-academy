@@ -813,7 +813,7 @@ function navMarkup(excluded){
     const deferred=isIhsanDeferredSection(x[0]);
     return '<button class="nav-btn '+(S.tab===x[0]?"active ":"")+(deferred?"is-in-production":"")+'" data-tab="'+esc(x[0])+'" '+(deferred?'disabled aria-disabled="true" title="قيد الإنتاج"':"")+'><span class="nav-icon-wrap">'+navIcon(x[0])+'</span><span class="nav-label">'+esc(x[1])+(deferred?'<small class="nav-status" style="display:block;font-size:.72em;font-weight:500;color:var(--muted);line-height:1.35">قيد الإنتاج</small>':"")+'</span><span class="nav-chevron" aria-hidden="true">‹</span></button>';
    }).join("")+'</div>':"";
- }).join("");
+ }).join("") + '<div class="nav-section nav-store-external"><div class="nav-section-title">متجر المكافآت</div><a class="nav-btn nav-external-store" href="https://a-ihsan-store.pages.dev/" target="_blank" rel="noopener noreferrer"><span class="nav-icon-wrap" aria-hidden="true">↗</span><span class="nav-label">المتجر الاحترافي<small>الكتالوج الكامل والطلبات</small></span><span class="nav-chevron" aria-hidden="true">↗</span></a></div>';
 }
 
 async function ihsanPrayerDialog({title,text,source="",icon="✦",primary="متابعة",secondary="لاحقًا",onPrimary=()=>{},onSecondary=()=>{}}){
