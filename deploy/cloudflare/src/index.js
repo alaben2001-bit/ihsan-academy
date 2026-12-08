@@ -2430,6 +2430,21 @@ export default {
       await log(env,scanner.id,"student_card_scan_"+kind,{card_id:card.id,student_id:student.id});
       return json({ok:true,kind,student:{id:student.id,name:student.name,group_id:student.group_id,group_name:student.group_name||""},totals,attendance,attendance_awards:attendanceAwards,hifz_awards:hifzAwards,next:resolvedKind==="add_points"?"points":"profile"});
     }
+    // كتالوج عام محدود للموقع المستقل: لا يعيد أرصدة أو طلبات أو بيانات طلاب.
+    // الصرف الفعلي يظل داخل جلسة الطالب على نطاق الأكاديمية.
+    if(path==="/api/public/store/items"&&method==="GET"){
+      const origin=request.headers.get("origin")||"";
+      const allowedOrigin=origin==="https://a-ihsan-store.pages.dev"||origin==="https://a-ihsan.pages.dev";
+      const headers={"cache-control":"public, max-age=60","access-control-allow-origin":allowedOrigin?origin:"https://a-ihsan-store.pages.dev","vary":"Origin"};
+      try{
+        await ensureLearningSchema(env);
+        const rows=await env.DB.prepare("SELECT id,name,description,icon,image_url,cost,stock,sort_order FROM store_items WHERE active=1 ORDER BY sort_order,cost,name").all();
+        return json({items:rows.results||[]},200,headers);
+      }catch(error){
+        console.error("Public store catalog unavailable",String(error?.message||error));
+        return json({error:"catalog_unavailable"},503,headers);
+      }
+    }
     const user=await currentUser(request,env); if(!user)return fail(401,"يرجى تسجيل الدخول");
     if (!bearerSessionToken(request) && cookieSessionToken(request) && ["POST","PUT","PATCH","DELETE"].includes(method) && !csrfIsValid(request)) return fail(403,"تعذّر التحقق من حماية الطلب. حدّث الصفحة ثم أعد المحاولة.");
     if(user.must_change_password && !["/api/me","/api/me/password","/api/logout"].includes(path))return fail(403,"يجب تغيير كلمة المرور المؤقتة قبل متابعة استخدام الأكاديمية.");
