@@ -6,18 +6,26 @@
     "ruby-day": { scheme: "light", color: "#fdf5f2" },
     "emerald-day": { scheme: "light", color: "#f4f7f2" }
   };
-  var id = "ruby-night";
+  var id = "emerald-night";
   try {
     var stored = localStorage.getItem("ihsan_identity");
     if (presets[stored]) {
       id = stored;
+      // "ruby-night" was the old automatic default. Migrate it to the approved emerald identity
+      // unless the visitor explicitly selected it in the identity studio or the legacy theme control.
+      var legacyIndex = localStorage.getItem("ihsan_theme_index");
+      var intentionallySaved = localStorage.getItem("ihsan_identity_choice_saved") === "1" || legacyIndex === "0";
+      if (stored === "ruby-night" && !intentionallySaved) {
+        id = "emerald-night";
+        try { localStorage.setItem("ihsan_identity", id); } catch (e) {}
+      }
     } else {
       // One-time migration from legacy theme keys (kept local-only; no data changes).
       var legacyIndex = localStorage.getItem("ihsan_theme_index");
-      var legacyMode = localStorage.getItem("ihsan_theme_mode");
+      var intentionallySaved = localStorage.getItem("ihsan_identity_choice_saved") === "1";
       if (legacyIndex === "1") id = "emerald-night";
       else if (legacyIndex === "0") id = "ruby-night";
-      // else keep new default: ruby-night
+      else id = "emerald-night";
       if (id && !stored) { try { localStorage.setItem("ihsan_identity", id); } catch (e) {} }
     }
   } catch (error) {}
