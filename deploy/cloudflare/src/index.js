@@ -5106,6 +5106,16 @@ export default {
       const activeDays=new Set(attendanceRows.map(a=>String(a.date||"")).filter(Boolean)).size||1;
       const bestTests=new Map();
       for(const attempt of testRows){const key=String(attempt.student_id)+":"+String(attempt.test_id),ratio=Number(attempt.total)>0?Number(attempt.score)/Number(attempt.total):0;if(!bestTests.has(key)||ratio>bestTests.get(key))bestTests.set(key,ratio);}
+      const studentMarks=roster.map(()=>"?").join(",");
+      let achievementPointsByStudent=new Map();
+      if(roster.length){
+        let cutover=null;
+        try{cutover=await env.DB.prepare("SELECT active FROM point_balance_cutovers WHERE id=1").first()}catch{}
+        const pointRows=Number(cutover?.active)===1
+          ?await env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS achievement_points FROM (SELECT student_id,event_key,MAX(points) AS points FROM point_events WHERE student_id IN ("+studentMarks+") AND kind='achievement' AND reversed_at IS NULL GROUP BY student_id,event_key) GROUP BY student_id").bind(...roster.map(st=>st.id)).all()
+          :await env.DB.prepare("SELECT student_id,COALESCE(SUM(MAX(COALESCE(achievement_points,-100000),COALESCE(store_points,-100000))),0) AS achievement_points FROM (SELECT student_id,event_key,MAX(CASE WHEN kind='achievement' THEN points END) AS achievement_points,MAX(CASE WHEN kind='store' AND event_type<>'store_redemption' THEN points END) AS store_points FROM point_events WHERE student_id IN ("+studentMarks+") AND reversed_at IS NULL AND event_type<>'store_redemption' GROUP BY student_id,event_key) GROUP BY student_id").bind(...roster.map(st=>st.id)).all();
+        achievementPointsByStudent=new Map((pointRows.results||[]).map(row=>[row.student_id,Number(row.achievement_points||0)]));
+      }
       const ranked=roster.map(st=>{
         const mineAttendance=attendanceRows.filter(a=>a.student_id===st.id);
         const present=mineAttendance.filter(a=>a.status==="present").length;
@@ -5119,7 +5129,7 @@ export default {
         // Normalized 0–100 score rewards steady participation and mastery, not raw memorization volume.
         const points=Math.round(attendanceRate*.25+quranRate*.35+quizRate*.30+challengeRate*.10);
         const quizCorrect=testRows.filter(a=>a.student_id===st.id).reduce((n,a)=>n+(Number(a.score)||0),0);
-        return {name:st.display_name,group_id:st.group_id,group_name:st.group_name||"",points,attendance_rate:attendanceRate,quran_rate:quranRate,quiz_rate:quizRate,challenge_rate:challengeRate,present_days:present,quran_records:quran,quiz_correct:quizCorrect,is_self:user.role==="student"&&st.id===user.student_id};
+        return {name:st.display_name,group_id:st.group_id,group_name:st.group_name||"",points,achievement_points:Number(achievementPointsByStudent.get(st.id)||0),attendance_rate:attendanceRate,quran_rate:quranRate,quiz_rate:quizRate,challenge_rate:challengeRate,present_days:present,quran_records:quran,quiz_correct:quizCorrect,is_self:user.role==="student"&&st.id===user.student_id};
       }).sort((a,b)=>b.points-a.points||b.attendance_rate-a.attendance_rate||a.name.localeCompare(b.name,"ar"));
       return json(ranked.map((r,i)=>({...r,rank:i+1})));
     }
