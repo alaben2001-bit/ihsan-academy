@@ -1426,20 +1426,21 @@ function storeStaffMarkup(store,canEdit){
  }
  const rows=items.map(item=>{
   const active=Number(item.active)!==0;
+  const teaser=Number(item.teaser)===1;
   const stock=item.stock===null||item.stock===undefined?null:Number(item.stock);
   const soldOut=stock!==null&&stock<=0;
   return '<article class="store-admin-item'+(active?"":" is-hidden")+'">'+
-   '<div class="store-admin-item-top"><div class="store-admin-item-media"><span aria-hidden="true">'+esc(item.icon||"🎁")+'</span></div><div><strong>'+esc(item.name)+'</strong><div class="store-admin-item-meta"><span class="store-status '+(active?"store-status-fulfilled":"")+'">'+(active?"معروضة الآن":"قادمة قريباً")+'</span>'+(soldOut?'<span class="store-status store-status-rejected">نفدت الكمية</span>':"")+'<span class="pill">'+Number(item.cost)+' نقطة</span></div></div></div>'+
+   '<div class="store-admin-item-top"><div class="store-admin-item-media"><span aria-hidden="true">'+esc(item.icon||"🎁")+'</span></div><div><strong>'+esc(item.name)+'</strong><div class="store-admin-item-meta"><span class="store-status '+(active?"store-status-fulfilled":"")+'">'+(active?"معروضة الآن":(teaser?"قادمة قريباً":"مخفية عن الطلاب"))+'</span>'+(soldOut?'<span class="store-status store-status-rejected">نفدت الكمية</span>':"")+'<span class="pill">'+Number(item.cost)+' نقطة</span></div></div></div>'+
    '<small class="muted">'+esc(item.description||"")+'</small>'+
    '<div class="store-admin-item-facts"><span>المخزون: '+(stock===null?"بلا حد":stock)+'</span><span>حد الطالب: '+(item.max_per_student===null?"بلا حد":Number(item.max_per_student))+'</span><span>الترتيب: '+Number(item.sort_order||0)+'</span></div>'+
-   '<div class="student-actions"><button class="btn secondary" type="button" data-store-edit="'+esc(item.id)+'">تعديل</button><button class="btn secondary" type="button" data-store-toggle="'+esc(item.id)+'">'+(active?"تعليق — قادمة قريباً":"تفعيل الآن")+'</button></div></article>';
+   '<div class="student-actions"><button class="btn secondary" type="button" data-store-edit="'+esc(item.id)+'">تعديل</button><button class="btn secondary" type="button" data-store-toggle="'+esc(item.id)+'">'+(active?"تعليق العرض للطلاب":"تفعيل الآن")+'</button></div></article>';
  }).join("");
  const activeCount=items.filter(item=>Number(item.active)!==0).length;
  const soldOutCount=items.filter(item=>item.stock!==null&&item.stock!==undefined&&Number(item.stock)<=0).length;
  const stockTotal=items.reduce((sum,item)=>sum+(item.stock===null||item.stock===undefined?0:Number(item.stock)),0);
  return '<section class="card store-admin"><div class="section-head"><div><span class="eyebrow">إدارة المتجر</span><h3>أضف مكافآت حقيقية فقط</h3><p>لا توجد مواد افتراضية. أدخل كتالوج الأكاديمية المعتمد فقط: الاسم والتكلفة والصورة والمخزون وشروط الصرف.</p></div></div>'+
  '<div class="stats store-admin-stats"><div class="stat"><small>إجمالي المواد</small><strong>'+items.length+'</strong></div><div class="stat"><small>المعروضة للطلاب</small><strong>'+activeCount+'</strong></div><div class="stat"><small>نفدت كميتها</small><strong>'+soldOutCount+'</strong></div><div class="stat"><small>إجمالي المخزون</small><strong>'+stockTotal+'</strong></div></div>'+
- '<h4 id="store-form-title">إضافة مادة إلى المتجر</h4><form id="store-item-form" class="form-grid"><input type="hidden" name="item_id" value=""><label class="field">اسم المادة<input name="name" required maxlength="160"></label><label class="field">التكلفة (رصيد النقاط)<input name="cost" type="number" min="1" max="100000" required></label><label class="field">المخزون (فارغ = بلا حد)<input name="stock" type="number" min="0"></label><label class="field">حد الطالب (فارغ = بلا حد)<input name="max_per_student" type="number" min="1"></label><label class="field">الرمز<input name="icon" maxlength="8" placeholder="🎁"></label><label class="field">رابط الصورة (اختياري)<input name="image_url" maxlength="500" placeholder="https://..."></label><label class="field">الترتيب<input name="sort_order" type="number" value="0"></label><label class="field wide">الوصف<textarea name="description" maxlength="2000" rows="2"></textarea></label><label class="field wide"><span><input name="active" type="checkbox" checked> معروضة للطلاب الآن (غير المفعّلة تظهر «قريباً — لاحقاً» بالصورة والاسم)</span></label><div class="student-actions"><button class="btn" type="submit">حفظ المادة</button><button class="btn secondary" type="button" id="store-form-cancel" hidden>إلغاء التعديل</button></div></form>'+
+ '<h4 id="store-form-title">إضافة مادة إلى المتجر</h4><form id="store-item-form" class="form-grid"><input type="hidden" name="item_id" value=""><label class="field">اسم المادة<input name="name" required maxlength="160"></label><label class="field">التكلفة (رصيد النقاط)<input name="cost" type="number" min="1" max="100000" required></label><label class="field">المخزون (فارغ = بلا حد)<input name="stock" type="number" min="0"></label><label class="field">حد الطالب (فارغ = بلا حد)<input name="max_per_student" type="number" min="1"></label><label class="field">الرمز<input name="icon" maxlength="8" placeholder="🎁"></label><label class="field">رابط الصورة (اختياري)<input name="image_url" maxlength="500" placeholder="https://..."></label><label class="field">الترتيب<input name="sort_order" type="number" value="0"></label><label class="field wide">الوصف<textarea name="description" maxlength="2000" rows="2"></textarea></label><label class="field wide"><span><input name="active" type="checkbox" checked> معروضة للطلاب الآن للاستبدال</span></label><label class="field wide"><span><input name="teaser" type="checkbox"> إظهارها للطلاب «قادمة قريباً — لاحقاً» حتى عند عدم التفعيل (بدونها تكون مخفية كليًا)</span></label><div class="student-actions"><button class="btn" type="submit">حفظ المادة</button><button class="btn secondary" type="button" id="store-form-cancel" hidden>إلغاء التعديل</button></div></form>'+
  '<h4>المواد الحالية</h4><div class="store-admin-grid">'+(rows||'<p class="muted">لم تُضف مواد إلى المتجر بعد.</p>')+'</div></section>';
 }
 
@@ -1718,6 +1719,7 @@ async function pointsPage(v){
   const set=(name,value)=>{const field=storeForm.querySelector('[name="'+name+'"]');if(field)field.value=value??""};
   set("item_id",item.id);set("name",item.name);set("cost",item.cost);set("stock",item.stock===null?"":item.stock);set("max_per_student",item.max_per_student===null?"":item.max_per_student);set("icon",item.icon||"??");set("image_url",item.image_url||"");set("sort_order",item.sort_order||0);set("description",item.description||"");
   const active=storeForm.querySelector('[name="active"]');if(active)active.checked=Number(item.active)!==0;
+  const teaser=storeForm.querySelector('[name="teaser"]');if(teaser)teaser.checked=Number(item.teaser)===1;
   const title=$("#store-form-title"),cancel=$("#store-form-cancel");
   if(title)title.textContent="تعديل مادة في المتجر";
   if(cancel)cancel.hidden=false;
@@ -1731,13 +1733,13 @@ async function pointsPage(v){
  $("#store-item-form")?.addEventListener("submit",async e=>{
   e.preventDefault();const form=e.currentTarget,data=new FormData(form),submit=form.querySelector('button[type="submit"]');
   if(submit)submit.disabled=true;
-  try{const itemId=String(data.get("item_id")||"");await api("/store/items",{method:"POST",body:JSON.stringify({id:itemId||undefined,name:data.get("name"),description:data.get("description"),icon:data.get("icon"),image_url:data.get("image_url"),cost:Number(data.get("cost")),stock:data.get("stock")===""?null:Number(data.get("stock")),max_per_student:data.get("max_per_student")===""?null:Number(data.get("max_per_student")),sort_order:Number(data.get("sort_order")||0),active:Boolean(data.get("active"))})});toast(itemId?"تم حفظ تعديل المادة":"تمت إضافة المادة بعد تأكيدك");await pointsPage(v)}catch(error){if(submit)submit.disabled=false;toast(error.message,true)}
+  try{const itemId=String(data.get("item_id")||"");await api("/store/items",{method:"POST",body:JSON.stringify({id:itemId||undefined,name:data.get("name"),description:data.get("description"),icon:data.get("icon"),image_url:data.get("image_url"),cost:Number(data.get("cost")),stock:data.get("stock")===""?null:Number(data.get("stock")),max_per_student:data.get("max_per_student")===""?null:Number(data.get("max_per_student")),sort_order:Number(data.get("sort_order")||0),active:Boolean(data.get("active")),teaser:Boolean(data.get("teaser"))})});toast(itemId?"تم حفظ تعديل المادة":"تمت إضافة المادة بعد تأكيدك");await pointsPage(v)}catch(error){if(submit)submit.disabled=false;toast(error.message,true)}
  });
  document.querySelectorAll("[data-store-toggle]").forEach(btn=>btn.onclick=async()=>{
   const item=(store.items||[]).find(x=>x.id===btn.dataset.storeToggle);
   if(!item)return;
   btn.disabled=true;
-  try{await api("/store/items",{method:"POST",body:JSON.stringify({id:item.id,name:item.name,description:item.description,icon:item.icon,cost:Number(item.cost),stock:item.stock,max_per_student:item.max_per_student,sort_order:Number(item.sort_order||0),active:Number(item.active)===0})});toast("تم تحديث حالة المادة");await pointsPage(v)}catch(error){btn.disabled=false;toast(error.message,true)}
+  try{await api("/store/items",{method:"POST",body:JSON.stringify({id:item.id,name:item.name,description:item.description,icon:item.icon,cost:Number(item.cost),stock:item.stock,max_per_student:item.max_per_student,sort_order:Number(item.sort_order||0),active:Number(item.active)===0,teaser:Number(item.teaser)===1})});toast("تم تحديث حالة المادة");await pointsPage(v)}catch(error){btn.disabled=false;toast(error.message,true)}
  });
  document.querySelectorAll("[data-rule-config]").forEach(btn=>btn.onclick=async()=>{
   try{
@@ -2559,6 +2561,8 @@ const QURAN_OWNER_DECISIONS=[
   {id:"hifz-weekly-choice",title:"ربط اختيار 4/8/12 ثمناً بالخطة المحفوظة",detail:"تُعرض خيارات 4/8/12 في منهج الثمانية أشهر، لكن خطة الطالب المحفوظة ما زالت plan_a/plan_b/plan_c؛ لا تُغيَّر تلقائيًا بلا اعتماد."},
   {id:"ward-range",title:"توسيع الورد اليومي إلى 1–10 أحزاب",detail:"المسجَّل حاليًا 1 أو 2 أو 4 أحزاب أو ورد فمي بشوق؛ توسيع المدى يحتاج اعتماد الجدول قبل تغيير التخزين."},
   {id:"linking-task",title:"الربط التراكمي كمهمة مستقلة",detail:"يُعرض نطاق الربط من أول محفوظك إلى موضعك الحالي، لكن لا يوجد بعد سجل مستقل للربط ولا اعتماد له."},
+  {id:"weekly-rhythm",title:"إيقاع الأسبوع الثابت",detail:"المطلوب عرضه على الطالب: الأحد إلى الخميس أيام عمل، الجمعة تسميع مع الرفيق، والسبت راحة واستدراك. الجدول الحالي ما زال يترك يوم الاستدراك اختياريًا ولا يفرض هذه الأيام تلقائيًا."},
+  {id:"monthly-makeup-week",title:"أسبوع الاستدراك الشهري",detail:"يُعرض كتنبيه مستقل في التقويم إلى أن يعلن الشيخ موعده ونطاق سرد الشهور السابقة؛ لا يُحسب أسبوعًا عاديًا ولا يُخلط مع راحة السبت."},
   {id:"friday-recitation",title:"منهج تسميع الجمعة",detail:"لم يُحدد منهج تسميع الجمعة بعد؛ لا يُنشئ النظام تكليف جمعة تلقائيًا."}
 ];
 function quranKhatmaDays(wardAhzab){
@@ -2656,7 +2660,9 @@ function quranJourneyIdentityMarkup(info,todayData,summary,plan,levels){
     +quranJourneyMetric("الورد اليومي",info.ward_label||"—","القيم المعتمدة: حزب أو حزبان أو أربعة أحزاب أو ورد فمي بشوق، والورد مستقل عن الحفظ والتثبيت.")
     +quranJourneyMetric("أيام الختمة",khatma?khatma+" يوم قراءة":"غير متاح",isFami?"ختمة فمي بشوق في 7 أيام بترتيب السور.":khatma?"60 حزبًا ÷ "+ward+" حزب يوميًا = "+khatma+" يومًا.":"قيمة الورد خارج 1 أو 2 أو 4.")
     +quranJourneyMetric("التثبيت",info.thabit_label||"—","مشتق من فئة المحفوظ "+String(info.hifz_category_label||"—")+"، وليس من الورد.")
-    +quranJourneyMetric("التكرارات","تُسجَّل مع كل تثبيت","لا يوجد معيار نهائي معتمد لعددها.")
+    +quranJourneyMetric("التكرارات","تُسجَّل مع كل تثبيت","المرجع الحالي 15 تكرارًا غيبًا؛ لا يُحتسب الإتقان نهائيًا قبل اعتماد الشيخ.")
+    +quranJourneyMetric("موضع الحفظ",todayData?.position?(todayData.position.hifz_completed?"اكتمل 480 ثمنًا":todayData.position.hifz_label||"—"):"غير متوفر",todayData?.position?("يبدأ من الثمن "+Number(todayData.position.hifz_start_thamn||1)+" ويتقدم بسجلات الحفظ المعتمدة فقط"):"يظهر بعد اعتماد أول حفظ")
+    +quranJourneyMetric("بوابة الشهر",todayData?.monthly_gate?.blocked?"مغلقة":"لا حاجب حالي",todayData?.monthly_gate?.blocked?("آخر اختبار حفظ راسب في "+todayData.monthly_gate.month+" ("+Number(todayData.monthly_gate.grade_percent||0)+"%)؛ أكمل الاستدراك وأعد الاختبار"):"من آخر اختبار حفظ مسجل؛ نتائج الأشهر في المحطات والاستدراك")
     +'</div>'
     +'<div class="quran-journey-equation"><strong>حساب أيام الختمة الموثقة:</strong> '+(isFami?'ورد فمي بشوق: ختمة كاملة في <b>7</b> أيام بتقسيم فمي بشوق.':'المصحف 60 حزبًا ÷ الورد اليومي ('+esc(String(ward||"—"))+') = <b>'+(khatma||"—")+'</b> يوم قراءة.')+'<small>حساب رياضي من الورد المعتمد، وليس موعدًا معتمدًا للختمة. لا يحتسب يوم الاستدراك'+(restName?' ('+esc(restName)+')':"")+'، ولا يحدد النموذج كيف يُدمج يوم الاستدراك في موعد الختمة.</small></div>'
     +(planEntry?'<p class="muted small">مسار الختمة المسجّل في خطتك: <strong>'+esc(planEntry.name)+'</strong>'+(planEntry.duration_days?' · '+Number(planEntry.duration_days)+' يومًا':' · مدة مرنة')+'. هذه مدة المسار الاختياري، وليست مشتقة من الورد.</p>':"")
@@ -2729,7 +2735,7 @@ function quranScheduleTasks(pathInfo){
   const ward=String(info.ward_label||"").trim()||"الورد المقرر";
   return [
     {kind:"hifz",label:"الحفظ الجديد: "+hifzAmount+(hifzUnit?" "+hifzUnit:"")+" — مع الربط بما سبقه"},
-    {kind:"thabit",label:"التثبيت: "+thabit+" — سجّل عدد التكرارات الذي أديته مع مراجعة الربط"},
+    {kind:"thabit",label:"التثبيت: "+thabit+" — المرجع الحالي 15 تكرارًا غيبًا، وسجّل العدد الفعلي مع مراجعة الربط"},
     {kind:"ward",label:"الورد اليومي: "+ward+" — قراءة مستقلة عن الحفظ والتثبيت"}
   ];
 }
@@ -2769,6 +2775,7 @@ function quranScheduleMarkup(pathData,todayData,summary,monthLogs,extras={}){
    +quranJourneyStatusMarkup(todayData,summary,currentLogs,monthHistory[currentMonth]!==null)
    +'<section class="card quran-journey-week"><div class="section-head"><div><span class="eyebrow">الجدول الأسبوعي</span><h3>أسابيع '+esc(monthLabel)+'</h3><p>مشتق من سجلات الشهر: «المعتمد» يدخل في التقدم، و«بانتظار الاعتماد» و«مرفوض» يظهران منفصلين.</p></div><button class="btn secondary" type="button" data-sch-print="all">طباعة رحلتي</button></div>'
    +'<div class="quran-journey-week-plan"><span>أيام العمل المعلنة: '+weekly.workDays+'</span><span>المخطط الأسبوعي للورد: '+esc(weekly.ward)+'</span><span>المخطط الأسبوعي للتثبيت: '+esc(weekly.thabit)+'</span><span>الحفظ: '+esc(weekly.hifz)+'</span></div>'
+   +'<div class="quran-journey-week-plan" aria-label="إيقاع الأسبوع المطلوب"><span>المطلوب: الأحد–الخميس أيام عمل</span><span>الجمعة: تسميع مع الرفيق</span><span>السبت: راحة واستدراك</span><span>أسبوع الاستدراك الشهري: تنبيه مستقل يعلنه الشيخ</span></div>'
    +(monthHistory[currentMonth]===null?'<div class="notice error">تعذر تحميل سجل الشهر الحالي؛ أعد فتح الصفحة.</div>':quranJourneyWeeklyTable(info,currentLogs,monthStr))
    +'<p class="muted small">المخطط الأسبوعي = المقدار اليومي × أيام العمل المعلنة في النموذج (5). لا يحدد النموذج هل يحل يوم الاستدراك محل يوم عمل أو يُضاف إليه؛ لذلك يُعرض يوم الاستدراك منفصلًا ولا يُضاف مقداره.</p></section>'
    +'<section class="card quran-journey-month"><div class="section-head"><div><span class="eyebrow">الجدول الشهري</span><h3>آخر ثلاثة أشهر</h3><p>الشهر الحالي والشهران السابقان، من سجلات القرآن المعتمدة والمعلّقة.</p></div></div>'
@@ -2778,6 +2785,8 @@ function quranScheduleMarkup(pathData,todayData,summary,monthLogs,extras={}){
    +'<section class="card quran-calendar"><div class="section-head"><div><span class="eyebrow">التقويم</span><h3>مهامك على التقويم</h3><p>اضغط أي يوم لعرض مهامه أو تسجيل المنجز منه؛ الأخضر يعني أن المهمة أُنجزت يومها.</p></div><div class="qcal-nav"><button class="btn secondary" type="button" id="qcal-prev" aria-label="الشهر السابق">‹ السابق</button><strong id="qcal-title" class="qcal-title">'+esc(monthLabel)+'</strong><button class="btn secondary" type="button" id="qcal-today">اليوم</button><button class="btn secondary" type="button" id="qcal-next" aria-label="الشهر التالي">التالي ›</button></div></div>'
    +'<div class="qcal-weekdays"><span>الأحد</span><span>الإثنين</span><span>الثلاثاء</span><span>الأربعاء</span><span>الخميس</span><span>الجمعة</span><span>السبت</span></div>'
    +'<div class="qcal-grid" id="qcal-grid">'+cells+'</div>'
+   +'<div class="qcal-legend" aria-label="مفتاح التقويم"><span><i class="qcal-dot qcal-dot-hifz is-done"></i> حفظ</span><span><i class="qcal-dot qcal-dot-thabit is-done"></i> تثبيت</span><span><i class="qcal-dot qcal-dot-ward is-done"></i> ورد</span><span><i class="qcal-dot is-pending"></i> بانتظار الشيخ</span><span><i class="qcal-dot is-rejected"></i> يحتاج تصحيحًا</span><span><i class="qcal-rest-dot"></i> يوم الاستدراك في خطتك</span></div>'
+   +'<p class="muted small">أسبوع الاستدراك الشهري المطلوب ليس أسبوعًا عاديًا ولا راحة السبت؛ يظهر موعده عندما يعلنه الشيخ، ويُخصص يوم منه لسرد الشهور السابقة.</p>'
    +'<div class="qcal-detail" id="qcal-detail"><p class="muted">اختر يومًا من التقويم لعرض مهامه.</p></div>'
    +'</section>';
 }
@@ -2818,7 +2827,7 @@ function quranSchedulePrintSheet(info,summary,monthLogs,monthStr,name,extras={})
     +'<tr><th>الخطة</th><td>'+esc(infoSafe.hifz_plan_label||"—")+'</td></tr>'
     +'<tr><th>فئة المحفوظ</th><td>'+esc(infoSafe.hifz_category_label||"—")+'</td></tr>'
     +'<tr><th>الحفظ اليومي</th><td>'+esc(infoSafe.hifz_amount||"—")+' '+esc(infoSafe.hifz_unit||"")+'</td></tr>'
-    +'<tr><th>التثبيت اليومي</th><td>'+esc(infoSafe.thabit_label||"—")+' — التكرارات تُسجَّل مع كل تثبيت ولا معيار نهائي لها بعد</td></tr>'
+    +'<tr><th>التثبيت اليومي</th><td>'+esc(infoSafe.thabit_label||"—")+' — المرجع الحالي 15 تكرارًا غيبًا، وتُسجَّل التكرارات الفعلية مع كل تثبيت</td></tr>'
     +'<tr><th>الورد اليومي</th><td>'+esc(infoSafe.ward_label||"—")+' — مستقل عن الحفظ والتثبيت</td></tr>'
     +'<tr><th>يوم الاستدراك</th><td>'+esc(restName||"بلا يوم محدد")+'</td></tr>'
     +'<tr><th>البداية</th><td>'+esc(infoSafe.start_date||"—")+'</td></tr>'
@@ -2868,8 +2877,10 @@ function wireQuranSchedule(v,pathData,summary,extras={}){
       const wd=new Date(iso+"T12:00:00").getDay();
       const isRest=Number(info.rest_day)===wd;
       const dLogs=done[iso]||{};
-      const doneCount=["hifz","thabit","ward"].filter(k=>dLogs[k]).length;
-      cells+='<button type="button" class="qcal-cell'+(isRest?" is-rest":"")+(iso===todayIso?" is-today":"")+(doneCount===3?" is-complete":"")+(iso===selected?" is-selected":"")+'" data-qcal-day="'+iso+'" aria-label="'+iso+' — '+doneCount+' من 3 مهام منجزة"><span class="qcal-daynum">'+d+'</span><span class="qcal-marks">'+(isRest?'<i class="qcal-rest-dot"></i>':"")+["hifz","thabit","ward"].map(k=>'<i class="qcal-dot qcal-dot-'+k+(dLogs[k]?" is-done":"")+'"></i>').join("")+'</span></button>';
+      const doneCount=["hifz","thabit","ward"].filter(k=>dLogs[k]&&dLogs[k].approval_status!=="pending"&&dLogs[k].approval_status!=="rejected").length;
+      const pendingCount=["hifz","thabit","ward"].filter(k=>dLogs[k]&&dLogs[k].approval_status==="pending").length;
+      const statusClass=k=>!dLogs[k]?"":dLogs[k].approval_status==="pending"?" is-pending":dLogs[k].approval_status==="rejected"?" is-rejected":" is-done";
+      cells+='<button type="button" class="qcal-cell'+(isRest?" is-rest":"")+(iso===todayIso?" is-today":"")+(doneCount===3?" is-complete":"")+(iso===selected?" is-selected":"")+'" data-qcal-day="'+iso+'" aria-label="'+iso+' — '+doneCount+' منجز، '+pendingCount+' بانتظار اعتماد الشيخ"><span class="qcal-daynum">'+d+'</span><span class="qcal-marks">'+(isRest?'<i class="qcal-rest-dot"></i>':"")+["hifz","thabit","ward"].map(k=>'<i class="qcal-dot qcal-dot-'+k+statusClass(k)+'" title="'+({hifz:"حفظ",thabit:"تثبيت",ward:"ورد"}[k])+(dLogs[k]?.approval_status==="pending"?" · بانتظار الشيخ":dLogs[k]?.approval_status==="rejected"?" · يحتاج تصحيحًا":"")+'"></i>').join("")+'</span></button>';
     }
     for(let i=0;i<trailing;i++)cells+='<div class="qcal-cell is-empty" aria-hidden="true"></div>';
     gridHost.innerHTML=cells;
@@ -2884,19 +2895,22 @@ function wireQuranSchedule(v,pathData,summary,extras={}){
     const isRest=Number(info.rest_day)===wd;
     const done=doneMap(logs);
     const dLogs=done[selected]||{};
-    const rows=isRest
+    const weekdayNote=wd===5?'<div class="notice">الجمعة: يوم تسميع مع الرفيق عند توجيه الشيخ؛ سجّل نتيجة التسميع من تبويب «الرفيق». المنهج التفصيلي لتسميع الجمعة لم يُعتمد بعد لهذا العرض.</div>':wd===6?'<div class="notice">السبت: راحة واستدراك في إيقاع الأسبوع المطلوب؛ خطتك الحالية قد تحدد يوم استدراك آخر، فلا تتغير التزاماتك تلقائيًا.</div>':"";
+    const rows=(isRest
       ?'<div class="notice">يوم استدراك محدد في خطتك — راحة مقررة؛ معرفته راحة لا كسلًا.</div>'
       :tasks.map(t=>{
         const logged=dLogs[t.kind];
+        const approvedLog=Boolean(logged&&logged.approval_status!=="pending"&&logged.approval_status!=="rejected");
+        const logState=!logged?"":logged.approval_status==="pending"?"بانتظار اعتماد الشيخ":logged.approval_status==="rejected"?"يحتاج تصحيحًا":"معتمد";
         const canLog=!isFuture&&!logged&&S.user.role==="student";
         const defVal=t.kind==="hifz"?hifzDefault:t.kind==="thabit"?(info.thabit_amount??""):t.kind==="ward"?(info.ward_ahzab??""):"";
-        return '<form class="qcal-task'+(logged?" is-done":"")+'" data-qcal-log="'+t.kind+'"><div class="qcal-task-main"><span class="qcal-task-check" aria-hidden="true">'+(logged?"✓":"")+'</span><span class="qcal-task-label">'+esc(t.label)+'</span></div>'
-          +(logged?'<small class="muted">أُنجز: '+esc(quranFmtAmount(logged.amount,logged.unit))+(Number(logged.repetitions)?' · '+Number(logged.repetitions)+' تكرارًا':'')+'</small>'
+        return '<form class="qcal-task'+(approvedLog?" is-done":"")+'" data-qcal-log="'+t.kind+'"><div class="qcal-task-main"><span class="qcal-task-check" aria-hidden="true">'+(approvedLog?"✓":"")+'</span><span class="qcal-task-label">'+esc(t.label)+'</span></div>'
+          +(logged?'<small class="muted">'+esc(logState)+': '+esc(quranFmtAmount(logged.amount,logged.unit))+(Number(logged.repetitions)?' · '+Number(logged.repetitions)+' تكرارًا':'')+'</small>'
             :(canLog?'<label class="qcal-amount"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">المقدار</span><input type="number" step="0.01" min="0" max="1000" name="amount" placeholder="المقدار" value="'+esc(String(defVal))+'" required></label><button class="btn secondary sm" type="submit">أتممتها</button>'
             :'<small class="muted">يوم قادم؛ ستُفتح مهامه يومه.</small>'))
           +'</form>';
-      }).join("");
-    detailHost.innerHTML='<h4>'+esc(new Date(selected+"T12:00:00").toLocaleDateString("ar-DZ",{weekday:"long",day:"numeric",month:"long",year:"numeric"}))+(selected===todayIso?' <span class="pill">اليوم</span>':'')+'</h4>'+rows;
+      }).join(""));
+    detailHost.innerHTML='<h4>'+esc(new Date(selected+"T12:00:00").toLocaleDateString("ar-DZ",{weekday:"long",day:"numeric",month:"long",year:"numeric"}))+(selected===todayIso?' <span class="pill">اليوم</span>':'')+'</h4>'+weekdayNote+rows;
     detailHost.querySelectorAll("[data-qcal-log]").forEach(form=>form.onsubmit=async event=>{
       event.preventDefault();
       const kind=form.dataset.qcalLog,button=form.querySelector('button[type="submit"]');
@@ -3424,6 +3438,27 @@ function studentTodayBoard(data){
   +'<article class="card today-card today-next"><header class="today-card-head"><h3>خطوتك التالية</h3></header><strong>'+esc(next.title)+'</strong><p class="muted small">'+esc(next.meta)+'</p>'+todayOpenButton(next.go,next.label)+'</article>'
   +'</div></section>';
 }
+function studentQuranTodayMarkup(todayQuran){
+ if(!todayQuran?.enrolled)return "";
+ const path=todayQuran.path||{},pos=todayQuran.position||null,logs=todayQuran.logs||{};
+ const wardDays=path.ward_type==="fami_bishawq"?7:quranKhatmaDays(path.ward_ahzab);
+ const stateFor=log=>!log?"لم يُسجَّل":log.approval_status==="pending"?"بانتظار الشيخ":log.approval_status==="rejected"?"يحتاج تصحيحًا":"معتمد";
+ const linkStart=pos?Math.max(1,Number(pos.hifz_start_thamn||1)):0;
+ const linkLast=pos?(pos.hifz_completed?480:Math.max(0,(Number(pos.hifz_next_thamn)||linkStart)-1)):0;
+ const linkLabel=!pos?"الموضع غير متوفر":linkLast<linkStart?"لم يبدأ نطاق الربط بعد":"الثمن "+linkStart+" إلى الثمن "+linkLast;
+ const thabitReps=Number(logs.thabit?.repetitions||0);
+ const row=(title,detail,state)=>'<div class="list-row"><div><strong>'+esc(title)+'</strong><small>'+esc(detail)+'</small></div><span class="pill">'+esc(state)+'</span></div>';
+ return '<section class="card quran-home-today"><div class="section-head"><div><span class="eyebrow">رحلتي القرآنية · اليوم</span><h3>'+esc(path.hifz_plan_label||"خطتك")+'</h3><p>'+esc(path.hifz_category_label||"")+(path.hifz_category_label?' · ':'')+'أعمال اليوم من سجلاتك المعتمدة</p></div><span class="quran-streak">🔥 '+Number(todayQuran.streak||0)+'</span></div>'
+  +'<div class="quran-path-chips"><span class="world-chip"><b>حفظ</b> '+esc(path.hifz_amount||"—")+' '+esc(path.hifz_unit||"")+'</span><span class="world-chip"><b>تثبيت</b> '+esc(path.thabit_label||"—")+'</span><span class="world-chip"><b>ورد</b> '+esc(path.ward_label||"—")+'</span>'+(wardDays?'<span class="world-chip"><b>ختمة</b> '+Number(wardDays)+' يومًا</span>':"")+'</div>'
+  +(todayQuran.is_rest_day?'<div class="notice">اليوم يوم الاستدراك المحدد في خطتك؛ راجع ما فاتك دون مقدار جديد إن شئت.</div>':"")
+  +(todayQuran.monthly_gate?.blocked?'<div class="notice error"><strong>بوابة الاختبار الشهري مغلقة.</strong> لم تنجح في اختبار الحفظ لشهر '+esc(todayQuran.monthly_gate.month||"")+' ('+Number(todayQuran.monthly_gate.grade_percent||0)+'%). لا حفظ جديد حتى تعيد الاختبار وتنجح.</div>':"")
+  +'<div class="list">'
+  +row("التثبيت اليوم",(pos?.thabit_segment_label||path.thabit_label||"—")+(thabitReps?" · سجّلت "+thabitReps+" تكرارًا":" · المرجع الحالي 15 تكرارًا غيبًا"),stateFor(logs.thabit))
+  +row("الربط التراكمي",linkLabel+" · من أول محفوظك إلى موضعك الحالي، مستقل عن التثبيت اليومي","نطاق تراكمي")
+  +row("الحفظ الجديد اليوم",pos?.hifz_label||((path.hifz_amount||"—")+" "+(path.hifz_unit||"")),stateFor(logs.hifz))
+  +row("الورد اليوم",pos?.ward_fami?("ورد فمي بشوق — اليوم "+Number(pos.ward_fami.day_index||0)+" من 7: "+(pos.ward_fami.label||"")):((path.ward_label||"—")+(wardDays?" · ختمة في "+Number(wardDays)+" يومًا":"")),stateFor(logs.ward))
+  +'</div><div class="student-actions"><button class="btn" type="button" data-go="quran">فتح مسار القرآن</button></div></section>';
+}
 function staffTodayGroupMarkup(groupId,attendanceRows,pendingRows){
  const group=(S.groups||[]).find(g=>String(g.id)===String(groupId))||null;
  if(!group)return todayEmpty("لا يوجد فوج ضمن نطاقك بعد.");
@@ -3526,7 +3561,7 @@ if(S.user.role!=="student"){
  html+='<div class="stats"><button type="button" class="stat stat-link" data-go="students"><span class="stat-icon" aria-hidden="true">'+navIcon("students")+'</span><small>'+studentLabel+'</small><strong>'+(S.studentsLoadError?"—":visibleStudents.length)+'</strong></button><button type="button" class="stat stat-link" data-go="groups"><span class="stat-icon" aria-hidden="true">'+navIcon("groups")+'</span><small>الأفواج</small><strong>'+visibleGroups.length+'</strong></button>'+attendanceStat+'</div>';
 
 } else {
- const result=await Promise.allSettled([api("/quran/progress"),api("/attendance?history=1"),api("/tests"),api("/leaderboard"),api("/gamification"),api("/assignments"),api("/tasks")]);
+ const result=await Promise.allSettled([api("/quran/progress"),api("/attendance?history=1"),api("/tests"),api("/leaderboard"),api("/gamification"),api("/assignments"),api("/tasks"),api("/quran/today")]);
  const quranRows=result[0].status==="fulfilled"?result[0].value:[];
  const attendanceRows=result[1].status==="fulfilled"?result[1].value:[];
  const tests=result[2].status==="fulfilled"?result[2].value:[];
@@ -3534,12 +3569,14 @@ if(S.user.role!=="student"){
  const gam=result[4].status==="fulfilled"?result[4].value:null;
  const assignments=result[5].status==="fulfilled"?result[5].value:[];
  const taskData=result[6].status==="fulfilled"?result[6].value:{tasks:[],counts:{}};
+ const quranToday=result[7].status==="fulfilled"?result[7].value:null;
  const me=board.find(x=>x.is_self);
  const today=S.date;
  const qToday=quranRows.find(x=>x.date===today);
  const todayAttendance=attendanceRows.find(x=>x.date===today);
  const unanswered=tests.filter(t=>!t.my_attempt).length;
  html+=studentTodayBoard({tasks:taskData.tasks||[],quranRows,attendanceRows,tests,board,gam});
+ html+=studentQuranTodayMarkup(quranToday);
  html+='<div class="student-dashboard">'+(gam?'<section class="card achievement-card"><h3>إنجازك اليوم</h3><p>النقاط: <strong>'+Number(gam.points||0)+'</strong> · أيام التقدم في القرآن: <strong>'+Number(gam.stats?.quran_days||0)+'</strong> · الاختبارات: <strong>'+Number(gam.stats?.tests||0)+'</strong></p><p>تحدي اليوم: '+esc(gam.daily_challenge?.title||'ورد اليوم')+' — '+esc(gam.daily_challenge?.description||'اقرأ وردك وراجعه بإتقان.')+'</p><p class="muted small">'+(gam.badges||[]).map(b=>esc(b.name)).join(' · ')+'</p>'+(gam.challenge_claimed?'<p class="notice">استلمت مكافأة اليوم بالفعل.</p>':'<button class="btn" data-claim-challenge="'+esc(gam.daily_challenge?.id||"daily-quran")+'">استلام مكافأة التحدي</button>')+'</section>': '')+'<div class="card student-welcome"><div class="eyebrow">خطوتك اليوم</div><h3>﴿ وَقُلْ رَبِّ زِدْنِي عِلْمًا ﴾</h3><p>اختر مهمة صغيرة، أنجزها بإتقان، ثم سجّل تقدمك. الاستمرار أهم من كثرة البداية.</p><div class="student-actions"><button class="btn" data-go="quran">الحفظ والمراجعة</button><button class="btn secondary" data-go="tests">ابدأ اختبارًا</button></div></div><div class="stats"><div class="stat"><small>متابعات القرآن</small><strong>'+quranRows.length+'</strong></div><div class="stat"><small>سجلات الحضور</small><strong>'+attendanceRows.length+'</strong></div><div class="stat"><small>اختبارات متاحة</small><strong>'+tests.length+'</strong></div><div class="stat"><small>واجبات غير منجزة</small><strong>'+assignments.filter(a=>!a.my_submission||a.my_submission.status!=="reviewed").length+'</strong></div><div class="stat"><small>ترتيب فوجك</small><strong>'+(me?"#"+me.rank:"—")+'</strong></div></div><section class="card path-cards-section"><div class="section-head"><div><h3>مساراتك وبطاقات تقدمك</h3><p>اختر الخطوة التالية، وتابع تقدمك دون مقارنة جائرة بغيرك.</p></div></div><div class="path-cards"><button class="path-card" data-go="quran"><span class="path-icon">۞</span><strong>مسار القرآن</strong><small>'+(gam?.plan?esc(({starter:"المسار التمهيدي","15":"ختمة 15 يومًا","30":"ختمة 30 يومًا","45":"ختمة 45 يومًا",khatma:"الختمة الكاملة"}[gam.plan.path_id]||"خطة القرآن")):"اختر مسار ختمتك")+'</small><span class="path-meter"><i style="width:'+Math.min(100,quranRows.length*5)+'%"></i></span><small>'+quranRows.length+' متابعة مسجلة</small></button><button class="path-card" data-go="tests"><span class="path-icon">✧</span><strong>الاختبارات</strong><small>تعلّم، اختبر، ثم راجع أخطاءك</small><span class="path-meter"><i style="width:'+Math.min(100,tests.length?tests.filter(t=>t.my_attempt).length/tests.length*100:0)+'%"></i></span><small>'+tests.filter(t=>t.my_attempt).length+' من '+tests.length+' مكتمل</small></button><button class="path-card" data-go="assignments"><span class="path-icon">✓</span><strong>واجباتي</strong><small>اطلع على التكليفات وسلّم إجابتك وتابع ملاحظات المعلم</small><span class="path-meter"><i style="width:'+Math.min(100,assignments.length?assignments.filter(a=>a.my_submission&&a.my_submission.status==="reviewed").length/assignments.length*100:0)+'%"></i></span><small>'+assignments.filter(a=>a.my_submission&&a.my_submission.status==="reviewed").length+' من '+assignments.length+' تمت مراجعتها</small></button><button class="path-card" data-open-ihsan><span class="path-icon">'+navIcon("allah")+'</span><strong>تخصصات العلم</strong><small>الله تعالى، الرسول ﷺ، القرآن، السنة، الأدب والعمل</small><span class="path-link">استكشف المسارات ←</span></button></div></section><div class="card"><h3>اقتراح اليوم</h3><p>'+(qToday?'سُجّلت متابعة قرآن اليوم. أحسنت، راجع ما حفظته وثبّته.':"راجع وردك من القرآن، واطلب من معلمك تسجيل الحفظ والمراجعة عند التسميع.")+'</p><p>'+(todayAttendance?'حضور اليوم مسجّل: '+esc(({"present":"حاضر","absent":"غائب","late":"متأخر","excused":"بعذر"}[todayAttendance.status]||todayAttendance.status))+'.':"تحقق من سجل حضورك بعد انتهاء الحلقة.")+'</p><p>'+(unanswered?'لديك '+unanswered+' اختبار/اختبارات لم ترسلها بعد.':'راجع نتائج اختباراتك السابقة إن وُجدت.')+'</p><button class="btn secondary" data-go="profile">عرض ملفي وتقدّمي</button></div></div>';
 }
 const daySeed=Math.floor(Math.random()*1000000);
@@ -4047,16 +4084,18 @@ function quranDailyMarkup(pathData,todayData,summary,stations){
   const blockingMakeup=(todayData?.makeups||[]).find(row=>Number(row.blocks_new)===1)||null;
   const cards=quranLogCard("hifz",pathInfo,logs.hifz,{blocked,makeup:blockingMakeup})+quranLogCard("thabit",pathInfo,logs.thabit)+quranLogCard("ward",pathInfo,logs.ward);
   const pos=todayData?.position||null,gate=todayData?.monthly_gate||null;
+  const logState=log=>!log?"اليوم":log.approval_status==="pending"?"بانتظار الشيخ":log.approval_status==="rejected"?"يحتاج تصحيحًا":"معتمد";
   const linkStart=pos?Math.max(1,Number(pos.hifz_start_thamn||1)):0;
   const linkLast=pos?(pos.hifz_completed?480:Math.max(0,(Number(pos.hifz_next_thamn)||linkStart)-1)):0;
   const linkLabel=!pos?"":linkLast<linkStart?"لم يبدأ نطاق الربط بعد":"الثمن "+linkStart+" إلى الثمن "+linkLast;
-  const positionCard=pos?'<section class="card quran-position-card"><div class="section-head"><div><span class="eyebrow">مهمة اليوم الدقيقة</span><h3>موضعك اليوم من سجلاتك المعتمدة</h3><p class="muted small">يُحسب الموضع من أول ثمن في خطتك ('+esc(pos.hifz_start_thamn||1)+') زائد ما اعتمده الشيخ من حفظك حتى أمس.</p></div></div>'
+  const thabitReps=Number(logs.thabit?.repetitions||0);
+  const positionCard=pos?'<section class="card quran-position-card"><div class="section-head"><div><span class="eyebrow">أعمال اليوم الأربعة</span><h3>موضعك اليوم من سجلاتك المعتمدة</h3><p class="muted small">يُحسب الموضع من أول ثمن في خطتك ('+esc(pos.hifz_start_thamn||1)+') زائد ما اعتمده الشيخ من حفظك حتى أمس. الربط نطاق تراكمي من أول محفوظك إلى موضعك الحالي، ويُعرض هنا ولا يُسجَّل منفصلًا بعد.</p></div></div>'
     +(gate?.blocked?'<div class="notice error"><strong>بوابة الاختبار الشهري مغلقة.</strong> لم تنجح في اختبار الحفظ لشهر '+esc(gate.month||"")+' ('+Number(gate.grade_percent||0)+'%). لا حفظ جديد حتى تعيد الاختبار وتنجح، وأكمل استدراكك الإجباري أولًا.</div><button class="btn secondary" type="button" data-quran-tab="stations">الذهاب إلى الاستدراك والاختبارات</button>':"")
     +'<div class="list">'
-    +'<div class="list-row"><div><strong>الحفظ الجديد اليوم</strong><small>'+esc(pos.hifz_label||"—")+(pos.hifz_partial?' · جزء من هذا الثمن بمقدار خطتك اليومي':"")+'</small></div><span class="pill">'+(logs.hifz?"مُسجَّل اليوم":"اليوم")+'</span></div>'
-    +'<div class="list-row"><div><strong>التثبيت اليوم</strong><small>'+esc(pos.thabit_segment_label||"—")+' · بالتكرار والربط بما سبقه</small></div><span class="pill">'+(logs.thabit?"مُسجَّل اليوم":"اليوم")+'</span></div>'
+    +'<div class="list-row"><div><strong>التثبيت اليوم</strong><small>'+esc(pos.thabit_segment_label||"—")+(thabitReps?' · سجّلت '+thabitReps+' تكرارًا':' · المرجع الحالي 15 تكرارًا غيبًا')+'</small></div><span class="pill">'+logState(logs.thabit)+'</span></div>'
     +'<div class="list-row"><div><strong>الربط التراكمي</strong><small>'+esc(linkLabel||"—")+' · من أول محفوظك إلى موضعك الحالي، مستقل عن مقدار التثبيت اليومي</small></div><span class="pill">نطاق تراكمي</span></div>'
-    +(pos.ward_fami?'<div class="list-row"><div><strong>ورد فمي بشوق — اليوم '+Number(pos.ward_fami.day_index||0)+' من 7</strong><small>'+esc(pos.ward_fami.label||"")+'</small></div><span class="pill">'+(logs.ward?"مُسجَّل اليوم":"اليوم")+'</span></div>':"")
+    +'<div class="list-row"><div><strong>الحفظ الجديد اليوم</strong><small>'+esc(pos.hifz_label||"—")+(pos.hifz_partial?' · جزء من هذا الثمن بمقدار خطتك اليومي':"")+'</small></div><span class="pill">'+logState(logs.hifz)+'</span></div>'
+    +'<div class="list-row"><div><strong>الورد اليوم</strong><small>'+(pos.ward_fami?'ورد فمي بشوق — اليوم '+Number(pos.ward_fami.day_index||0)+' من 7: '+esc(pos.ward_fami.label||""):esc(pathInfo.ward_label||"—")+(wardDays?' · ختمة في '+Number(wardDays)+' يومًا':""))+'</small></div><span class="pill">'+logState(logs.ward)+'</span></div>'
     +'</div></section>':"";
   return header+positionCard+'<div class="quran-daily-grid">'+cards+'</div>'+quranJourneyMarkup(summary,pathInfo,stations)+'<details class="quran-plan-edit"><summary class="btn secondary">تعديل خطة المسار</summary>'+quranEnrollMarkup(pathInfo)+'</details>';
 }

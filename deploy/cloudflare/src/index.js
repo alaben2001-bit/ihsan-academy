@@ -821,6 +821,7 @@ const LEARNING_SCHEMA_STATEMENTS = [
     stock INTEGER CHECK (stock IS NULL OR stock >= 0),
     max_per_student INTEGER CHECK (max_per_student IS NULL OR max_per_student >= 1),
     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+    teaser INTEGER NOT NULL DEFAULT 0 CHECK (teaser IN (0, 1)),
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
@@ -930,6 +931,7 @@ async function ensureLearningSchema(env) {
     // appear even when the economy tables were created by an earlier release.
     for (const statement of LEARNING_SCHEMA_STATEMENTS) await env.DB.prepare(statement).run();
     try { await env.DB.prepare("ALTER TABLE store_items ADD COLUMN image_url TEXT").run(); } catch {}
+    try { await env.DB.prepare("ALTER TABLE store_items ADD COLUMN teaser INTEGER NOT NULL DEFAULT 0 CHECK (teaser IN (0, 1))").run(); } catch {}
     try { await env.DB.prepare("ALTER TABLE point_rules ADD COLUMN bonus_percent INTEGER NOT NULL DEFAULT 0 CHECK (bonus_percent >= 0 AND bonus_percent <= 300)").run(); } catch {}
     await env.DB.prepare("UPDATE point_rules SET bonus_percent=30 WHERE event_type='support_others'").run();
     return true;
@@ -6169,10 +6171,10 @@ export default {
       return json({ok:true,awards,totals:await pointsTotals(env,user.student_id),missions:await missionPayload(env,user.student_id)});
     }
     if(path==="/api/store/items"&&method==="GET"){
-      const select="SELECT id,name,description,icon,image_url,cost,stock,max_per_student,active,sort_order FROM store_items";
+      const select="SELECT id,name,description,icon,image_url,cost,stock,max_per_student,active,teaser,sort_order FROM store_items";
       const rows=user.role==="admin"
-        ? await env.DB.prepare("SELECT id,name,description,icon,image_url,cost,stock,max_per_student,active,sort_order,created_at,updated_at FROM store_items ORDER BY sort_order, cost").all()
-        : await env.DB.prepare(select+" ORDER BY sort_order, cost").all(); // الطالب يرى غير المفعّلة للعرض «قريباً» فقط؛ الاستبدال يبقى مشروطاً بـ active=1 في /api/store/redeem، والتوصيات تُحسب من المفعّلة فقط
+        ? await env.DB.prepare("SELECT id,name,description,icon,image_url,cost,stock,max_per_student,active,teaser,sort_order,created_at,updated_at FROM store_items ORDER BY sort_order, cost").all()
+        : await env.DB.prepare(select+" WHERE active=1 OR teaser=1 ORDER BY sort_order, cost").all(); // الطالب يرى المفعّلة، وغير المفعّلة المعلّمة teaser فقط كـ«قادمة قريباً»؛ المادة المخفية (active=0,teaser=0) غائبة كليًا. الاستبدال مشروط بـ active=1 في /api/store/redeem
       const items=rows.results||[];
       let used=new Map();
       if(user.role==="student"&&user.student_id){
@@ -6193,6 +6195,7 @@ export default {
       const rawStock=b.stock,stock=rawStock===""||rawStock===null||rawStock===undefined?null:Number(rawStock);
       const rawMax=b.max_per_student,maxPerStudent=rawMax===""||rawMax===null||rawMax===undefined?null:Number(rawMax);
       const active=b.active===false||b.active===0?0:1;
+      const teaser=b.teaser===true||b.teaser===1||b.teaser==="1"?1:0;
       const sortOrder=Number.isInteger(Number(b.sort_order))?Number(b.sort_order):0;
       if(!name)return fail(400,"أدخل اسم المادة");
       if(!Number.isInteger(cost)||cost<1||cost>MAX_RULE_POINTS)return fail(400,"تكلفة المادة يجب أن تكون بين 1 و100000");
@@ -6203,12 +6206,12 @@ export default {
       if(requestedId){
         const existing=await env.DB.prepare("SELECT * FROM store_items WHERE id=?").bind(requestedId).first();
         if(!existing)return fail(404,"المادة غير موجودة");
-        await env.DB.prepare("UPDATE store_items SET name=?,description=?,icon=?,image_url=?,cost=?,stock=?,max_per_student=?,active=?,sort_order=?,updated_at=? WHERE id=?").bind(name,description,icon,imageUrl,cost,stock,maxPerStudent,active,sortOrder,now,requestedId).run();
-        item={...existing,name,description,icon,image_url:imageUrl,cost,stock,max_per_student:maxPerStudent,active,sort_order:sortOrder,updated_at:now};
+        await env.DB.prepare("UPDATE store_items SET name=?,description=?,icon=?,image_url=?,cost=?,stock=?,max_per_student=?,active=?,teaser=?,sort_order=?,updated_at=? WHERE id=?").bind(name,description,icon,imageUrl,cost,stock,maxPerStudent,active,teaser,sortOrder,now,requestedId).run();
+        item={...existing,name,description,icon,image_url:imageUrl,cost,stock,max_per_student:maxPerStudent,active,teaser,sort_order:sortOrder,updated_at:now};
       }else{
         const id=uuid();
-        await env.DB.prepare("INSERT INTO store_items (id,name,description,icon,image_url,cost,stock,max_per_student,active,sort_order,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,name,description,icon,imageUrl,cost,stock,maxPerStudent,active,sortOrder,user.id,now,now).run();
-        item={id,name,description,icon,image_url:imageUrl,cost,stock,max_per_student:maxPerStudent,active,sort_order:sortOrder,created_at:now,updated_at:now};
+        await env.DB.prepare("INSERT INTO store_items (id,name,description,icon,image_url,cost,stock,max_per_student,active,teaser,sort_order,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,name,description,icon,imageUrl,cost,stock,maxPerStudent,active,teaser,sortOrder,user.id,now,now).run();
+        item={id,name,description,icon,image_url:imageUrl,cost,stock,max_per_student:maxPerStudent,active,teaser,sort_order:sortOrder,created_at:now,updated_at:now};
       }
       await log(env,user.id,"store_item_save",{item_id:item.id,cost,active});
       return json({ok:true,item},requestedId?200:201);
