@@ -52,7 +52,7 @@ check("printed QR links use the canonical production origin", server.includes('C
 check("student card does not print an automatic expiry date", !/صالحة حتى/.test(app));
 
 check("bulk print is an isolated document that contains only the cards", app.includes('function buildCardsPrintDoc') && app.includes('<main id="cards-print-root">') && app.includes('body[data-print="cards"]>#cards-print-root{display:block}'));
-check("bulk print preserves a full five-row 2×5 CR80 sheet per A4 page", app.includes("grid-template-rows:repeat(5,54mm)!important") && app.includes("height:280mm!important") && app.includes("height:300mm!important") && app.includes("@page{size:200mm 300mm;margin:0}"));
+check("bulk print preserves a full five-row 2×5 CR80 sheet per 20×30 cm page", app.includes("grid-template-rows:repeat(5,54mm)!important") && app.includes("height:280mm!important") && app.includes("height:300mm!important") && app.includes("@page{size:200mm 300mm;margin:0}"));
 check("final isolating print rules use five rows, not the legacy four-row layout", /body\[data-print="cards"\] #cards-print-root \.cards-sheet-grid[^]*?grid-template-rows:repeat\(5,54mm\)!important/.test(app) && !/body\[data-print="cards"\] #cards-print-root[^]*?grid-template-rows:repeat\(4,54mm\)!important/.test(app));
 check("bulk print offers Save as PDF from the browser print dialog", /حفظ PDF \/ طباعة النطاق/.test(app) && /حفظ بصيغة PDF/.test(app));
 check("bulk print prevents page splitting inside a sheet or card", css.includes("break-inside:avoid!important") && css.includes("page-break-inside:avoid!important"));
@@ -72,7 +72,7 @@ check("client isolates group failures and de-duplicates cards across groups", /l
 check("client never drops a card because a later group failed", /if\(!datasets\.length&&loadErrors\.length\)throw/.test(staffPage));
 
 check("named print page uses exact 200×300 mm dimensions", css.includes("@page cards-20x30{size:200mm 300mm;margin:0}") && css.includes("page:cards-20x30!important"));
-check("five CR80 rows fit the printable 280 mm grid with 2.5 mm row gaps", css.includes("height:280mm!important") && css.includes("gap:2.5mm 6mm!important"));
+check("five CR80 rows fit the printable 280 mm grid with 2.5 mm row gaps", css.includes("height:280mm!important") && css.includes("min-height:280mm!important") && css.includes("max-height:280mm!important") && css.includes("gap:2.5mm 6mm!important"));
 const failed = checks.filter(item => !item.ok);
 console.log("\n" + (checks.length - failed.length) + "/" + checks.length + " source-layout checks passed.");
 if (failed.length) process.exitCode = 1;
