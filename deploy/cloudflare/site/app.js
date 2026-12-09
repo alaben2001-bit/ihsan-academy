@@ -2303,7 +2303,7 @@ function buildCardsPrintDoc(mode,sections){
  const identity=document.documentElement.dataset.identity||"ruby-night";
  const printCss='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}'
   +'body[data-print="cards"]>#cards-print-root{display:block}'
-  +'body[data-print="cards"] #cards-print-root .cards-print-page{width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;margin:0!important;padding:10mm!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:#fff!important;break-after:page!important;page-break-after:always!important}'
+  +'body[data-print="cards"] #cards-print-root .cards-print-page{width:210mm!important;height:296mm!important;min-height:296mm!important;max-height:296mm!important;margin:0!important;padding:10mm!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:#fff!important;break-after:page!important;page-break-after:always!important}'
   +'body[data-print="cards"] #cards-print-root .cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}'
   +'body[data-print="cards"] #cards-print-root .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(4,54mm)!important;grid-auto-rows:54mm!important;gap:5mm 6mm!important;justify-content:center!important;align-content:start!important;width:190mm!important;height:231mm!important;overflow:visible!important}'
   +'body[data-print="cards"] #cards-print-root .cards-sheet-grid>.student-card-print-item:last-child:nth-child(odd){grid-column:1/-1!important;justify-self:center!important}'
