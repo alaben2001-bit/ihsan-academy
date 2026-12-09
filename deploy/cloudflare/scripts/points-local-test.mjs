@@ -327,7 +327,7 @@ async function main() {
   check("repeated general adjustment does not duplicate", adjustment2.status === 201 && (adjustment2.data?.events || []).every(event => event.status === "duplicate") && adjustment2.data?.totals?.store === startingBalance + 7 && adjustment2.data?.totals?.achievement === startingAchievement + 7, JSON.stringify(adjustment2.data));
 
   const adjustmentSubtract = await call("/api/points/adjust", { method: "POST", token: admin, body: { student_id: student.id, points: -2, reason: "اختبار خصم عام", request_id: "test-general-adjust-002" } });
-  check("general adjustment subtracts points once from both balances", adjustmentSubtract.status === 201 && adjustmentSubtract.data?.totals?.store === startingBalance + 5 && adjustmentSubtract.data?.totals?.achievement === startingAchievement + 5, JSON.stringify(adjustmentSubtract.data));
+  check("general adjustment deducts from store balance only", adjustmentSubtract.status === 201 && adjustmentSubtract.data?.totals?.store === startingBalance + 5 && adjustmentSubtract.data?.totals?.achievement === startingAchievement + 7 && (adjustmentSubtract.data?.events||[]).length === 1 && adjustmentSubtract.data?.events[0]?.kind === "store", JSON.stringify(adjustmentSubtract.data));
 
   const adjustmentOverdraw = await call("/api/points/adjust", { method: "POST", token: admin, body: { student_id: student.id, points: -(startingBalance + 6), reason: "اختبار منع الرصيد السالب", request_id: "test-general-adjust-003" } });
   check("general adjustment prevents a negative balance", adjustmentOverdraw.status === 409, JSON.stringify(adjustmentOverdraw.data));
