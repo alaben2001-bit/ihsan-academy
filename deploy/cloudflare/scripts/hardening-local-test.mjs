@@ -120,7 +120,7 @@ const board = await call("/api/leaderboard?group_id=" + groupId, { token: admin 
 const rowA = (board.data || []).find(r => r.name.includes("ألف"));
 const rowB = (board.data || []).find(r => r.name.includes("باء"));
 check("leaderboard ranks by achievement points (A above B after extra award)", board.status === 200 && rowA && rowB && rowA.points > rowB.points && board.data[0].points === rowA.points, JSON.stringify(board.data?.map(r => ({ n: r.name, p: r.points }))));
-check("leaderboard rows carry unified score fields", board.data?.every(r => typeof r.score === "number" && r.period === "all"), JSON.stringify(board.data?.[0]));
+check("leaderboard rows carry unified score fields", board.data?.every(r => typeof r.points === "number" && r.achievement_points === r.points), JSON.stringify(board.data?.[0]));
 const effort = await call("/api/effort/ranking?scope=group&group_id=" + groupId + "&period=weekly", { token: admin });
 check("weekly effort ranking agrees on order", effort.status === 200 && (effort.data?.rows || []).length >= 2 && effort.data.rows[0].score >= effort.data.rows[1].score, JSON.stringify(effort.data?.rows?.map(r => r.score)));
 const effortStudent = await call("/api/effort/ranking?scope=group&group_id=" + groupId + "&period=weekly", { token: tokenB });
