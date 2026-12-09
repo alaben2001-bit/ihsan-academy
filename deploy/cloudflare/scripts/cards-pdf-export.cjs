@@ -258,8 +258,14 @@ async function main() {
     });
     await printPage.close();
     const pdfBuffer = await fsp.readFile(pdfPath);
-    const pdfPages = Number((pdfBuffer.toString("latin1").match(/\/Type\s*\/Pages[\s\S]{0,400}?\/Count\s+(\d+)/) || [])[1] || 0);
+    const pdfText = pdfBuffer.toString("latin1");
+    const pdfPages = Number((pdfText.match(/\/Type\s*\/Pages[\s\S]{0,400}?\/Count\s+(\d+)/) || [])[1] || 0);
     if (pdfPages !== pageCount) throw new Error(`${count} بطاقة: PDF فيه ${pdfPages} صفحة والمتوقع ${pageCount}`);
+    const mediaBox = pdfText.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+    const pageWidthPt = Number(mediaBox?.[1] || 0), pageHeightPt = Number(mediaBox?.[2] || 0);
+    const expectedWidthPt = 200 * 72 / 25.4, expectedHeightPt = 300 * 72 / 25.4;
+    if (!mediaBox || Math.abs(pageWidthPt - expectedWidthPt) > 1 || Math.abs(pageHeightPt - expectedHeightPt) > 1)
+      throw new Error(`${count} بطاقة: مقاس PDF الفعلي ${pageWidthPt.toFixed(2)}×${pageHeightPt.toFixed(2)} نقطة، والمتوقع 20×30 سم`);
 
     results.push({ count, pages: pageCount, pdf_pages: pdfPages, cards: cardCount, per_page: perPage, pdf: path.relative(outDir, pdfPath), images });
     console.log(`PASS ${count} بطاقة → ${pageCount} صفحة، ${perPage.join("+")} بطاقة`);
