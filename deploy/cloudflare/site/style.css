@@ -3265,19 +3265,19 @@ footer a{text-decoration:none}
  body[data-print="card"] .pass-grid strong{font-size:8pt!important}
 }
 
-/* V75 — A4 card sheets: ten physical CR80 cards per page (2×5). */
+/* V75 — 20×30 cm card sheets: ten physical CR80 cards per page (2×5). */
 .cards-print-page{position:relative;margin:16px 0;padding:12px;border:1px dashed var(--line);border-radius:16px;background:var(--surface-2)}
 .cards-print-page-number{display:block;margin-top:6px;text-align:center;color:var(--muted);font-size:.68rem}
 .student-card-print-item.is-card-error{display:flex;align-items:center;justify-content:center;min-height:54mm;padding:10px;border:1px dashed var(--warning);border-radius:12px;background:var(--surface-2)}
 .student-card-print-item.is-card-error .notice{margin:0;font-size:.8rem;line-height:1.6}
 @media print{
- body[data-print="cards"] .cards-print-page{position:relative!important;display:block!important;width:100%!important;height:275mm!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;break-after:page!important;page-break-after:always!important;box-sizing:border-box!important}
+ body[data-print="cards"] .cards-print-page{position:relative!important;display:block!important;width:100%!important;height:280mm!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;break-after:page!important;page-break-after:always!important;box-sizing:border-box!important}
  body[data-print="cards"] .cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}
- body[data-print="cards"] .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;justify-content:center!important;align-content:start!important;align-items:start!important;gap:.7mm 6mm!important;width:100%!important;height:273mm!important}
+ body[data-print="cards"] .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;justify-content:center!important;align-content:start!important;align-items:start!important;gap:2.5mm 6mm!important;width:100%!important;height:280mm!important}
  body[data-print="cards"] .cards-print-page-number{position:absolute!important;inset-inline:0!important;bottom:0!important;margin:0!important;text-align:center!important;font-size:5pt!important;line-height:2mm!important;color:#555!important}
 }
 
-/* V76 — bulk card print: prevent clipping and keep a complete 2×5 CR80 sheet on A4. */
+/* V76 — bulk card print: keep a complete 2×5 CR80 sheet on 20×30 cm paper. */
 @media print {
   body[data-print="cards"],
   body[data-print="cards"] #app,
@@ -3307,8 +3307,8 @@ footer a{text-decoration:none}
     box-sizing:border-box!important;
     width:100%!important;
     height:275mm!important;
-    min-height:275mm!important;
-    max-height:275mm!important;
+    min-height:280mm!important;
+    max-height:280mm!important;
     margin:0!important;
     padding:0!important;
     overflow:visible!important;
@@ -3334,8 +3334,8 @@ footer a{text-decoration:none}
     gap:.7mm 6mm!important;
     width:100%!important;
     height:273mm!important;
-    min-height:273mm!important;
-    max-height:273mm!important;
+    min-height:280mm!important;
+    max-height:280mm!important;
     margin:0 auto!important;
     padding:0!important;
     overflow:visible!important;
