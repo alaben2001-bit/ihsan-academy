@@ -4848,3 +4848,23 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
     min-height: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+
+/* Final mobile utility placement correction: utilities must participate in flex layout. */
+@media(max-width:760px){
+ .app-authenticated .sidebar>.mobile-settings,
+ .app-authenticated .sidebar>.mobile-logout{
+   position:static!important;
+   inset:auto!important;
+   right:auto!important;
+   left:auto!important;
+   bottom:auto!important;
+   top:auto!important;
+   z-index:auto!important;
+   transform:none!important;
+   box-shadow:none!important;
+   flex:0 0 43px!important;
+   align-self:center!important;
+ }
+ .app-authenticated .sidebar-navigation{width:0!important;max-width:none!important}
+}
