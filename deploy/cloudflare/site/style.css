@@ -3265,19 +3265,19 @@ footer a{text-decoration:none}
  body[data-print="card"] .pass-grid strong{font-size:8pt!important}
 }
 
-/* V75 — A4 card sheets: ten physical CR80 cards per page (2×5). */
+/* V75 — 20×30 cm card sheets: ten physical CR80 cards per page (2×5). */
 .cards-print-page{position:relative;margin:16px 0;padding:12px;border:1px dashed var(--line);border-radius:16px;background:var(--surface-2)}
 .cards-print-page-number{display:block;margin-top:6px;text-align:center;color:var(--muted);font-size:.68rem}
 .student-card-print-item.is-card-error{display:flex;align-items:center;justify-content:center;min-height:54mm;padding:10px;border:1px dashed var(--warning);border-radius:12px;background:var(--surface-2)}
 .student-card-print-item.is-card-error .notice{margin:0;font-size:.8rem;line-height:1.6}
 @media print{
- body[data-print="cards"] .cards-print-page{position:relative!important;display:block!important;width:100%!important;height:275mm!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;break-after:page!important;page-break-after:always!important;box-sizing:border-box!important}
+ body[data-print="cards"] .cards-print-page{position:relative!important;display:block!important;width:100%!important;height:280mm!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;break-after:page!important;page-break-after:always!important;box-sizing:border-box!important}
  body[data-print="cards"] .cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}
- body[data-print="cards"] .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;justify-content:center!important;align-content:start!important;align-items:start!important;gap:.7mm 6mm!important;width:100%!important;height:273mm!important}
+ body[data-print="cards"] .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;justify-content:center!important;align-content:start!important;align-items:start!important;gap:2.5mm 6mm!important;width:100%!important;height:280mm!important}
  body[data-print="cards"] .cards-print-page-number{position:absolute!important;inset-inline:0!important;bottom:0!important;margin:0!important;text-align:center!important;font-size:5pt!important;line-height:2mm!important;color:#555!important}
 }
 
-/* V76 — bulk card print: prevent clipping and keep a complete 2×5 CR80 sheet on A4. */
+/* V76 — bulk card print: keep a complete 2×5 CR80 sheet on 20×30 cm paper. */
 @media print {
   body[data-print="cards"],
   body[data-print="cards"] #app,
@@ -3306,7 +3306,7 @@ footer a{text-decoration:none}
     display:block!important;
     box-sizing:border-box!important;
     width:100%!important;
-    height:275mm!important;
+    height:280mm!important;
     min-height:275mm!important;
     max-height:275mm!important;
     margin:0!important;
@@ -3331,11 +3331,11 @@ footer a{text-decoration:none}
     justify-content:center!important;
     align-content:start!important;
     align-items:start!important;
-    gap:.7mm 6mm!important;
+    gap:2.5mm 6mm!important;
     width:100%!important;
-    height:273mm!important;
-    min-height:273mm!important;
-    max-height:273mm!important;
+    height:280mm!important;
+    min-height:280mm!important;
+    max-height:280mm!important;
     margin:0 auto!important;
     padding:0!important;
     overflow:visible!important;
@@ -4335,16 +4335,16 @@ body:has(.auth-layout) .brand .brand-structure{font-size:10px!important;color:#b
 .pass-school-name{max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:#f1dcae}
 .student-pass{background:radial-gradient(520px 260px at 8% 0%,rgba(54,139,101,.35),transparent 62%),radial-gradient(420px 240px at 100% 100%,rgba(212,173,99,.2),transparent 66%),linear-gradient(135deg,#0b4a37,#092d24 58%,#061a15)}
 @media print{
-  @page cards-a4{size:A4 portrait;margin:0}
-  body[data-print="cards"] .cards-print-page{page:cards-a4!important;box-sizing:border-box!important;width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;padding:10mm!important;overflow:hidden!important}
-  body[data-print="cards"] .cards-sheet-grid{box-sizing:border-box!important;width:190mm!important;height:273mm!important;min-height:273mm!important;max-height:273mm!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;gap:.7mm 6mm!important;justify-content:center!important;align-content:start!important;overflow:visible!important}
+  @page cards-20x30{size:200mm 300mm;margin:0}
+  body[data-print="cards"] .cards-print-page{page:cards-20x30!important;box-sizing:border-box!important;width:200mm!important;height:300mm!important;min-height:300mm!important;max-height:300mm!important;padding:10mm!important;overflow:hidden!important}
+  body[data-print="cards"] .cards-sheet-grid{box-sizing:border-box!important;width:180mm!important;height:280mm!important;min-height:280mm!important;max-height:280mm!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;gap:2.5mm 6mm!important;justify-content:center!important;align-content:start!important;overflow:visible!important}
   body[data-print="cards"] .pass-brand-logo{width:7mm!important;height:7mm!important;flex:0 0 7mm!important;padding:.4mm!important;border-radius:1.5mm!important}
   body[data-print="cards"] .pass-brand{font-size:7pt!important}
   body[data-print="cards"] .pass-school-name{max-width:58%!important;font-size:5.5pt!important;line-height:1.15!important}
   body[data-print="cards"] .pass-brand-mark{display:none!important}
 }
 
-/* V81 — keep all ten cards when a browser ignores the named A4 page rule. */
+/* V81 — keep all ten cards when a browser ignores the named 20×30 cm page rule. */
 @page{size:A4 portrait;margin:0}
 @media print{
   body[data-print="cards"] .cards-print-page{overflow:visible!important}
@@ -4586,8 +4586,8 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
  body[data-print="cards"] #view,
  body[data-print="cards"] .cards-sheet,
  body[data-print="cards"] #cards-sheet{margin:0!important;padding:0!important;border:0!important}
- body[data-print="cards"] .cards-print-page{height:296mm!important;min-height:296mm!important;max-height:296mm!important}
- body[data-print="cards"] .cards-sheet-grid{height:273mm!important;min-height:273mm!important;max-height:273mm!important}
+ body[data-print="cards"] .cards-print-page{height:300mm!important;min-height:300mm!important;max-height:300mm!important}
+ body[data-print="cards"] .cards-sheet-grid{height:280mm!important;min-height:280mm!important;max-height:280mm!important}
 }
 
 /* ==========================================================
