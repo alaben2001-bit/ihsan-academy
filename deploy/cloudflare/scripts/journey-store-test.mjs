@@ -298,7 +298,7 @@ async function main() {
   const affordable = await call("/api/store/items", { method: "POST", token: admin, body: { name: "مصحف اختبار " + RUN, description: "مكافأة اختبار محلية", cost: 20, stock: 2, max_per_student: 1, icon: "📖", sort_order: 1 } });
   const expensive = await call("/api/store/items", { method: "POST", token: admin, body: { name: "هدية كبرى اختبار " + RUN, cost: 1000, stock: 5, sort_order: 2 } });
   const soldOutItem = await call("/api/store/items", { method: "POST", token: admin, body: { name: "مادة نافدة اختبار " + RUN, cost: 5, stock: 0, sort_order: 3 } });
-  const hiddenItem = await call("/api/store/items", { method: "POST", token: admin, body: { name: "مادة مخفية اختبار " + RUN, cost: 1, stock: 9, active: false, sort_order: 4 } });
+  const hiddenItem = await call("/api/store/items", { method: "POST", token: admin, body: { name: "مادة قادمة قريباً اختبار " + RUN, cost: 1, stock: 9, active: false, teaser: true, sort_order: 4 } });
   check("admin creates real store items", [affordable, expensive, soldOutItem, hiddenItem].every(result => result.status === 201 && result.data?.item?.id), JSON.stringify([affordable.data, expensive.data, soldOutItem.data, hiddenItem.data]));
   const affordableId = affordable.data.item.id, expensiveId = expensive.data.item.id, soldOutId = soldOutItem.data.item.id, hiddenId = hiddenItem.data.item.id;
 
@@ -310,7 +310,7 @@ async function main() {
 
   const catalog = await call("/api/store/items", { token: studentA.token });
   const catalogIds = (catalog.data?.items || []).map(item => item.id);
-  check("student catalog shows inactive items as coming-soon only", catalog.status === 200 && catalogIds.includes(hiddenId) && Number((catalog.data?.items || []).find(i => i.id === hiddenId)?.active || 0) === 0 && catalogIds.includes(affordableId) && !(catalog.data?.recommendations?.affordable || []).some(i => i.id === hiddenId), JSON.stringify(catalog.data));
+  check("student catalog shows teaser items as coming-soon only", catalog.status === 200 && catalogIds.includes(hiddenId) && Number((catalog.data?.items || []).find(i => i.id === hiddenId)?.active || 0) === 0 && catalogIds.includes(affordableId) && !(catalog.data?.recommendations?.affordable || []).some(i => i.id === hiddenId), JSON.stringify(catalog.data));
   check("sold-out items are reported but not offered", (catalog.data?.recommendations?.sold_out || []).includes(soldOutItem.data.item.name) && !(catalog.data?.recommendations?.affordable || []).some(item => item.id === soldOutId), JSON.stringify(catalog.data?.recommendations));
   check("with a zero balance only the real nearest item is shown", (catalog.data?.recommendations?.affordable || []).length === 0 && catalog.data?.recommendations?.nearest?.id === affordableId && Number(catalog.data?.recommendations?.nearest?.missing) === 20, JSON.stringify(catalog.data?.recommendations));
 
