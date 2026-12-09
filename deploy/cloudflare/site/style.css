@@ -5228,3 +5228,40 @@ html.ihsan-reduced-motion button[aria-busy="true"]:before{animation:none!importa
  .app-authenticated .mobile-primary-icon{width:21px!important;height:21px!important}
 }
 @media(min-width:821px){.app-authenticated .mobile-primary-nav{display:none!important}}
+
+
+/* V82 — exact 20 × 30 cm student-card sheet: ten 95 × 58 mm cards. */
+.student-pass-print{aspect-ratio:95/58}
+@media print{
+ @page cards-20x30{size:200mm 300mm;margin:0}
+ @page card-single{size:95mm 58mm;margin:0}
+ body[data-print="cards"] .cards-print-page{
+  page:cards-20x30!important;box-sizing:border-box!important;width:200mm!important;height:300mm!important;
+  min-height:300mm!important;max-height:300mm!important;margin:0!important;padding:5mm!important;
+  border:0!important;border-radius:0!important;overflow:hidden!important;background:#fff!important;
+  break-after:page!important;page-break-after:always!important
+ }
+ body[data-print="cards"] .cards-sheet-grid{
+  display:grid!important;box-sizing:border-box!important;width:190mm!important;height:290mm!important;
+  min-height:290mm!important;max-height:290mm!important;grid-template-columns:repeat(2,95mm)!important;
+  grid-template-rows:repeat(5,58mm)!important;grid-auto-rows:58mm!important;gap:0!important;
+  justify-content:center!important;align-content:start!important;overflow:visible!important
+ }
+ body[data-print="cards"] .student-card-print-item{
+  display:block!important;box-sizing:border-box!important;width:95mm!important;height:58mm!important;
+  min-height:58mm!important;max-height:58mm!important;margin:0!important;padding:0!important;
+  break-inside:avoid!important;page-break-inside:avoid!important
+ }
+ body[data-print="cards"] .student-card-print-item .student-pass{
+  display:flex!important;box-sizing:border-box!important;width:95mm!important;height:58mm!important;
+  min-height:58mm!important;max-height:58mm!important;aspect-ratio:95/58!important;
+  padding:3.2mm!important;gap:1mm!important;border-radius:3mm!important;box-shadow:none!important;
+  overflow:hidden!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important
+ }
+ body[data-print="cards"] .student-card-print-item.is-card-error{height:58mm!important;min-height:58mm!important}
+ body[data-print="card"] .student-pass{page:card-single!important;width:95mm!important;height:58mm!important;min-height:58mm!important;aspect-ratio:95/58!important}
+ body[data-print="card-one"] .student-card-print-item.is-print-target .student-pass{
+  page:card-single!important;width:95mm!important;height:58mm!important;min-height:58mm!important;
+  max-width:none!important;aspect-ratio:95/58!important
+ }
+}

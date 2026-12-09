@@ -250,15 +250,22 @@ async function main() {
     const pdfPath = path.join(countDir, "cards.pdf");
     await printPage.pdf({
       path: pdfPath,
-      format: "A4",
+      width: "200mm",
+      height: "300mm",
       printBackground: true,
       preferCSSPageSize: true,
       margin: { top: "0", right: "0", bottom: "0", left: "0" }
     });
     await printPage.close();
     const pdfBuffer = await fsp.readFile(pdfPath);
-    const pdfPages = Number((pdfBuffer.toString("latin1").match(/\/Type\s*\/Pages[\s\S]{0,400}?\/Count\s+(\d+)/) || [])[1] || 0);
+    const pdfText = pdfBuffer.toString("latin1");
+    const pdfPages = Number((pdfText.match(/\/Type\s*\/Pages[\s\S]{0,400}?\/Count\s+(\d+)/) || [])[1] || 0);
     if (pdfPages !== pageCount) throw new Error(`${count} بطاقة: PDF فيه ${pdfPages} صفحة والمتوقع ${pageCount}`);
+    const mediaBox = pdfText.match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+    const pageWidthPt = Number(mediaBox?.[1] || 0), pageHeightPt = Number(mediaBox?.[2] || 0);
+    const expectedWidthPt = 200 * 72 / 25.4, expectedHeightPt = 300 * 72 / 25.4;
+    if (!mediaBox || Math.abs(pageWidthPt - expectedWidthPt) > 1 || Math.abs(pageHeightPt - expectedHeightPt) > 1)
+      throw new Error(`${count} بطاقة: مقاس PDF الفعلي ${pageWidthPt.toFixed(2)}×${pageHeightPt.toFixed(2)} نقطة، والمتوقع 20×30 سم`);
 
     results.push({ count, pages: pageCount, pdf_pages: pdfPages, cards: cardCount, per_page: perPage, pdf: path.relative(outDir, pdfPath), images });
     console.log(`PASS ${count} بطاقة → ${pageCount} صفحة، ${perPage.join("+")} بطاقة`);
@@ -274,7 +281,7 @@ h1{font-size:22px;margin:0 0 6px}p{color:#c9b9bd;margin:0 0 18px;font-size:14px;
 .page{margin:0 0 14px}.page h3{font-size:12px;color:#c9b9bd;margin:0 0 6px;font-weight:500}
 .page img{display:block;width:100%;height:auto;border-radius:6px;background:#fff}
 </style></head><body>
-<h1>معاينة طباعة بطاقات الطلاب — 10 بطاقات في صفحة A4</h1>
+<h1>معاينة طباعة بطاقات الطلاب — 10 بطاقات في ورقة 20 × 30 سم</h1>
 <p>عينة اختبار محلية فقط، وليست بيانات طلاب حقيقيين. كل عدد له ملف PDF مستقل.</p>
 ${results
   .map(
@@ -288,6 +295,7 @@ ${results
   const summary = {
     generated_at: new Date().toISOString(),
     cards_per_page: CARDS_PER_PAGE,
+    page_size_mm: { width: 200, height: 300 },
     counts: results,
     preview: path.relative(deployDir, path.join(outDir, "index.html"))
   };
