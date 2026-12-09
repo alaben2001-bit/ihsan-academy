@@ -250,7 +250,8 @@ async function main() {
     const pdfPath = path.join(countDir, "cards.pdf");
     await printPage.pdf({
       path: pdfPath,
-      format: "A4",
+      width: "200mm",
+      height: "300mm",
       printBackground: true,
       preferCSSPageSize: true,
       margin: { top: "0", right: "0", bottom: "0", left: "0" }
@@ -274,7 +275,7 @@ h1{font-size:22px;margin:0 0 6px}p{color:#c9b9bd;margin:0 0 18px;font-size:14px;
 .page{margin:0 0 14px}.page h3{font-size:12px;color:#c9b9bd;margin:0 0 6px;font-weight:500}
 .page img{display:block;width:100%;height:auto;border-radius:6px;background:#fff}
 </style></head><body>
-<h1>معاينة طباعة بطاقات الطلاب — 10 بطاقات في صفحة A4</h1>
+<h1>معاينة طباعة بطاقات الطلاب — 10 بطاقات في ورقة 20 × 30 سم</h1>
 <p>عينة اختبار محلية فقط، وليست بيانات طلاب حقيقيين. كل عدد له ملف PDF مستقل.</p>
 ${results
   .map(
@@ -288,6 +289,7 @@ ${results
   const summary = {
     generated_at: new Date().toISOString(),
     cards_per_page: CARDS_PER_PAGE,
+    page_size_mm: { width: 200, height: 300 },
     counts: results,
     preview: path.relative(deployDir, path.join(outDir, "index.html"))
   };
