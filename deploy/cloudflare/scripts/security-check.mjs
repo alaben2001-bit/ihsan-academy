@@ -438,7 +438,7 @@ assert.match(app, /id="settings-notifications-enable"/, "notification permission
 assert.match(app, /id="settings-notifications-test"/, "notification settings must provide a test action");
 assert.match(app, /release-history-section/, "settings must expose the feature and release history");
 assert.match(app, /const retainedActions=\$\("#top-actions"\),retainedHeader=document\.querySelector\("header\.topbar"\)/, "the global action bar must survive page rerenders");
-assert.match(app, /const sortOptions=\[\["points","النتيجة العامة"\]/, "the ranking must support multiple sorting domains");
+assert.match(app, /const sortOptions=\[\["achievement_points","نقاط الإنجاز الفعلية"\],\["points","النتيجة العامة \/100"\]/, "the ranking must support real achievement points and multiple scoring domains");
 assert.match(app, /كل الأفواج/, "the manager must be offered an all-groups ranking option");
 assert.match(backend, /const scopeAll=user\.role==="admin"&&url\.searchParams\.get\("scope"\)==="all"/, "only the general admin may request all-groups ranking");
 assert.match(backend, /group_name:st\.group_name\|\|""/, "overall ranking must include group names");
