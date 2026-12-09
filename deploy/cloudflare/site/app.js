@@ -2297,16 +2297,15 @@ async function cardPage(v){
 }
 
 /* الطباعة المعزولة: نطبع صفحات البطاقات وحدها داخل إطار مستقل، فلا تتدخل
-   قائمة الجوال الثابتة أو هيكل التطبيق في تقسيم صفحات A4. */
+   قائمة الجوال الثابتة أو هيكل التطبيق في تقسيم صفحات 20×30 سم. */
 function buildCardsPrintDoc(mode,sections){
  const links=[...document.querySelectorAll('link[rel="stylesheet"]')].map(link=>'<link rel="stylesheet" href="'+esc(link.getAttribute("href"))+'">').join("");
  const identity=document.documentElement.dataset.identity||"ruby-night";
- const printCss='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}'
+ const printCss='@page{size:200mm 300mm;margin:0}html,body{margin:0;padding:0;background:#fff}'
   +'body[data-print="cards"]>#cards-print-root{display:block}'
-  +'body[data-print="cards"] #cards-print-root .cards-print-page{width:210mm!important;height:296mm!important;min-height:296mm!important;max-height:296mm!important;margin:0!important;padding:10mm!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:#fff!important;break-after:page!important;page-break-after:always!important}'
+  +'body[data-print="cards"] #cards-print-root .cards-print-page{width:200mm!important;height:300mm!important;min-height:300mm!important;max-height:300mm!important;margin:0!important;padding:10mm!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:#fff!important;break-after:page!important;page-break-after:always!important}'
   +'body[data-print="cards"] #cards-print-root .cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}'
-  +'body[data-print="cards"] #cards-print-root .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;gap:.7mm 6mm!important;justify-content:center!important;align-content:start!important;width:190mm!important;height:273mm!important;overflow:visible!important}'
-  +'body[data-print="cards"] #cards-print-root .cards-sheet-grid>.student-card-print-item:last-child:nth-child(odd){grid-column:1/-1!important;justify-self:center!important}'
+  +'body[data-print="cards"] #cards-print-root .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;gap:2.5mm 6mm!important;justify-content:center!important;align-content:start!important;width:180mm!important;height:280mm!important;overflow:visible!important}'
   +'body[data-print="cards"] #cards-print-root .cards-print-page{opacity:1!important;filter:none!important;background:#fff!important;color:#111!important}'
   +'body[data-print="cards"] #cards-print-root .student-card-print-item{display:block!important;width:85.6mm!important;height:54mm!important;break-inside:avoid!important;page-break-inside:avoid!important}'
   +'body[data-print="cards"] #cards-print-root .student-card-print-item .student-pass{width:85.6mm!important;height:54mm!important;min-height:54mm!important;max-width:none!important;aspect-ratio:85.6/54!important;padding:3.2mm!important;gap:1mm!important;border-radius:3mm!important;box-shadow:none!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
@@ -2394,7 +2393,7 @@ async function staffCardsPage(v){
    if(!datasets.length&&loadErrors.length)throw new Error(loadErrors.join(" · "));
    const shownGroups=trialOnly?1:selectedGroups.length;
    const needsReview=datasets.filter(row=>row.error||row.needs_repair).length;
-   const count=$("#cards-count"),pageCount=Math.ceil(datasets.length/CARDS_PER_PAGE);if(count)count.textContent=datasets.length+" بطاقة · "+shownGroups+" فوج · "+pageCount+" صفحات A4 · "+CARDS_PER_PAGE+" بطاقات/صفحة"+(needsReview?" · "+needsReview+" تحتاج مراجعة":"")+(loadErrors.length?" · تعذر تحميل "+loadErrors.length+" فوج":"");
+   const count=$("#cards-count"),pageCount=Math.ceil(datasets.length/CARDS_PER_PAGE);if(count)count.textContent=datasets.length+" بطاقة · "+shownGroups+" فوج · "+pageCount+" صفحات 20 × 30 سم · "+CARDS_PER_PAGE+" بطاقات/صفحة"+(needsReview?" · "+needsReview+" تحتاج مراجعة":"")+(loadErrors.length?" · تعذر تحميل "+loadErrors.length+" فوج":"");
    const pages=[];
    for(let offset=0;offset<datasets.length;offset+=CARDS_PER_PAGE){
     const items=datasets.slice(offset,offset+CARDS_PER_PAGE).map(row=>{
