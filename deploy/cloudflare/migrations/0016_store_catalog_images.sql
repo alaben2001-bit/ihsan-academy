@@ -1,4 +1,4 @@
--- صور كتالوج المتجر المعتمد (8 منتجات): ملعبان مفعّلان + 6 قادمة لاحقاً.
+-- 0016: صور كتالوج المتجر المعتمد (8 منتجات): ملعبان مفعّلان + 6 قادمة لاحقاً.
 -- آمن للتكرار: UPDATE فقط على المعرفات الثابتة، ولا يغيّر الأسعار أو المخزون أو التفعيل.
 UPDATE store_items SET image_url='/store-images/pitch-hasi.jpg', icon='⚽' WHERE id='catalog-l1-001';
 UPDATE store_items SET image_url='/store-images/pitch-liteur.jpg', icon='⚽' WHERE id='catalog-l1-002';
