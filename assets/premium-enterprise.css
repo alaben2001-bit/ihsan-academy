@@ -113,3 +113,8 @@ input,select,textarea{border-radius:8px}
 .knowledge-integrity-note{line-height:1.9;border-style:dashed}
 .knowledge-integrity-note p{margin:6px 0 0}
 @media(max-width:720px){.knowledge-garden-grid{grid-template-columns:minmax(0,1fr)}.knowledge-card{padding:17px}.knowledge-text{font-size:1rem}.knowledge-garden-hero .hero-orbit{display:none}}
+
+
+/* V79 — avoid sticky translucent bars obscuring content on small screens. */
+.top{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#f4f5f6!important}
+@media(max-width:720px){.top{position:relative!important;top:auto!important;z-index:1!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.main{padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}}

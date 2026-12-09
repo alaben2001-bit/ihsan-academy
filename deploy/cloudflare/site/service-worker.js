@@ -1,11 +1,12 @@
-const CACHE = "ihsan-academy-pwa-v192-20261209-03";
-const ASSET_VERSION = "20261209-03";
+const CACHE = "ihsan-academy-pwa-v193-20261209-04";
+const ASSET_VERSION = "20261209-04";
 
 const SHELL = [
   "/",
   "/index.html",
   "/fonts.css?v=" + ASSET_VERSION,
   "/style.css?v=" + ASSET_VERSION,
+  "/academy-editorial.css?v=" + ASSET_VERSION,
   "/app.js?v=" + ASSET_VERSION,
   "/qr.js?v=" + ASSET_VERSION,
   "/startup.js?v=" + ASSET_VERSION,

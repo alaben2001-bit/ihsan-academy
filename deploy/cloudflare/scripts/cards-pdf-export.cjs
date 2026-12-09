@@ -215,6 +215,14 @@ async function main() {
     const perPage = await printPage.evaluate(() =>
       [...document.querySelectorAll(".cards-print-page")].map((p) => p.querySelectorAll(".student-card-print-item").length)
     );
+    const lastRowCentered = await printPage.evaluate(() => [...document.querySelectorAll(".cards-print-page")].map((p) => {
+      const grid = p.querySelector(".cards-sheet-grid");
+      const cards = [...p.querySelectorAll(".student-card-print-item")];
+      if (!grid || !cards.length || cards.length % 2 === 0) return true;
+      const gridBox = grid.getBoundingClientRect(), cardBox = cards[cards.length - 1].getBoundingClientRect();
+      return Math.abs((gridBox.left + gridBox.right) / 2 - (cardBox.left + cardBox.right) / 2) <= 2;
+    }));
+    const pageBackgrounds = await printPage.evaluate(() => [...document.querySelectorAll(".cards-print-page")].map(p => getComputedStyle(p).backgroundColor));
     const pageNumbers = await printPage.locator(".cards-print-page-number").count();
     const controls = await printPage.locator(".student-card-print-actions").count();
     const itemIds = await printPage.evaluate(() =>
@@ -227,6 +235,8 @@ async function main() {
     if (perPage.some((n, i) => (i < perPage.length - 1 ? n !== CARDS_PER_PAGE : n !== count - CARDS_PER_PAGE * i)))
       throw new Error(`${count} بطاقة: توزيع الصفحات غير مكتمل (${perPage.join("+")})`);
     if (perPage.some((n) => n > CARDS_PER_PAGE)) throw new Error(`${count} بطاقة: صفحة تجاوزت ${CARDS_PER_PAGE}`);
+    if (lastRowCentered.some((centered) => !centered)) throw new Error(`${count} بطاقة: البطاقة المنفردة في الصف الأخير ليست في المنتصف`);
+    if (pageBackgrounds.some((color) => color !== "rgb(255, 255, 255)")) throw new Error(`${count} بطاقة: خلفية صفحة الطباعة ليست بيضاء (${pageBackgrounds.join(", ")})`);
     if (pageNumbers || controls) throw new Error(`${count} بطاقة: عناصر تحكم أو ترقيم ظهرت في الطباعة`);
 
     const countDir = path.join(outDir, `count-${String(count).padStart(2, "0")}`);

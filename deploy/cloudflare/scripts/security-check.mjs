@@ -468,7 +468,7 @@ assert.match(app, /id="settings-notifications-enable"/, "notification permission
 assert.match(app, /id="settings-notifications-test"/, "notification settings must provide a test action");
 assert.match(app, /release-history-section/, "settings must expose the feature and release history");
 assert.match(app, /const retainedActions=\$\("#top-actions"\),retainedHeader=document\.querySelector\("header\.topbar"\)/, "the global action bar must survive page rerenders");
-assert.match(app, /const sortOptions=\[\["points","نقاط الإنجاز"\]/, "the ranking must support multiple sorting domains");
+assert.match(app, /const sortOptions=\[\["achievement_points","نقاط الإنجاز الفعلية"\],\["points","النتيجة العامة \/100"\]/, "the ranking must support multiple sorting domains");
 assert.match(app, /كل الأفواج/, "the manager must be offered an all-groups ranking option");
 assert.match(backend, /const scopeAll=user\.role==="admin"&&url\.searchParams\.get\("scope"\)==="all"/, "only the general admin may request all-groups ranking");
 assert.match(backend, /group_name:st\.group_name\|\|""/, "overall ranking must include group names");
@@ -677,8 +677,8 @@ assert.match(app, /store-reco-card--locked/, "locked rewards must retain visual 
 assert.match(app, /safeUrl=\/\^\(https:/, "external reward imagery must use HTTPS");
 assert.doesNotMatch(app, /promote-level|sheikh-level|\/students\/level/, "level progression must stay deferred until the academy approves a levels system");
 assert.match(app, /نموذج تجريبي قيد المراجعة · غير معتمد نهائيًا/, "Quran plan preview must be clearly marked experimental");
-assert.match(app, /منهج الثمانية أشهر · معتمد/, "the eight-month Quran path must be presented as the adopted curriculum");
-assert.match(app, /منهج الثمانية أشهر المعتمد/, "printed Quran schedules must identify the adopted eight-month curriculum");
+assert.match(app, /منهج الثمانية أشهر/, "the eight-month Quran path must be presented as the declared curriculum");
+assert.match(app, /منهج الثمانية أشهر المعلن/, "printed Quran schedules must identify the declared eight-month curriculum");
 assert.match(app, /status:"تجريبية"/, "development history must not claim the Quran plans are approved");
 assert.match(app, /سلسلة المواظبة والأوسمة/, "existing achievement badges and streaks must remain available");
 

@@ -819,7 +819,7 @@ function navMarkup(excluded){
     const deferred=isIhsanDeferredSection(x[0]),isActive=S.tab===x[0];
     return '<button type="button" class="nav-btn '+(isActive?"active ":"")+(deferred?"is-in-production":"")+'" data-tab="'+esc(x[0])+'" '+(isActive?'aria-current="page" ':"")+(deferred?'disabled aria-disabled="true" title="قيد الإنتاج"':"")+'><span class="nav-icon-wrap" aria-hidden="true">'+navIcon(x[0])+'</span><span class="nav-label">'+esc(x[1])+(deferred?'<small class="nav-status">قيد الإنتاج</small>':"")+'</span><span class="nav-chevron" aria-hidden="true">‹</span></button>';
    }).join("")+'</div>':"";
- }).join("");
+ }).join("") + '<div class="nav-section nav-store-external"><div class="nav-section-title">متجر المكافآت</div><a class="nav-btn nav-external-store" href="https://a-ihsan-store.pages.dev/" target="_blank" rel="noopener noreferrer"><span class="nav-icon-wrap" aria-hidden="true">↗</span><span class="nav-label">المتجر الاحترافي<small>الكتالوج الكامل والطلبات</small></span><span class="nav-chevron" aria-hidden="true">↗</span></a></div>';
 }
 
 async function ihsanPrayerDialog({title,text,source="",icon="✦",primary="متابعة",secondary="لاحقًا",onPrimary=()=>{},onSecondary=()=>{}}){
@@ -1322,18 +1322,15 @@ function setStoreGoalId(id){try{if(id)localStorage.setItem("ihsan_store_goal",St
 function storeMode(){try{return localStorage.getItem("ihsan_store_mode")==="kids"?"kids":"pro"}catch{return "pro"}}
 function setStoreMode(m){try{localStorage.setItem("ihsan_store_mode",m==="kids"?"kids":"pro")}catch{}}
 function storeCategoryOf(item){
- const name=String(item?.name||"");
- const hay=name+" "+String(item?.description||"");
- if(/مصحف|قرآن|جزء|تفسير|سورة/.test(hay)) return {id:"quran",name:"القرآن والكتب",icon:"📖"};
- if(/طقم|لبس رياضي|حذاء|قميص|بنطال/.test(hay)) return {id:"apparel",name:"ملابس وأحذية",icon:"👕"};
- if(/ملعب|كرة قدم/.test(hay)) return {id:"sport",name:"ملاعب ورياضة",icon:"⚽"};
- if(/سكوتر|دراجة|مركبة/.test(hay)) return {id:"transport",name:"تنقل ومركبات",icon:"🛴"};
- if(/بلايستيشن|PlayStation|وحدة تحكم|بطاقة ألعاب|ألعاب/.test(hay)) return {id:"games",name:"ألعاب وترفيه",icon:"🎮"};
- if(/سماع|سماعة|إلكترون|شاحن|جهاز|ساعة/.test(hay)) return {id:"tech",name:"إلكترونيات",icon:"🎧"};
- if(/قسيم|قسيمة|كوبون|هدية/.test(hay)) return {id:"gift",name:"قسائم وهدايا",icon:"🎫"};
- if(/حقيبة|قلم|دفتر|مكتبي|أدوات/.test(hay)) return {id:"tools",name:"مستلزمات",icon:"🎒"};
+ const hay=String(item?.name||"")+" "+String(item?.description||"");
+ // تصنيفات المتجر تحفظ التقسيم المعتمد في ملف واجهة المتجر الأصلي.
+ if(/مصحف|قرآن|جزء|تفسير|سورة|تجويد/.test(hay)) return {id:"quran",name:"مصحف وعلومه",icon:"📖"};
+ if(/إلكترون|الكترون|سماعة|سماع|شاحن|جهاز|ساعة|مصباح|إضاءة/.test(hay)) return {id:"electronics",name:"إلكترونيات وإكسسوارات",icon:"🎧"};
+ if(/رياضة|كرة|رياضي|ترفيه|نادي/.test(hay)) return {id:"sports",name:"رياضة وترفيه",icon:"🏆"};
+ if(/قرطاسية|دفتر|قلم|كتاب|كتب|مكتبة|مستلزمات الدراسة/.test(hay)) return {id:"stationery",name:"قرطاسية وكتب",icon:"📓"};
+ if(/رحلة|قسيم|بطاقة|كوبون|تذكرة|مقاعد/.test(hay)) return {id:"trips",name:"رحلات وقسائم",icon:"🎟️"};
  const icon=String(item?.icon||"🎁").trim()||"🎁";
- return {id:"cat-"+icon,name:"مكافآت",icon};
+ return {id:"other",name:"مكافآت أخرى",icon};
 }
 function storeKidsMarkup(items,summary,redemptions,balance){
  const live=items.filter(i=>Number(i.active)!==0);
@@ -2410,9 +2407,11 @@ function buildCardsPrintDoc(mode,sections){
  const identity=document.documentElement.dataset.identity||"emerald-night";
  const printCss='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}'
   +'body[data-print="cards"]>#cards-print-root{display:block}'
-  +'body[data-print="cards"] #cards-print-root .cards-print-page{width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;margin:0!important;padding:10mm!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:#fff!important;break-after:page!important;page-break-after:always!important}'
+  +'body[data-print="cards"] #cards-print-root .cards-print-page{width:210mm!important;height:296mm!important;min-height:296mm!important;max-height:296mm!important;margin:0!important;padding:10mm!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:#fff!important;break-after:page!important;page-break-after:always!important}'
   +'body[data-print="cards"] #cards-print-root .cards-print-page:last-child{break-after:auto!important;page-break-after:auto!important}'
   +'body[data-print="cards"] #cards-print-root .cards-sheet-grid{display:grid!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(4,54mm)!important;grid-auto-rows:54mm!important;gap:5mm 6mm!important;justify-content:center!important;align-content:start!important;width:190mm!important;height:231mm!important;overflow:visible!important}'
+  +'body[data-print="cards"] #cards-print-root .cards-sheet-grid>.student-card-print-item:last-child:nth-child(odd){grid-column:1/-1!important;justify-self:center!important}'
+  +'body[data-print="cards"] #cards-print-root .cards-print-page{opacity:1!important;filter:none!important;background:#fff!important;color:#111!important}'
   +'body[data-print="cards"] #cards-print-root .student-card-print-item{display:block!important;width:85.6mm!important;height:54mm!important;break-inside:avoid!important;page-break-inside:avoid!important}'
   +'body[data-print="cards"] #cards-print-root .student-card-print-item .student-pass{width:85.6mm!important;height:54mm!important;min-height:54mm!important;max-width:none!important;aspect-ratio:85.6/54!important;padding:3.2mm!important;gap:1mm!important;border-radius:3mm!important;box-shadow:none!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
   +'body[data-print="cards"] #cards-print-root .cards-print-page-number{display:none!important}'
@@ -2544,10 +2543,10 @@ function quranEightMonthMarkup(pathData){
  const plans=pathData?.thabit_plans||{};
  const cats=pathData?.categories||{};
  const ward=pathData?.ward_options||{};
- const planCards=Object.entries(plans).map(([id,p])=>'<article class="quran-eight-plan"><span class="quran-eight-num">'+esc(String(p.thumns))+'</span><strong>'+esc(p.label||id)+'</strong><small>مقدار تجريبي قابل للمراجعة · خمسة أيام عمل مع يوم استراحة</small></article>').join("");
+ const planCards=Object.entries(plans).map(([id,p])=>'<article class="quran-eight-plan"><span class="quran-eight-num">'+esc(String(p.thumns))+'</span><strong>'+esc(p.label||id)+'</strong><small>مقدار معلن للمراجعة · خمسة أيام عمل مع يوم استراحة</small></article>').join("");
  const catRows=Object.entries(cats).map(([id,c])=>'<tr><th>'+esc(c.label||id)+'</th><td>'+esc(c.thabitLabel||"")+' يوميًا</td><td>'+Number(c.workDays||5)+' أيام أسبوعيًا</td></tr>').join("");
  const wardChips=Object.entries(ward).map(([id,label])=>'<span class="world-chip"><b>الورد</b> '+esc(label)+'</span>').join("");
- return '<section class="card quran-plans-eight"><div class="section-head"><div><span class="eyebrow">منهج الثمانية أشهر · معتمد</span><h3>الحفظ والتثبيت والورد</h3><p>مقادير المنهج المعتمد: حفظ بأثمان أسبوعية (4 أو 8 أو 12)، وتثبيت إجباري بحسب فئة المحفوظ، وورد يومي 1 أو 2 أو 4 أحزاب أو ورد فمي بشوق. لا تتغير خطة الطالب تلقائيًا؛ يختارها ويراجعها الشيخ.</p></div></div>'
+ return '<section class="card quran-plans-eight"><div class="section-head"><div><span class="eyebrow">منهج الثمانية أشهر</span><h3>الحفظ والتثبيت والورد</h3><p>مقادير المنهج المعلنة: حفظ بأثمان أسبوعية (4 أو 8 أو 12)، وتثبيت إجباري بحسب فئة المحفوظ، وورد يومي 1 أو 2 أو 4 أحزاب أو ورد فمي بشوق. لا تتغير خطة الطالب تلقائيًا؛ يختارها ويراجعها الشيخ.</p></div></div>'
   +'<div class="quran-eight-grid">'+planCards+'</div>'
   +'<h4>التثبيت بحسب مقدار المحفوظ</h4><div class="table-wrap"><table><thead><tr><th>مقدار المحفوظ</th><th>التثبيت اليومي</th><th>أيام العمل</th></tr></thead><tbody>'+catRows+'</tbody></table></div>'
   +'<h4>الورد اليومي (مستقل عن الحفظ والتثبيت)</h4><div class="quran-path-chips">'+wardChips+'</div><p class="muted small">الورد قراءة يومية مستقلة لا تُغني عن الحفظ الجديد ولا عن التثبيت، ولا يُحسب إنجازه بدلًا عنهما. تُسجّل الثلاثة مفصولة في حسابك، ولا تُخلط نقاطها بعضها ببعض.</p></section>';
@@ -2556,10 +2555,11 @@ function quranEightMonthMarkup(pathData){
 // ---- رحلتي القرآنية: عرض منظم للتقدم فوق النموذج المعتمد (a/b/c · ورد 1/2/4 · استدراك اختياري) ----
 const QURAN_POSITION_UNAVAILABLE="الموضع غير متوفر في الجدول المعتمد";
 const QURAN_OWNER_DECISIONS=[
-  {id:"thabit-final",title:"معيار التثبيت النهائي",detail:"المقادير الحالية (ثمن/ربع/ثلاثة أثمان/نصف حزب) وعدد التكرارات مرجع عمل في الواجهة، ولم يُعتمد معيار نهائي."},
-  {id:"written-test",title:"صيغة الاختبار الكتابي",detail:"لا توجد صيغة معتمدة للاختبار الكتابي؛ لا تعرض الواجهة اختبارًا كتابيًا ولا درجة له."},
-  {id:"friday-recitation",title:"منهج تسميع الجمعة",detail:"لم يُحدد منهج تسميع الجمعة؛ لا يُنشئ النظام تكليف جمعة تلقائيًا."},
-  {id:"monthly-ward-test",title:"مساحة اختبار الورد الشهري",detail:"لا توجد مساحة معتمدة لاختبار الورد الشهري؛ الورد يُسجَّل قراءةً يومية مستقلة."}
+  {id:"thabit-final",title:"معيار التثبيت النهائي",detail:"مقادير التثبيت (ثمن/ربع/ثلاثة أثمان/نصف حزب) والتكرارات (15) مرجع عمل في الواجهة، ولم يُعتمد معيار نهائي للإتقان."},
+  {id:"hifz-weekly-choice",title:"ربط اختيار 4/8/12 ثمناً بالخطة المحفوظة",detail:"تُعرض خيارات 4/8/12 في منهج الثمانية أشهر، لكن خطة الطالب المحفوظة ما زالت plan_a/plan_b/plan_c؛ لا تُغيَّر تلقائيًا بلا اعتماد."},
+  {id:"ward-range",title:"توسيع الورد اليومي إلى 1–10 أحزاب",detail:"المسجَّل حاليًا 1 أو 2 أو 4 أحزاب أو ورد فمي بشوق؛ توسيع المدى يحتاج اعتماد الجدول قبل تغيير التخزين."},
+  {id:"linking-task",title:"الربط التراكمي كمهمة مستقلة",detail:"يُعرض نطاق الربط من أول محفوظك إلى موضعك الحالي، لكن لا يوجد بعد سجل مستقل للربط ولا اعتماد له."},
+  {id:"friday-recitation",title:"منهج تسميع الجمعة",detail:"لم يُحدد منهج تسميع الجمعة بعد؛ لا يُنشئ النظام تكليف جمعة تلقائيًا."}
 ];
 function quranKhatmaDays(wardAhzab){
   const ward=Number(wardAhzab);
@@ -2715,7 +2715,7 @@ function quranJourneyMonthlyTable(monthHistory){
   return '<div class="table-wrap"><table class="quran-journey-table"><thead><tr><th>الشهر</th><th>الحفظ الجديد</th><th>التثبيت</th><th>الورد</th><th>بانتظار الاعتماد</th><th>الموضع</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 function quranJourneyDecisionsMarkup(){
-  return '<section class="quran-journey-decisions" aria-labelledby="quran-owner-decisions"><h3 id="quran-owner-decisions">قرارات مطلوبة من المالك</h3><p class="muted small">معايير لم تُعتمد بعد؛ لا تعرضها الواجهة كمعيار نهائي ولا تُنشئ تكليفًا عليها.</p>'
+  return '<section class="quran-journey-decisions" aria-labelledby="quran-owner-decisions"><h3 id="quran-owner-decisions">ملاحظات المنهج المفتوحة</h3><p class="muted small">بنود تنتظر اعتماد الشيخ؛ لا تعرضها الواجهة كمعيار نهائي ولا تُنشئ تكليفًا عليها.</p>'
     +'<div class="quran-journey-decision-list">'+QURAN_OWNER_DECISIONS.map(item=>'<article class="quran-journey-decision"><div><strong>'+esc(item.title)+'</strong><p>'+esc(item.detail)+'</p></div><span class="pill is-warn">معلّق</span></article>').join("")+'</div></section>';
 }
 function quranPhCardStyles(){
@@ -2813,7 +2813,7 @@ function quranSchedulePrintSheet(info,summary,monthLogs,monthStr,name,extras={})
   const calRows=[];
   for(let i=0;i<calCells.length;i+=7)calRows.push('<tr>'+calCells.slice(i,i+7).join("")+'</tr>');
   win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>رحلتي القرآنية — '+esc(name||"")+'</title><style>'+quranPhCardStyles()+'</style></head><body>'
-    +'<div class="page"><h1>أكاديمية الإحسان — رحلتي القرآنية</h1><p class="meta">الطالب: <strong>'+esc(name||"")+'</strong> · التاريخ: '+esc(todayStr)+'</p><p class="meta"><strong>تنبيه:</strong> العرض مبني على منهج الثمانية أشهر المعتمد (خطط الحفظ الأسبوعية بالأثمان · فئات المحفوظ · ورد 1/2/4 أو فمي بشوق · اختبارات شهرية وبوابة صعود).</p>'
+    +'<div class="page"><h1>أكاديمية الإحسان — رحلتي القرآنية</h1><p class="meta">الطالب: <strong>'+esc(name||"")+'</strong> · التاريخ: '+esc(todayStr)+'</p><p class="meta"><strong>تنبيه:</strong> العرض مبني على منهج الثمانية أشهر المعلن (خطط الحفظ الأسبوعية بالأثمان · فئات المحفوظ · ورد 1/2/4 أو فمي بشوق · اختبارات شهرية وبوابة صعود).</p>'
     +'<h2>هويتي وخطتي</h2><table><tbody>'
     +'<tr><th>الخطة</th><td>'+esc(infoSafe.hifz_plan_label||"—")+'</td></tr>'
     +'<tr><th>فئة المحفوظ</th><td>'+esc(infoSafe.hifz_category_label||"—")+'</td></tr>'
@@ -4041,16 +4041,21 @@ function quranDailyMarkup(pathData,todayData,summary,stations){
   const pathInfo=pathData.path||{},logs=todayData?.logs||{};
   const blocked=Boolean(todayData?.blocked);
   const rest=todayData?.is_rest_day;
-  const header='<section class="card quran-path-hero"><div class="section-head"><div><span class="eyebrow">فئة '+esc(pathInfo.hifz_category_label||"")+'</span><h3>'+esc(pathInfo.hifz_plan_label||"خطتك")+'</h3><p>'+esc(QURAN_CAT_UI[pathInfo.hifz_category]?.hint||"")+'</p></div><span class="quran-streak">🔥 '+Number(todayData?.streak||0)+'</span></div><div class="quran-path-chips"><span class="world-chip"><b>حفظ</b> '+esc(pathInfo.hifz_amount||"—")+' '+esc(pathInfo.hifz_unit||"")+'</span><span class="world-chip"><b>تثبيت</b> '+esc(pathInfo.thabit_label||"")+'</span><span class="world-chip"><b>ورد</b> '+esc(pathInfo.ward_label||"")+'</span>'+(pathInfo.rest_day!==null&&pathInfo.rest_day!==undefined?'<span class="world-chip"><b>استدراك</b> '+esc(QURAN_WEEKDAYS[Number(pathInfo.rest_day)]||"")+'</span>':"")+'</div>'+(rest?'<div class="notice">اليوم يوم استدراك وراحة؛ إن شئت راجع ما فاتك دون إضافة مقدار جديد.</div>':"")+(blocked?'<div class="notice error">لديك مقدار أساسي غير منجز. أكمل الاستدراك واعتمده قبل تسجيل حفظ جديد.</div>':"")+'</section>';
+  const wardDays=pathInfo.ward_type==="fami_bishawq"?7:quranKhatmaDays(pathInfo.ward_ahzab);
+  const header='<section class="card quran-path-hero"><div class="section-head"><div><span class="eyebrow">فئة '+esc(pathInfo.hifz_category_label||"")+'</span><h3>'+esc(pathInfo.hifz_plan_label||"خطتك")+'</h3><p>'+esc(QURAN_CAT_UI[pathInfo.hifz_category]?.hint||"")+'</p></div><span class="quran-streak">🔥 '+Number(todayData?.streak||0)+'</span></div><div class="quran-path-chips"><span class="world-chip"><b>حفظ</b> '+esc(pathInfo.hifz_amount||"—")+' '+esc(pathInfo.hifz_unit||"")+'</span><span class="world-chip"><b>تثبيت</b> '+esc(pathInfo.thabit_label||"")+'</span><span class="world-chip"><b>ورد</b> '+esc(pathInfo.ward_label||"")+'</span>'+(wardDays?'<span class="world-chip"><b>ختمة</b> '+Number(wardDays)+' يومًا</span>':"")+(pathInfo.rest_day!==null&&pathInfo.rest_day!==undefined?'<span class="world-chip"><b>استدراك</b> '+esc(QURAN_WEEKDAYS[Number(pathInfo.rest_day)]||"")+'</span>':"")+'</div>'+(rest?'<div class="notice">اليوم يوم استدراك وراحة؛ إن شئت راجع ما فاتك دون إضافة مقدار جديد.</div>':"")+(blocked?'<div class="notice error">لديك مقدار أساسي غير منجز. أكمل الاستدراك واعتمده قبل تسجيل حفظ جديد.</div>':"")+'</section>';
   // الاستدراك المفتوح يمنع الحفظ الجديد في الخادم؛ نعرض المسار بدل نموذج سيفشل.
   const blockingMakeup=(todayData?.makeups||[]).find(row=>Number(row.blocks_new)===1)||null;
   const cards=quranLogCard("hifz",pathInfo,logs.hifz,{blocked,makeup:blockingMakeup})+quranLogCard("thabit",pathInfo,logs.thabit)+quranLogCard("ward",pathInfo,logs.ward);
   const pos=todayData?.position||null,gate=todayData?.monthly_gate||null;
+  const linkStart=pos?Math.max(1,Number(pos.hifz_start_thamn||1)):0;
+  const linkLast=pos?(pos.hifz_completed?480:Math.max(0,(Number(pos.hifz_next_thamn)||linkStart)-1)):0;
+  const linkLabel=!pos?"":linkLast<linkStart?"لم يبدأ نطاق الربط بعد":"الثمن "+linkStart+" إلى الثمن "+linkLast;
   const positionCard=pos?'<section class="card quran-position-card"><div class="section-head"><div><span class="eyebrow">مهمة اليوم الدقيقة</span><h3>موضعك اليوم من سجلاتك المعتمدة</h3><p class="muted small">يُحسب الموضع من أول ثمن في خطتك ('+esc(pos.hifz_start_thamn||1)+') زائد ما اعتمده الشيخ من حفظك حتى أمس.</p></div></div>'
     +(gate?.blocked?'<div class="notice error"><strong>بوابة الاختبار الشهري مغلقة.</strong> لم تنجح في اختبار الحفظ لشهر '+esc(gate.month||"")+' ('+Number(gate.grade_percent||0)+'%). لا حفظ جديد حتى تعيد الاختبار وتنجح، وأكمل استدراكك الإجباري أولًا.</div><button class="btn secondary" type="button" data-quran-tab="stations">الذهاب إلى الاستدراك والاختبارات</button>':"")
     +'<div class="list">'
     +'<div class="list-row"><div><strong>الحفظ الجديد اليوم</strong><small>'+esc(pos.hifz_label||"—")+(pos.hifz_partial?' · جزء من هذا الثمن بمقدار خطتك اليومي':"")+'</small></div><span class="pill">'+(logs.hifz?"مُسجَّل اليوم":"اليوم")+'</span></div>'
     +'<div class="list-row"><div><strong>التثبيت اليوم</strong><small>'+esc(pos.thabit_segment_label||"—")+' · بالتكرار والربط بما سبقه</small></div><span class="pill">'+(logs.thabit?"مُسجَّل اليوم":"اليوم")+'</span></div>'
+    +'<div class="list-row"><div><strong>الربط التراكمي</strong><small>'+esc(linkLabel||"—")+' · من أول محفوظك إلى موضعك الحالي، مستقل عن مقدار التثبيت اليومي</small></div><span class="pill">نطاق تراكمي</span></div>'
     +(pos.ward_fami?'<div class="list-row"><div><strong>ورد فمي بشوق — اليوم '+Number(pos.ward_fami.day_index||0)+' من 7</strong><small>'+esc(pos.ward_fami.label||"")+'</small></div><span class="pill">'+(logs.ward?"مُسجَّل اليوم":"اليوم")+'</span></div>':"")
     +'</div></section>':"";
   return header+positionCard+'<div class="quran-daily-grid">'+cards+'</div>'+quranJourneyMarkup(summary,pathInfo,stations)+'<details class="quran-plan-edit"><summary class="btn secondary">تعديل خطة المسار</summary>'+quranEnrollMarkup(pathInfo)+'</details>';
@@ -4376,7 +4381,7 @@ async function effortPage(v){
   await scanPage(host.querySelector("#auto-scan"));
   return effortAutomaticPage(host.querySelector("#auto-records"),groups);
  }
- host.innerHTML='<div class="effort-mode-switch" role="group" aria-label="طريقة المتابعة اليدوية"><button type="button" class="effort-mode-option '+(mode==="individual"?"active":"")+'" data-effort-mode="individual"><strong>فردية</strong><small>ابحث عن طالب ثم أضف مهمته</small></button><button type="button" class="effort-mode-option '+(mode==="group"?"active":"")+'" data-effort-mode="group"><strong>جماعية</strong><small>سجّل مهام الفوج في يوم واحد</small></button></div><div id="effort-mode-content"></div>';
+ host.innerHTML='<div class="effort-mode-switch" role="group" aria-label="طريقة المتابعة اليدوية"><button type="button" class="effort-mode-option '+(mode==="individual"?"active":"")+'" data-effort-mode="individual"><strong>ط1 · فردية</strong><small>ابحث عن طالب ثم أضف مهمته</small></button><button type="button" class="effort-mode-option '+(mode==="group"?"active":"")+'" data-effort-mode="group"><strong>ط2 · جماعية</strong><small>سجّل مهام الفوج في يوم واحد</small></button></div><div id="effort-mode-content"></div>';
  v.querySelectorAll("[data-effort-mode]").forEach(button=>button.onclick=()=>{safeStore.setSession("ihsan_effort_mode",button.dataset.effortMode);effortPage(v)});
  const modeHost=v.querySelector("#effort-mode-content");
  if(mode==="individual")return effortIndividualPage(modeHost,groups);
@@ -4756,7 +4761,7 @@ async function leaderboardPage(v){
  let groupId=isStudent?(S.user.group_id||((S.groups[0]||{}).id||"")):(safeStore.getSession("ihsan_leaderboard_group")||((S.groups[0]||{}).id||""));
  const savedScope=safeStore.getSession("ihsan_leaderboard_scope")||"group";
  const selectedScope=isAdmin&&savedScope==="all"?"__all__":groupId;
- const sortOptions=[["points","نقاط الإنجاز"],["attendance_rate","المواظبة والحضور"],["quran_rate","الحفظ والمراجعة"],["quiz_rate","إتقان الاختبارات"],["challenge_rate","التحديات"]];
+ const sortOptions=[["achievement_points","نقاط الإنجاز الفعلية"],["points","النتيجة العامة /100"],["attendance_rate","المواظبة والحضور"],["quran_rate","الحفظ والمراجعة"],["quiz_rate","إتقان الاختبارات"],["challenge_rate","التحديات"]];
  const savedSort=safeStore.getSession("ihsan_leaderboard_sort")||"points";
  const domainOptions=sortOptions.map(x=>'<option value="'+x[0]+'" '+(savedSort===x[0]?"selected":"")+'>'+x[1]+'</option>').join("");
  const scopeOptions=(isAdmin?'<option value="__all__" '+(selectedScope==="__all__"?"selected":"")+' >كل الأفواج</option>':"")+S.groups.map(g=>'<option value="'+esc(g.id)+'" '+(selectedScope===g.id?"selected":"")+'>'+esc(g.name)+'</option>').join("");
@@ -4781,7 +4786,7 @@ async function leaderboardPage(v){
    if(!rows.length){host.innerHTML='<div class="card empty">لا توجد بيانات كافية للترتيب بعد. يبدأ الترتيب مع تسجيل الحضور والحفظ والمراجعة والاختبارات.</div>';return}
    const sorted=rows.slice().sort((a,b)=>Number(b[sortKey]||0)-Number(a[sortKey]||0)||Number(b.points||0)-Number(a.points||0)||compareStudentNames(a.name,b.name));
    const percent=value=>Number(value||0).toLocaleString("ar-DZ")+"٪";
-   host.innerHTML='<section class="card leaderboard-results"><div class="notice">الترتيب للتحفيز فقط، ولا يستبدل تقييم المعلم لجودة الحفظ والتجويد والفهم.</div><div class="table-wrap"><table><thead><tr><th>الترتيب</th><th>الطالب</th>'+(all?'<th>الفوج</th>':"")+'<th>نقاط الإنجاز</th><th>المواظبة</th><th>القرآن</th><th>الاختبارات</th><th>التحديات</th></tr></thead><tbody>'+sorted.map((r,i)=>'<tr '+(r.is_self?'class="leaderboard-self"':"")+'><td>'+(i+1)+'</td><td>'+esc(r.name)+(r.is_self?' <span class="pill">أنت</span>':"")+'</td>'+(all?'<td>'+esc(r.group_name||"بلا فوج")+'</td>':"")+'<td><strong>'+Number(r.points||0)+'</strong></td><td>'+percent(r.attendance_rate)+'</td><td>'+percent(r.quran_rate)+'</td><td>'+percent(r.quiz_rate)+'</td><td>'+percent(r.challenge_rate)+'</td></tr>').join("")+'</tbody></table></div></section>';
+   host.innerHTML='<section class="card leaderboard-results"><div class="notice">الترتيب للتحفيز فقط، ولا يستبدل تقييم المعلم لجودة الحفظ والتجويد والفهم.</div><div class="table-wrap"><table><thead><tr><th>الترتيب</th><th>الطالب</th>'+(all?'<th>الفوج</th>':"")+'<th>نقاط الإنجاز</th><th>النتيجة /100</th><th>المواظبة</th><th>القرآن</th><th>الاختبارات</th><th>التحديات</th></tr></thead><tbody>'+sorted.map((r,i)=>'<tr '+(r.is_self?'class="leaderboard-self"':"")+'><td>'+(i+1)+'</td><td>'+esc(r.name)+(r.is_self?' <span class="pill">أنت</span>':"")+'</td>'+(all?'<td>'+esc(r.group_name||"بلا فوج")+'</td>':"")+'<td><strong>'+Number(r.achievement_points||0).toLocaleString("ar-DZ")+'</strong></td><td><strong>'+Number(r.points||0)+'</strong></td><td>'+percent(r.attendance_rate)+'</td><td>'+percent(r.quran_rate)+'</td><td>'+percent(r.quiz_rate)+'</td><td>'+percent(r.challenge_rate)+'</td></tr>').join("")+'</tbody></table></div></section>';
   }catch(e){host.innerHTML='<div class="notice error">'+esc(e.message)+'</div>'}
  };
  $("#leaderboard-refresh")?.addEventListener("click",render);

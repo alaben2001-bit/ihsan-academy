@@ -1,5 +1,6 @@
 name: Cloudflare free migration checks
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main, migration/cloudflare-student-platform]
     paths:
@@ -7,6 +8,7 @@ on:
       - "assets/**"
       - "index.html"
       - "manifest.json"
+      - ".github/workflows/cloudflare-free-check.yml"
   push:
     branches: ["migration/cloudflare-student-platform"]
     paths:
@@ -31,6 +33,38 @@ jobs:
       - run: npm run check
       - run: npm run prepare:assets
       - run: npx wrangler deploy --dry-run
+
+
+  cards_pdf:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: deploy/cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: deploy/cloudflare/package.json
+      - name: Install academy dependencies
+        run: npm install
+      - name: Install Playwright for real PDF rendering
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Prepare academy assets
+        run: npm run prepare:assets
+      - name: Render and validate card PDFs at boundary counts
+        run: node scripts/cards-pdf-export.cjs --counts 1,5,8,9,10,16,17 --out artifacts/cards-preview
+      - name: Upload PDF and visual previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ihsan-cards-pdf-preview
+          path: deploy/cloudflare/artifacts/cards-preview
+          if-no-files-found: warn
+          retention-days: 7
 
   integration:
     runs-on: ubuntu-latest

@@ -2786,6 +2786,21 @@ export default {
       await log(env,scanner.id,"student_card_scan_"+kind,{card_id:card.id,student_id:student.id});
       return json({ok:true,kind,student:{id:student.id,name:student.name,group_id:student.group_id,group_name:student.group_name||""},totals,attendance,attendance_awards:attendanceAwards,requires_quality:resolvedKind==="add_points"&&task==="hifz",next:resolvedKind==="add_points"?"points":"profile"});
     }
+    // كتالوج عام محدود للموقع المستقل: لا يعيد أرصدة أو طلبات أو بيانات طلاب.
+    // الصرف الفعلي يظل داخل جلسة الطالب على نطاق الأكاديمية.
+    if(path==="/api/public/store/items"&&method==="GET"){
+      const origin=request.headers.get("origin")||"";
+      const allowedOrigin=origin==="https://a-ihsan-store.pages.dev"||origin==="https://a-ihsan.pages.dev";
+      const headers={"cache-control":"public, max-age=60","access-control-allow-origin":allowedOrigin?origin:"https://a-ihsan-store.pages.dev","vary":"Origin"};
+      try{
+        await ensureLearningSchema(env);
+        const rows=await env.DB.prepare("SELECT id,name,description,icon,image_url,cost,stock,sort_order FROM store_items WHERE active=1 ORDER BY sort_order,cost,name").all();
+        return json({items:rows.results||[]},200,headers);
+      }catch(error){
+        console.error("Public store catalog unavailable",String(error?.message||error));
+        return json({error:"catalog_unavailable"},503,headers);
+      }
+    }
     const user=await currentUser(request,env); if(!user)return fail(401,"يرجى تسجيل الدخول");
     if (!bearerSessionToken(request) && cookieSessionToken(request) && ["POST","PUT","PATCH","DELETE"].includes(method) && !csrfIsValid(request)) return fail(403,"تعذّر التحقق من حماية الطلب. حدّث الصفحة ثم أعد المحاولة.");
     if(user.must_change_password && !["/api/me","/api/me/password","/api/logout"].includes(path))return fail(403,"يجب تغيير كلمة المرور المؤقتة قبل متابعة استخدام الأكاديمية.");
@@ -5553,12 +5568,6 @@ export default {
       if(period==="weekly"){const [y,m,d]=today.split("-").map(Number);const weekday=new Date(Date.UTC(y,m-1,d)).getUTCDay();fromDate=addCalendarDays(today,-((weekday+6)%7));}
       else if(period==="monthly"){fromDate=today.slice(0,7)+"-01";}
       else if(period==="yearly"){fromDate=today.slice(0,4)+"-01-01";}
-      const achievementPointsByStudent=new Map();
-      if(roster.length){
-        const marks=roster.map(()=>"?").join(",");
-        const pointRows=await env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS score FROM point_events WHERE kind='achievement' AND reversed_at IS NULL AND event_type<>'store_redemption' AND awarded_date>=? AND awarded_date<=? AND student_id IN ("+marks+") GROUP BY student_id").bind(fromDate,toDate,...roster.map(s=>s.id)).all();
-        for(const row of pointRows.results||[])achievementPointsByStudent.set(row.student_id,Number(row.score||0));
-      }
       const parseStored=rows=>(rows.results||[]).flatMap(row=>{try{return [JSON.parse(row.payload_json)]}catch{return []}});
       const [attendanceResult,quranResult,testResult,claimResult,quranDailyRows]=await Promise.all([
         env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection='attendance'"+(scopeAll?"":" AND group_id=?")).bind(...(scopeAll?[]:[groupId])).all(),
@@ -5571,6 +5580,16 @@ export default {
       const activeDays=new Set(attendanceRows.map(a=>String(a.date||"")).filter(Boolean)).size||1;
       const bestTests=new Map();
       for(const attempt of testRows){const key=String(attempt.student_id)+":"+String(attempt.test_id),ratio=Number(attempt.total)>0?Number(attempt.score)/Number(attempt.total):0;if(!bestTests.has(key)||ratio>bestTests.get(key))bestTests.set(key,ratio);}
+      const studentMarks=roster.map(()=>"?").join(",");
+      let achievementPointsByStudent=new Map();
+      if(roster.length){
+        let cutover=null;
+        try{cutover=await env.DB.prepare("SELECT active FROM point_balance_cutovers WHERE id=1").first()}catch{}
+        const pointRows=Number(cutover?.active)===1
+          ?await env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS achievement_points FROM (SELECT student_id,event_key,MAX(points) AS points FROM point_events WHERE student_id IN ("+studentMarks+") AND kind='achievement' AND reversed_at IS NULL GROUP BY student_id,event_key) GROUP BY student_id").bind(...roster.map(st=>st.id)).all()
+          :await env.DB.prepare("SELECT student_id,COALESCE(SUM(MAX(COALESCE(achievement_points,-100000),COALESCE(store_points,-100000))),0) AS achievement_points FROM (SELECT student_id,event_key,MAX(CASE WHEN kind='achievement' THEN points END) AS achievement_points,MAX(CASE WHEN kind='store' AND event_type<>'store_redemption' THEN points END) AS store_points FROM point_events WHERE student_id IN ("+studentMarks+") AND reversed_at IS NULL AND event_type<>'store_redemption' GROUP BY student_id,event_key) GROUP BY student_id").bind(...roster.map(st=>st.id)).all();
+        achievementPointsByStudent=new Map((pointRows.results||[]).map(row=>[row.student_id,Number(row.achievement_points||0)]));
+      }
       const ranked=roster.map(st=>{
         const mineAttendance=attendanceRows.filter(a=>a.student_id===st.id);
         const present=mineAttendance.filter(a=>a.status==="present").length;
@@ -5585,7 +5604,7 @@ export default {
         // أعمدة توضيحية فقط ولا تدخل في الترتيب.
         const points=achievementPointsByStudent.get(st.id)||0;
         const quizCorrect=testRows.filter(a=>a.student_id===st.id).reduce((n,a)=>n+(Number(a.score)||0),0);
-        return {name:st.display_name,group_id:st.group_id,group_name:st.group_name||"",points,score:points,period,from_date:fromDate,to_date:toDate,attendance_rate:attendanceRate,quran_rate:quranRate,quiz_rate:quizRate,challenge_rate:challengeRate,present_days:present,quran_records:quran,quiz_correct:quizCorrect,is_self:user.role==="student"&&st.id===user.student_id};
+        return {name:st.display_name,group_id:st.group_id,group_name:st.group_name||"",points,achievement_points:Number(achievementPointsByStudent.get(st.id)||0),attendance_rate:attendanceRate,quran_rate:quranRate,quiz_rate:quizRate,challenge_rate:challengeRate,present_days:present,quran_records:quran,quiz_correct:quizCorrect,is_self:user.role==="student"&&st.id===user.student_id};
       }).sort((a,b)=>b.points-a.points||b.attendance_rate-a.attendance_rate||a.name.localeCompare(b.name,"ar"));
       return json(ranked.map((r,i)=>({...r,rank:i+1})));
     }

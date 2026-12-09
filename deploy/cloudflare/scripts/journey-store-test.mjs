@@ -47,8 +47,8 @@ async function call(path, { method = "GET", token = "", body, headers = {} } = {
   return { status: response.status, data };
 }
 
-async function login(identity, password) {
-  const response = await fetch(BASE + "/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identity, password }) });
+async function login(identity, password, remember = false) {
+  const response = await fetch(BASE + "/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identity, password, remember }) });
   const data = await response.json().catch(() => ({}));
   const cookies = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
   let token = "";
@@ -56,7 +56,7 @@ async function login(identity, password) {
     const match = /__Host-ihsan_session=([a-f0-9]{64})/i.exec(cookie);
     if (match) token = match[1];
   }
-  return { status: response.status, data, token };
+  return { status: response.status, data, token, cookies };
 }
 
 async function makeStudent(admin, groupId, name, username, password) {
@@ -106,11 +106,22 @@ async function journeySave(token, key, value) {
 async function main() {
   await waitForServer();
 
+  // Public catalog: read-only and intentionally excludes all student/session/balance/order data.
+  const publicCatalogResponse = await fetch(BASE + "/api/public/store/items", { headers: { origin: "https://a-ihsan-store.pages.dev" } });
+  const publicCatalog = await publicCatalogResponse.json().catch(() => ({}));
+  check("public catalog is readable without a session", publicCatalogResponse.status === 200 && Array.isArray(publicCatalog.items), JSON.stringify(publicCatalog));
+  check("public catalog grants CORS only to the standalone store origin", publicCatalogResponse.headers.get("access-control-allow-origin") === "https://a-ihsan-store.pages.dev", publicCatalogResponse.headers.get("access-control-allow-origin"));
+  check("public catalog exposes no balances or personal fields", !("balance" in publicCatalog) && !("recommendations" in publicCatalog) && (publicCatalog.items || []).every(item => !("student_id" in item) && !("used" in item) && !("max_per_student" in item)), JSON.stringify(publicCatalog));
+
   // 1) Setup: admin, one group, two students, two teachers (inside/outside the group)
   const bootstrap = await call("/api/admin/bootstrap", { method: "POST", headers: { "x-bootstrap-secret": BOOTSTRAP_SECRET }, body: ADMIN });
   check("admin bootstrap (created or already exists)", [201, 409].includes(bootstrap.status), JSON.stringify(bootstrap.data));
   const adminLogin = await login(ADMIN.email, ADMIN.password);
   check("admin login returns a session token", adminLogin.status === 200 && adminLogin.token.length === 64, JSON.stringify(adminLogin.data));
+  check("non-remembered session uses a browser-session cookie", adminLogin.cookies.length >= 2 && adminLogin.cookies.every(cookie => !/Max-Age=/i.test(cookie)), JSON.stringify(adminLogin.cookies));
+  const rememberedLogin = await login(ADMIN.email, ADMIN.password, true);
+  check("remember-me sets both cookies to 30 days", rememberedLogin.status === 200 && rememberedLogin.cookies.length >= 2 && rememberedLogin.cookies.every(cookie => /Max-Age=2592000/i.test(cookie) && /Secure/i.test(cookie)), JSON.stringify(rememberedLogin.cookies));
+  check("remember-me keeps the session cookie HttpOnly and CSRF cookie readable", rememberedLogin.cookies.some(cookie => /__Host-ihsan_session=/.test(cookie) && /HttpOnly/i.test(cookie)) && rememberedLogin.cookies.some(cookie => /__Host-ihsan_csrf=/.test(cookie) && !/HttpOnly/i.test(cookie)), JSON.stringify(rememberedLogin.cookies));
   const admin = adminLogin.token;
 
   const group = await call("/api/groups", { method: "POST", token: admin, body: { name: "فوج اختبار الرحلة والمتجر " + RUN } });
@@ -285,6 +296,12 @@ async function main() {
   const hiddenItem = await call("/api/store/items", { method: "POST", token: admin, body: { name: "مادة مخفية اختبار " + RUN, cost: 1, stock: 9, active: false, sort_order: 4 } });
   check("admin creates real store items", [affordable, expensive, soldOutItem, hiddenItem].every(result => result.status === 201 && result.data?.item?.id), JSON.stringify([affordable.data, expensive.data, soldOutItem.data, hiddenItem.data]));
   const affordableId = affordable.data.item.id, expensiveId = expensive.data.item.id, soldOutId = soldOutItem.data.item.id, hiddenId = hiddenItem.data.item.id;
+
+  const publicAfterCreateResponse = await fetch(BASE + "/api/public/store/items", { headers: { origin: "https://a-ihsan-store.pages.dev" } });
+  const publicAfterCreate = await publicAfterCreateResponse.json().catch(() => ({}));
+  const publicIds = (publicAfterCreate.items || []).map(item => item.id);
+  check("public catalog shows active approved items and hides inactive items", publicAfterCreateResponse.status === 200 && publicIds.includes(affordableId) && publicIds.includes(soldOutId) && !publicIds.includes(hiddenId), JSON.stringify(publicIds));
+  check("public catalog fields are restricted to safe product details", (publicAfterCreate.items || []).every(item => Object.keys(item).every(key => ["id","name","description","icon","image_url","cost","stock","sort_order"].includes(key))), JSON.stringify(publicAfterCreate.items));
 
   const catalog = await call("/api/store/items", { token: studentA.token });
   const catalogIds = (catalog.data?.items || []).map(item => item.id);

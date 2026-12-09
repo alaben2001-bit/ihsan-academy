@@ -1,0 +1,61 @@
+/* Login-only motion and legacy media cleanup. The academy identity and logo remain intact. */
+body:has(.auth-layout) #app > .auth-layout,
+body:has(.auth-layout) .auth-layout,
+body:has(.auth-layout) .auth-layout *,
+body:has(.auth-layout) .auth-layout *::before,
+body:has(.auth-layout) .auth-layout *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+body:has(.auth-layout) #app > .auth-layout {
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+body:has(.auth-layout) .auth-layout .welcome .eyebrow {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+  will-change: auto !important;
+}
+
+/* Remove obsolete photos/media from the login screen and its footer.
+   Keep the academy mark in the top bar and the Google sign-in control. */
+body:has(.auth-layout) img:not(.brand-mark img),
+body:has(.auth-layout) picture,
+body:has(.auth-layout) video,
+body:has(.auth-layout) iframe,
+body:has(.auth-layout) canvas,
+body:has(.auth-layout) object,
+body:has(.auth-layout) embed {
+  display: none !important;
+}
+
+body:has(.auth-layout) footer,
+body:has(.auth-layout) footer *,
+body:has(.auth-layout) footer::before,
+body:has(.auth-layout) footer::after {
+  background-image: none !important;
+}
+
+body:has(.auth-layout) #app [style*="background-image"],
+body:has(.auth-layout) #app [style*="url("],
+body:has(.auth-layout) footer [style*="background"] {
+  background-image: none !important;
+}
+
+/* The welcome panel keeps its emerald surface, without decorative artwork. */
+body:has(.auth-layout) .welcome,
+body:has(.auth-layout) .welcome::before,
+body:has(.auth-layout) .welcome::after {
+  background-image: none !important;
+}
+
+body:has(.auth-layout) .welcome::before,
+body:has(.auth-layout) .welcome::after {
+  content: none !important;
+  display: none !important;
+}

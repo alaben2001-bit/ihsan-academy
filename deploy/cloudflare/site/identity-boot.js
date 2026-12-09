@@ -14,6 +14,14 @@
     var stored = localStorage.getItem("ihsan_identity");
     if (presets[stored]) {
       id = stored;
+      // "ruby-night" was the old automatic default. Migrate it to the approved emerald identity
+      // unless the visitor explicitly selected it in the identity studio or the legacy theme control.
+      var legacyIndex = localStorage.getItem("ihsan_theme_index");
+      var intentionallySaved = localStorage.getItem("ihsan_identity_choice_saved") === "1" || legacyIndex === "0";
+      if (stored === "ruby-night" && !intentionallySaved) {
+        id = "emerald-night";
+        try { localStorage.setItem("ihsan_identity", id); } catch (e) {}
+      }
     } else {
       // One-time migration from legacy theme keys (kept local-only; no data changes).
       var legacyIndex = localStorage.getItem("ihsan_theme_index");
