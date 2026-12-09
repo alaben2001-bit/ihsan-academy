@@ -30,15 +30,19 @@
   // 2) ظهور متدرج لعناصر الصفحة بعد كل إعادة رسم.
   function reveal() {
     const view = document.getElementById("view");
-    if (!view) return;
-    view.querySelectorAll(".stat, .card, .learning-domain-card").forEach((el, index) => {
+    const root = view || document.getElementById("app");
+    if (!root) return;
+    const targets = view
+      ? view.querySelectorAll(".stat, .card, .learning-domain-card")
+      : root.querySelectorAll(".module-welcome, .module-card, .auth-layout .welcome, .auth-layout .panel");
+    targets.forEach((el, index) => {
       if (el.dataset.uiR) return;
       el.dataset.uiR = "1";
       if (reduced()) return;
       el.classList.add("ui-reveal");
-      el.style.setProperty("--d", Math.min(index, 12) * 45 + "ms");
+      el.style.setProperty("--d", Math.min(index, 8) * 55 + "ms");
     });
-    view.querySelectorAll(".stat strong, .stat .num").forEach(animateNumber);
+    if (view) view.querySelectorAll(".stat strong, .stat .num").forEach(animateNumber);
   }
 
   let scheduled = false;
