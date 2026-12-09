@@ -72,6 +72,7 @@ check("one failing card cannot abort the rest of the bulk response", server.incl
 check("client isolates group failures and de-duplicates cards across groups", /loadErrors\.push\(group\.name/.test(staffPage) && /seen\.has\(id\)/.test(staffPage));
 check("client never drops a card because a later group failed", /if\(!datasets\.length&&loadErrors\.length\)throw/.test(staffPage));
 
+check("exact 20×30 cm sheet fits ten 95×58 mm cards with 5 mm margins", app.includes("@page cards-20x30{size:200mm 300mm;margin:0}") && app.includes("width:200mm!important;height:300mm!important") && app.includes("padding:5mm!important") && app.includes("width:190mm!important;height:290mm!important") && css.includes("grid-template-columns:repeat(2,95mm)!important") && css.includes("grid-template-rows:repeat(5,58mm)!important") && css.includes("gap:0!important"));
 const failed = checks.filter(item => !item.ok);
 console.log("\n" + (checks.length - failed.length) + "/" + checks.length + " source-layout checks passed.");
 if (failed.length) process.exitCode = 1;
