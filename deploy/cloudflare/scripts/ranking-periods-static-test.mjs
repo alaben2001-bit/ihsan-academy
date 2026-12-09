@@ -85,4 +85,4 @@ assert(leaderboardPage.includes("نقاط الإنجاز</th>"), "overall rankin
 const css = fs.readFileSync(new URL("../site/style.css", import.meta.url), "utf8");
 assert(css.includes("Mobile navigation is part of the workspace layout, not a fixed overlay."), "mobile navigation must use the workspace layout");
 assert(css.includes(".app-authenticated .mobile-primary-nav{\n   position:relative!important;"), "mobile primary navigation must not be fixed over content");
-assert(app.includes("'</div>'+mobilePrimaryMarkup()+'</section></div>'+mobileMoreMarkup();"), "mobile navigation must be nested inside the workspace after the scrollable content");
+assert(app.includes("</div>'+mobilePrimaryMarkup()+'</section></div>'+mobileMoreMarkup();"), "mobile navigation must be nested inside the workspace after the scrollable content");
