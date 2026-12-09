@@ -1,13 +1,59 @@
 /* أكاديمية الإحسان — حركة العرض والتكبير. تعتمد رموز الهوية الحالية. */
 @media screen {
   .ui-reveal {
-    animation: uiReveal .5s cubic-bezier(.2, .7, .2, 1) backwards;
+    animation: uiReveal .32s cubic-bezier(.2, .7, .2, 1) backwards;
     animation-delay: var(--d, 0ms);
   }
 
   @keyframes uiReveal {
     from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: none; }
+  }
+
+  /* محاور «رحلة الإحسان» في بطاقة الاستعراض: ظهور متدرج خفيف عند الفتح. */
+  .ihsan-teaser[open] .ihsan-teaser-head,
+  .ihsan-teaser[open] .ihsan-teaser-note,
+  .ihsan-teaser[open] .ihsan-teaser-actions,
+  .ihsan-teaser[open] .ihsan-teaser-sections li {
+    animation: uiReveal .32s cubic-bezier(.2, .7, .2, 1) backwards;
+  }
+
+  .ihsan-teaser[open] .ihsan-teaser-sections li:nth-child(1) { animation-delay: 60ms; }
+  .ihsan-teaser[open] .ihsan-teaser-sections li:nth-child(2) { animation-delay: 120ms; }
+  .ihsan-teaser[open] .ihsan-teaser-sections li:nth-child(3) { animation-delay: 180ms; }
+  .ihsan-teaser[open] .ihsan-teaser-sections li:nth-child(4) { animation-delay: 240ms; }
+  .ihsan-teaser[open] .ihsan-teaser-sections li:nth-child(5) { animation-delay: 300ms; }
+  .ihsan-teaser[open] .ihsan-teaser-sections li:nth-child(n + 6) { animation-delay: 340ms; }
+  .ihsan-teaser[open] .ihsan-teaser-note { animation-delay: 340ms; }
+  .ihsan-teaser[open] .ihsan-teaser-actions { animation-delay: 380ms; }
+
+  /* مكافآت الطالب: نبضة قصيرة عند فتح الشارة، بلا ظلال أو فلاتر ثقيلة. */
+  .mission-collectible.is-unlocked {
+    animation: uiPop .28s cubic-bezier(.2, .7, .2, 1) backwards;
+  }
+
+  @keyframes uiPop {
+    0% { opacity: .35; transform: scale(.8); }
+    60% { opacity: 1; transform: scale(1.08); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+
+  /* بطاقات المتجر: رفع خفيف فقط، واللمعان عبر تحويل العنصر لا عبر الظل. */
+  .store-product-card {
+    transition: transform .3s ease, opacity .3s ease;
+  }
+
+  .store-product-card:hover { transform: translateY(-4px); }
+  .store-product-card:active { transform: translateY(-1px) scale(.995); }
+
+  .store-goal-star.is-on {
+    animation: uiStar .9s cubic-bezier(.2, .7, .2, 1) 1;
+  }
+
+  @keyframes uiStar {
+    0% { opacity: .55; transform: scale(.85) rotate(-8deg); }
+    45% { opacity: 1; transform: scale(1.12) rotate(4deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
   }
 
   .ui-count { font-variant-numeric: tabular-nums; }
@@ -104,9 +150,22 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-reveal {
+  .ui-reveal,
+  .ihsan-teaser[open] .ihsan-teaser-head,
+  .ihsan-teaser[open] .ihsan-teaser-note,
+  .ihsan-teaser[open] .ihsan-teaser-actions,
+  .ihsan-teaser[open] .ihsan-teaser-sections li,
+  .mission-collectible.is-unlocked,
+  .store-goal-star.is-on {
     animation: none !important;
     opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .store-product-card,
+  .store-product-card:hover,
+  .store-product-card:active {
+    transition: none !important;
     transform: none !important;
   }
 
