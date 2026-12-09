@@ -3117,6 +3117,11 @@ footer a{text-decoration:none}
 .qcal-dot-thabit.is-done{background:#b45309;border-color:#7c3a06}
 .qcal-dot-ward.is-done{background:#1d4ed8;border-color:#1e3a8a}
 .qcal-rest-dot{width:9px;height:9px;border-radius:999px;background:#8b8b8b}
+.qcal-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:10px 2px 4px;color:var(--muted);font-size:.8rem}
+.qcal-legend span{display:inline-flex;align-items:center;gap:6px}
+.qcal-legend .qcal-dot,.qcal-legend .qcal-rest-dot{display:inline-block;flex:0 0 auto}
+.quran-home-today{margin:16px 0}
+.quran-home-today .list{margin-top:12px}
 .qcal-detail{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
 .qcal-detail h4{margin:0 0 10px}
 .qcal-task{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:8px}
