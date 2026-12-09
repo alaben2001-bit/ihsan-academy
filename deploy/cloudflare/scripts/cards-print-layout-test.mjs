@@ -52,6 +52,7 @@ check("printed QR links use the canonical production origin", server.includes('C
 check("student card does not print an automatic expiry date", !/صالحة حتى/.test(app));
 
 check("bulk print is an isolated document that contains only the cards", app.includes('function buildCardsPrintDoc') && app.includes('<main id="cards-print-root">') && app.includes('body[data-print="cards"]>#cards-print-root{display:block}'));
+check("bulk print forces the actual PDF sheet to 20 × 30 cm", app.includes("@page{size:200mm 300mm;margin:0}@page cards-20x30{size:200mm 300mm;margin:0}"));
 check("bulk print preserves a full five-row 2×5 sheet of 95 × 58 mm cards on a 20 × 30 cm page", app.includes("grid-template-rows:repeat(5,58mm)!important") && app.includes("height:290mm!important") && app.includes("height:300mm!important") && app.includes("@page cards-20x30{size:200mm 300mm;margin:0}"));
 check("final isolating print rules use five rows of 58 mm cards", /body\[data-print="cards"\] #cards-print-root \.cards-sheet-grid[^]*?grid-template-rows:repeat\(5,58mm\)!important/.test(app));
 check("bulk print offers Save as PDF from the browser print dialog", /حفظ PDF \/ طباعة النطاق/.test(app) && /حفظ بصيغة PDF/.test(app));
