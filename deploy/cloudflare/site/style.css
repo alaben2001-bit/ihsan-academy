@@ -4785,32 +4785,18 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
 }
 
 
-/* Mobile bar ordering: keep navigation scrollable and utility actions separated. */
-@media(max-width:760px){
- .app-authenticated .sidebar{display:flex!important;flex-direction:row!important;align-items:stretch!important;gap:3px!important}
- .app-authenticated .sidebar-navigation{
-   flex:1 1 0!important;width:0!important;min-width:0!important;
-   display:flex!important;order:1!important;
- }
- .app-authenticated .sidebar-navigation .nav-section{display:contents!important}
- .app-authenticated .sidebar-navigation .nav-btn{
-   flex:0 0 66px!important;min-width:66px!important;
- }
- .app-authenticated .sidebar>.mobile-settings,
- .app-authenticated .sidebar>.mobile-logout{
-   display:flex!important;flex:0 0 43px!important;min-width:43px!important;
-   width:43px!important;height:52px!important;min-height:52px!important;
-   align-self:center!important;order:2!important;
-   flex-direction:column!important;align-items:center!important;justify-content:center!important;
-   gap:2px!important;padding:3px 1px!important;margin:0!important;
-   border-inline-start:1px solid #e5ebe6!important;border-radius:0!important;
-   background:#fff!important;color:#52675b!important;font-size:9px!important;
- }
- .app-authenticated .sidebar>.mobile-logout{order:3!important}
- .app-authenticated .sidebar>.mobile-settings .nav-icon-wrap,
- .app-authenticated .sidebar>.mobile-logout .nav-icon-wrap{
-   width:17px!important;height:17px!important;flex:0 0 17px!important;
- }
- .app-authenticated .sidebar>.mobile-settings .nav-label,
- .app-authenticated .sidebar>.mobile-logout .nav-label{font-size:8px!important;white-space:nowrap!important}
+/* 2026-12-09: retire the duplicate legacy mobile sidebar bar.
+   Mobile uses the dedicated .mobile-primary-nav and the More dialog.
+   Keeping .sidebar hidden prevents two fixed bars from competing for screen space. */
+@media (max-width:820px){
+  .app-authenticated .layout.app-shell > .sidebar{
+    display:none!important;
+  }
+  .app-authenticated .mobile-primary-nav{
+    display:grid!important;
+  }
+  .app-authenticated .content-area{
+    padding-bottom:calc(108px + env(safe-area-inset-bottom))!important;
+    scroll-padding-bottom:calc(108px + env(safe-area-inset-bottom))!important;
+  }
 }
