@@ -4,12 +4,12 @@
 (function () {
   "use strict";
   var presets = {
-    "ruby-night": { name: "الياقوت الليلي", note: "أحمر فاخر بعمق ليلي — الهوية الافتراضية", scheme: "dark", color: "#30091a", key: "ruby" },
-    "emerald-night": { name: "الزمرد الليلي", note: "زمردي داكن بذهب هادئ", scheme: "dark", color: "#071d16", key: "emerald" },
+    "ruby-night": { name: "الياقوت الليلي", note: "أحمر فاخر بعمق ليلي", scheme: "dark", color: "#30091a", key: "ruby" },
+    "emerald-night": { name: "الزمرد الليلي", note: "زمردي داكن بذهب هادئ — الهوية الافتراضية", scheme: "dark", color: "#071d16", key: "emerald" },
     "ruby-day": { name: "الياقوت النهاري", note: "ياقوت نقي على نور النهار", scheme: "light", color: "#fdf5f2", key: "ruby" },
     "emerald-day": { name: "الزمرد النهاري", note: "أخضر وذهبي على نور النهار", scheme: "light", color: "#f4f7f2", key: "emerald" }
   };
-  var order = ["ruby-night", "emerald-night", "ruby-day", "emerald-day"];
+  var order = ["emerald-night", "emerald-day", "ruby-night", "ruby-day"];
   var legacyVars = ["green", "mint", "gold", "paper", "ink", "muted", "line", "surface", "surface-2", "glow"];
 
   function currentIdentity() {
@@ -22,7 +22,9 @@
       if (legacyIndex === "1") return "emerald-night";
       if (legacyIndex === "0") return "ruby-night";
     } catch (error) {}
-    return "ruby-night";
+    // No saved choice: respect the system scheme, defaulting to deep green dark.
+    try { if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) return "emerald-day"; } catch (error) {}
+    return "emerald-night";
   }
 
   function apply() {

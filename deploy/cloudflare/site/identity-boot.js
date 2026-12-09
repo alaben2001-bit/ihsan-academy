@@ -6,7 +6,10 @@
     "ruby-day": { scheme: "light", color: "#fdf5f2" },
     "emerald-day": { scheme: "light", color: "#f4f7f2" }
   };
-  var id = "ruby-night";
+  // Default (owner-approved 2026-12-09): deep-green dark; soft light green
+  // when the system prefers light. A system-derived choice is not persisted,
+  // so an OS change is respected on the next visit.
+  var id = "emerald-night";
   try {
     var stored = localStorage.getItem("ihsan_identity");
     if (presets[stored]) {
@@ -15,10 +18,11 @@
       // One-time migration from legacy theme keys (kept local-only; no data changes).
       var legacyIndex = localStorage.getItem("ihsan_theme_index");
       var legacyMode = localStorage.getItem("ihsan_theme_mode");
+      var migrated = legacyIndex === "1" || legacyIndex === "0";
       if (legacyIndex === "1") id = "emerald-night";
       else if (legacyIndex === "0") id = "ruby-night";
-      // else keep new default: ruby-night
-      if (id && !stored) { try { localStorage.setItem("ihsan_identity", id); } catch (e) {} }
+      else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) id = "emerald-day";
+      if (migrated) { try { localStorage.setItem("ihsan_identity", id); } catch (e) {} }
     }
   } catch (error) {}
   var preset = presets[id];
