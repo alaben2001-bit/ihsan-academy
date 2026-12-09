@@ -2297,7 +2297,7 @@ async function cardPage(v){
 }
 
 /* الطباعة المعزولة: نطبع صفحات البطاقات وحدها داخل إطار مستقل، فلا تتدخل
-   قائمة الجوال الثابتة أو هيكل التطبيق في تقسيم صفحات A4. */
+   قائمة الجوال الثابتة أو هيكل التطبيق في تقسيم صفحات 20×30 سم. */
 function buildCardsPrintDoc(mode,sections){
  const links=[...document.querySelectorAll('link[rel="stylesheet"]')].map(link=>'<link rel="stylesheet" href="'+esc(link.getAttribute("href"))+'">').join("");
  const identity=document.documentElement.dataset.identity||"ruby-night";
