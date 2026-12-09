@@ -109,7 +109,7 @@ const shellStart = app.indexOf("function shell(){");
 const shellEnd = app.indexOf('const actionBar=$("#top-actions")', shellStart);
 assert.ok(shellStart >= 0 && shellEnd > shellStart, "the authenticated shell must exist");
 assert.ok(app.slice(shellStart, shellEnd).includes("mobilePrimaryMarkup()"), "the primary mobile navigation must be rendered inside the authenticated workspace");
-assert.ok(app.slice(shellEnd, shellEnd + 400).includes("mobileMoreMarkup()"), "the complete More drawer must be rendered immediately after the authenticated shell");
+assert.ok(app.slice(shellStart, shellEnd).includes("mobileMoreMarkup()"), "the complete More drawer must be rendered by the authenticated shell after the workspace closes");
 assert.ok(app.includes("function mobilePrimaryItems(){") && app.includes("function mobileMoreMarkup(){"), "mobile navigation must be defined from the role-filtered item list");
 assert.ok(app.includes("'+navMarkup()+'"), "the mobile More drawer must reuse the complete role-aware navigation");
 const scanStart = app.indexOf("async function scanPage(v){");
