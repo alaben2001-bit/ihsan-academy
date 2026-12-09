@@ -74,7 +74,7 @@ assert(leaderboard.includes("kind='achievement'") && leaderboard.includes("rever
 assert(leaderboard.includes("achievement_points:Number(achievementPointsByStudent.get(st.id)||0)"), "overall leaderboard rows must expose actual achievement points");
 
 const leaderboardPageStart = app.indexOf("async function leaderboardPage");
-const leaderboardPageEnd = app.indexOf("\\n\\nasync function sheikhCheckPage", leaderboardPageStart);
+const leaderboardPageEnd = app.indexOf("\n\nasync function sheikhCheckPage", leaderboardPageStart);
 assert(leaderboardPageStart >= 0 && leaderboardPageEnd > leaderboardPageStart, "overall leaderboard page must exist");
 const leaderboardPage = app.slice(leaderboardPageStart, leaderboardPageEnd);
 assert(leaderboardPage.includes('["achievement_points","نقاط الإنجاز الفعلية"]'), "overall ranking must offer actual achievement points as a sort option");
@@ -82,5 +82,5 @@ assert(leaderboardPage.includes("نقاط الإنجاز</th>"), "overall rankin
 
 const css = fs.readFileSync(new URL("../site/style.css", import.meta.url), "utf8");
 assert(css.includes("Mobile navigation is part of the workspace layout, not a fixed overlay."), "mobile navigation must use the workspace layout");
-assert(css.includes(".app-authenticated .mobile-primary-nav{\\n   position:relative!important;"), "mobile primary navigation must not be fixed over content");
+assert(css.includes(".app-authenticated .mobile-primary-nav{\n   position:relative!important;"), "mobile primary navigation must not be fixed over content");
 assert(app.includes("'</div>'+mobilePrimaryMarkup()+'</section></div>'+mobileMoreMarkup();"), "mobile navigation must be nested inside the workspace after the scrollable content");
