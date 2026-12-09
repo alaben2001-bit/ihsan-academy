@@ -56,6 +56,15 @@
     100% { opacity: 1; transform: scale(1) rotate(0); }
   }
 
+  /* عالم الطالب: الوسام المكتسب والمهمة المستلمة تنبضان مرة عند الظهور. */
+  .world-plot.is-grown,
+  .mission-side.is-claimed {
+    animation: uiPop .28s cubic-bezier(.2, .7, .2, 1) backwards;
+  }
+
+  .world-plot:hover { transform: translateY(-2px); }
+  .world-quest:active { transform: scale(.985); }
+
   .ui-count { font-variant-numeric: tabular-nums; }
 
   #view .stat,
@@ -156,6 +165,8 @@
   .ihsan-teaser[open] .ihsan-teaser-actions,
   .ihsan-teaser[open] .ihsan-teaser-sections li,
   .mission-collectible.is-unlocked,
+  .world-plot.is-grown,
+  .mission-side.is-claimed,
   .store-goal-star.is-on {
     animation: none !important;
     opacity: 1 !important;
@@ -164,7 +175,9 @@
 
   .store-product-card,
   .store-product-card:hover,
-  .store-product-card:active {
+  .store-product-card:active,
+  .world-plot:hover,
+  .world-quest:active {
     transition: none !important;
     transform: none !important;
   }
