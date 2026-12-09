@@ -5301,11 +5301,13 @@ export default {
       if(!Number.isInteger(delta)||delta===0||Math.abs(delta)>MAX_MANUAL_POINTS)return fail(400,"أدخل عددًا صحيحًا بين -1000 و1000 دون الصفر");
       if(reason.length<3)return fail(400,"اكتب سبب الإضافة أو الخصم (3 أحرف على الأقل)");
       const totals=await pointsTotals(env,student.id);
-      if(Number(totals.store||0)+delta<0||Number(totals.achievement||0)+delta<0)return fail(409,"لا يمكن أن يتجاوز الخصم أحد رصيدي الطالب الحاليين");
+      if(delta<0&&totals.mode!=="separate")return fail(409,"لا يمكن خصم الرصيد قبل فصل نقاط الإنجاز عن رصيد المتجر؛ لم يتغير أي رصيد");
+      if(Number(totals.store||0)+delta<0)return fail(409,"لا يمكن أن يصبح رصيد المتجر سالبًا");
       const requestId=clean(b.request_id,80);
       if(!/^[a-zA-Z0-9_-]{6,80}$/.test(requestId))return fail(400,"معرّف الحركة مطلوب لمنع التكرار");
       const eventKey="general-adjustment:"+requestId,date=academyDate(),events=[];
-      for(const kind of POINT_KINDS){
+      const adjustmentKinds=delta<0?["store"]:POINT_KINDS;
+      for(const kind of adjustmentKinds){
         const inserted=await insertPointEvent(env,{student_id:student.id,group_id:student.group_id,rule_id:null,event_type:"general_adjustment",kind,points:delta,reason,event_key:eventKey,awarded_date:date,awarded_by:user.id});
         events.push({kind,points:delta,status:inserted.inserted?"saved":"duplicate",id:inserted.id});
       }
