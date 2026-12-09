@@ -186,7 +186,7 @@ const themes=[
 {name:"زمردي ليلي",id:"emerald-night"}
 ];
 function applyTheme(){
- // no-op: identity-app.js owns the active identity (ruby-night default, 4 options total).
+ // no-op: identity-app.js owns the active identity (emerald-night default, 4 options total).
  if(window.__ihsanApplyIdentity) try{window.__ihsanApplyIdentity()}catch(e){}
 }
 function applyAppearanceSettings(){
@@ -763,7 +763,23 @@ const NAV_ICON_PATHS={
  competitions:'<path d="M8 3h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 12v5M9 21h6M10 17h4"/>',
  scan:'<rect x="4" y="4" width="6" height="6" rx="1.2"/><rect x="14" y="4" width="6" height="6" rx="1.2"/><rect x="4" y="14" width="6" height="6" rx="1.2"/><path d="M14 14h2.5v2.5M20 14v.01M14 20v.01M17.5 17.5H20V20"/>',
  'join-requests':'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m9.5 12.2 1.8 1.8 3.7-4"/>',
- effort:'<path d="M9 5h11M9 12h11M9 19h11"/><path d="m3.5 5 1.3 1.3L7.5 3.5M3.5 12l1.3 1.3 2.7-2.8M3.5 19l1.3 1.3 2.7-2.8"/>'
+ effort:'<path d="M9 5h11M9 12h11M9 19h11"/><path d="m3.5 5 1.3 1.3L7.5 3.5M3.5 12l1.3 1.3 2.7-2.8M3.5 19l1.3 1.3 2.7-2.8"/>',
+ "effort-ranking":'<path d="M4 20h16"/><path d="M6 20v-5h4v5M10 15V9h4v6M14 20v-9h4v9"/><path d="m8 7.5 3.2-2.3L14 7l3-2.4"/>',
+ "roster-bulk":'<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0"/><path d="M18.5 7v6M15.5 10h6"/>',
+ "quran-achievement":'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="m9 12.6 2 2 4-4.4"/>',
+ teams:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16.5 4.5v15M16.5 4.5H22l-2 3 2 3h-5.5"/>',
+ hierarchy:'<rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v3M6 14v3M18 14v3M6 14h12M12 10v4"/>',
+ roadmap:'<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 18.2 11 14M13 12l4-4" stroke-dasharray="2.4 2.2"/><circle cx="12" cy="12" r="1.6"/>',
+ audit:'<rect x="4" y="3" width="13" height="18" rx="2"/><path d="M8 8h5M8 12h5M8 16h3"/><circle cx="17.5" cy="17.5" r="3"/><path d="m19.8 19.8 2 2"/>',
+ backup:'<ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-13"/><path d="M5 12c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8"/>',
+ "sheikh-check":'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 1 4 17.5z"/><circle cx="12" cy="12" r="3.2"/><path d="m10.7 12.1 1.1 1.1 2-2.3"/>',
+ "more-account":'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3.2"/><path d="M5.8 19a7 7 0 0 1 12.4 0"/>',
+ "more-settings":'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3.2M12 18v3.2M2.8 12H6M18 12h3.2M5.5 5.5l2.2 2.2M16.3 16.3l2.2 2.2M18.5 5.5l-2.2 2.2M7.7 16.3l-2.2 2.2"/>',
+ "more-switch":'<path d="M4 7h12.5M13.8 3.8 17 7l-3.2 3.2M20 17H7.5M10.2 13.8 7 17l3.2 3.2"/>',
+ "more-install":'<path d="M12 4v10.5M7 10.8l5 4.7 5-4.7M4.5 20h15"/>',
+ "more-logout":'<path d="M14.5 4H18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3.5"/><path d="m10 8-4 4 4 4M6 12h10.5"/>',
+ "more-dots":'<circle cx="5" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.9" fill="currentColor" stroke="none"/>',
+ "more-search":'<circle cx="11" cy="11" r="7"/><path d="m16.4 16.4 4.6 4.6"/>'
 };
 function navIcon(id){return '<svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(NAV_ICON_PATHS[id]||'<circle cx="12" cy="12" r="8"/>')+'</svg>'}
 function navigationGroups(){
@@ -798,10 +814,10 @@ function navMarkup(excluded){
  const seen=new Set(excluded||[]);
  return navigationGroups().map(group=>{
   const unique=group.items.filter(x=>{if(seen.has(x[0]))return false;seen.add(x[0]);return true});
-  return unique.length?'<div class="nav-section"><div class="nav-section-title">'+esc(group.title)+'</div>'+
+  return unique.length?'<div class="nav-section" role="group" aria-label="'+esc(group.title)+'"><div class="nav-section-title" aria-hidden="true">'+esc(group.title)+'</div>'+
    unique.map(x=>{
-    const deferred=isIhsanDeferredSection(x[0]);
-    return '<button class="nav-btn '+(S.tab===x[0]?"active ":"")+(deferred?"is-in-production":"")+'" data-tab="'+esc(x[0])+'" '+(deferred?'disabled aria-disabled="true" title="قيد الإنتاج"':"")+'><span class="nav-icon-wrap">'+navIcon(x[0])+'</span><span class="nav-label">'+esc(x[1])+(deferred?'<small class="nav-status" style="display:block;font-size:.72em;font-weight:500;color:var(--muted);line-height:1.35">قيد الإنتاج</small>':"")+'</span><span class="nav-chevron" aria-hidden="true">‹</span></button>';
+    const deferred=isIhsanDeferredSection(x[0]),isActive=S.tab===x[0];
+    return '<button type="button" class="nav-btn '+(isActive?"active ":"")+(deferred?"is-in-production":"")+'" data-tab="'+esc(x[0])+'" '+(isActive?'aria-current="page" ':"")+(deferred?'disabled aria-disabled="true" title="قيد الإنتاج"':"")+'><span class="nav-icon-wrap" aria-hidden="true">'+navIcon(x[0])+'</span><span class="nav-label">'+esc(x[1])+(deferred?'<small class="nav-status">قيد الإنتاج</small>':"")+'</span><span class="nav-chevron" aria-hidden="true">‹</span></button>';
    }).join("")+'</div>':"";
  }).join("");
 }
@@ -967,15 +983,34 @@ function mobilePrimaryLabel(id,fallback){
 }
 function mobilePrimaryMarkup(){
  const chosen=mobilePrimaryItems();
- return '<nav class="mobile-primary-nav" aria-label="التنقل السريع">'+chosen.map(item=>'<button type="button" class="mobile-primary-item'+(S.tab===item[0]?" is-active":"")+'" data-tab="'+esc(item[0])+'" aria-current="'+(S.tab===item[0]?"page":"false")+'"><span class="mobile-primary-icon">'+navIcon(item[0])+'</span><span>'+esc(mobilePrimaryLabel(item[0],item[1]))+'</span></button>').join("")+'<button type="button" class="mobile-primary-item mobile-primary-more" id="mobile-more-open" aria-haspopup="dialog"><span class="mobile-primary-icon" aria-hidden="true">⋯</span><span>المزيد</span></button></nav>';
+ return '<nav class="mobile-primary-nav" aria-label="التنقل السريع">'+chosen.map(item=>'<button type="button" class="mobile-primary-item'+(S.tab===item[0]?" is-active":"")+'" data-tab="'+esc(item[0])+'"'+(S.tab===item[0]?' aria-current="page"':"")+'><span class="mobile-primary-icon" aria-hidden="true">'+navIcon(item[0])+'</span><span class="mobile-primary-label">'+esc(mobilePrimaryLabel(item[0],item[1]))+'</span></button>').join("")+'<button type="button" class="mobile-primary-item mobile-primary-more" id="mobile-more-open" aria-haspopup="dialog" aria-controls="mobile-more-dialog" aria-expanded="false"><span class="mobile-primary-icon" aria-hidden="true">'+navIcon("more-dots")+'</span><span class="mobile-primary-label">المزيد</span></button></nav>';
 }
 function mobileMoreMarkup(){
  const showSwitch=!(S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id));
- const adminButton=S.user?.role==="admin"?'<button type="button" class="mobile-more-action" id="mobile-more-admin"><span>▦</span><strong>كل أدوات الإدارة</strong></button>':"";
- const switchButton=showSwitch?'<button type="button" class="mobile-more-action" id="mobile-more-switch"><span>↔</span><strong>'+(S.mode==="school"?"منهج الإحسان":"المدرسة القرآنية")+'</strong></button>':"";
- return '<dialog id="mobile-more-dialog" class="mobile-more-dialog" dir="rtl" aria-labelledby="mobile-more-title"><div class="mobile-more-grabber" aria-hidden="true"></div><header class="mobile-more-head"><div><span class="eyebrow">مساحة الأكاديمية</span><h2 id="mobile-more-title">كل الأقسام والأدوات</h2><p>جميع الصفحات المتاحة لحسابك، مرتبة بحسب المهمة والصلاحية.</p></div><button type="button" class="settings-close" id="mobile-more-close" aria-label="إغلاق">×</button></header><div class="mobile-more-scroll">'+navMarkup(mobilePrimaryItems().map(item=>item[0]))+'</div><div class="mobile-more-actions"><button type="button" class="mobile-more-action" id="mobile-more-account"><span>◉</span><strong>حسابي</strong></button><button type="button" class="mobile-more-action" id="mobile-more-settings"><span>⚙</span><strong>الإعدادات</strong></button>'+adminButton+switchButton+'<button type="button" class="mobile-more-action" id="mobile-more-install"><span>↓</span><strong>تثبيت التطبيق</strong></button><button type="button" class="mobile-more-action is-danger" id="mobile-more-logout"><span>↪</span><strong>تسجيل الخروج</strong></button></div></dialog>';
+ const switchButton=showSwitch?'<button type="button" class="mobile-more-action" id="mobile-more-switch"><span class="mobile-more-action-icon" aria-hidden="true">'+navIcon("more-switch")+'</span><strong>'+(S.mode==="school"?"منهج الإحسان":"المدرسة القرآنية")+'</strong></button>':"";
+ const navContent=navMarkup(mobilePrimaryItems().map(item=>item[0]));
+ const searchRow=navContent?'<div class="mobile-more-searchrow"><span class="mobile-more-search-icon" aria-hidden="true">'+navIcon("more-search")+'</span><label class="sr-only" for="mobile-more-search">ابحث في الأقسام</label><input id="mobile-more-search" type="search" autocomplete="off" placeholder="ابحث في الأقسام…" aria-controls="mobile-more-scroll-region"></div>':"";
+ const scrollBody=navContent?navContent+'<div class="mobile-more-noresults" id="mobile-more-noresults" hidden>لا توجد أقسام مطابقة لبحثك.</div>':'<div class="mobile-more-empty"><strong>لا توجد أقسام فرعية هنا</strong><p>كل ما هو متاح لحسابك حالياً موجود في الصفحة الرئيسية بالأسفل. ستظهر هنا بقية الأقسام عند اعتماد حسابك في فوج.</p></div>';
+ return '<dialog id="mobile-more-dialog" class="mobile-more-dialog" dir="rtl" aria-labelledby="mobile-more-title"><div class="mobile-more-grabber" aria-hidden="true"></div><header class="mobile-more-head"><div><span class="eyebrow">مساحة الأكاديمية</span><h2 id="mobile-more-title">المزيد</h2><p>أقسام حسابك مرتبة بحسب المهمة والصلاحية. العناصر الأساسية تبقى دائماً في الشريط بالأسفل.</p></div><button type="button" class="settings-close" id="mobile-more-close" aria-label="إغلاق">×</button></header>'+searchRow+'<div class="mobile-more-scroll" id="mobile-more-scroll-region">'+scrollBody+'</div><div class="mobile-more-actions"><div class="mobile-more-action-group" role="group" aria-label="الحساب والتطبيق"><button type="button" class="mobile-more-action" id="mobile-more-account"><span class="mobile-more-action-icon" aria-hidden="true">'+navIcon("more-account")+'</span><strong>الحساب والهوية</strong></button><button type="button" class="mobile-more-action" id="mobile-more-settings"><span class="mobile-more-action-icon" aria-hidden="true">'+navIcon("more-settings")+'</span><strong>الإعدادات</strong></button>'+switchButton+'<button type="button" class="mobile-more-action" id="mobile-more-install"><span class="mobile-more-action-icon" aria-hidden="true">'+navIcon("more-install")+'</span><strong>تثبيت التطبيق</strong></button></div><button type="button" class="mobile-more-action is-danger mobile-more-logout" id="mobile-more-logout"><span class="mobile-more-action-icon" aria-hidden="true">'+navIcon("more-logout")+'</span><strong>تسجيل الخروج</strong></button></div></dialog>';
 }
-function closeMobileMore(){const dialog=$("#mobile-more-dialog");if(dialog?.open){try{dialog.close()}catch{dialog.removeAttribute("open")}}}
+function filterMobileMoreNav(query){
+ const dialog=$("#mobile-more-dialog");if(!dialog)return;
+ const needle=String(query||"").trim();
+ let anyVisible=false;
+ dialog.querySelectorAll(".mobile-more-scroll .nav-section").forEach(section=>{
+  let visible=0;
+  section.querySelectorAll(".nav-btn[data-tab]").forEach(btn=>{
+   const label=(btn.querySelector(".nav-label")?.textContent||btn.textContent||"").trim();
+   const show=!needle||label.includes(needle);
+   btn.hidden=!show;
+   if(show)visible++;
+  });
+  section.hidden=!visible;
+  if(visible)anyVisible=true;
+ });
+ const empty=$("#mobile-more-noresults");if(empty)empty.hidden=!(needle&&!anyVisible);
+}
+function closeMobileMore(){const dialog=$("#mobile-more-dialog");const opener=$("#mobile-more-open");if(opener)opener.setAttribute("aria-expanded","false");if(dialog?.open){try{dialog.close()}catch{dialog.removeAttribute("open")}}}
 
 /* ---- البحث الشامل: صفحة، طالب، فوج — مع روابط مباشرة ---- */
 const SEARCH_PAGE_ALIASES={
@@ -1090,13 +1125,21 @@ function shell(){
  app.innerHTML='<div class="layout app-shell"><nav class="sidebar" aria-label="القائمة الرئيسية"><div class="sidebar-brand"><img class="sidebar-brand-logo" src="/icon.svg" alt="" width="48" height="48"><span class="sidebar-brand-copy"><strong>أكاديمية الإحسان</strong><small>في بناء الإنسان</small></span></div><div class="sidebar-navigation">'+navMarkup()+'</div><button class="nav-btn mobile-settings" id="mobile-settings" type="button" aria-label="إعدادات الأكاديمية"><span class="nav-icon-wrap" aria-hidden="true">⚙</span><span class="nav-label">الإعدادات</span></button><button class="nav-btn mobile-logout" id="mobile-logout" type="button" aria-label="تسجيل الخروج"><span class="nav-icon-wrap" aria-hidden="true">↪</span><span class="nav-label">خروج</span></button><div class="sidebar-bottom">' +(showModuleSwitch?'<button class="module-switch" id="switch-module" type="button"><span aria-hidden="true">↔</span> '+(S.mode==="school"?"منهج الإحسان (قريبًا)":"الذهاب إلى المدرسة القرآنية")+'</button>':"")+'</div></nav><section class="workspace"><header class="workspace-head"><div class="workspace-heading"><div class="breadcrumbs"><strong id="workspace-title">'+esc(currentTitle)+'</strong></div><p>'+esc(role)+'</p></div><label class="workspace-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="nav-search" type="search" autocomplete="off" placeholder="ابحث عن طالب أو صفحة…" aria-label="بحث شامل في الأكاديمية" aria-controls="global-search-results" aria-expanded="false" role="combobox"><kbd class="search-kbd" aria-hidden="true">Ctrl K</kbd></label><datalist id="nav-search-options">'+options+'</datalist><div id="global-search-results" class="global-search-results" role="listbox" aria-label="نتائج البحث" hidden></div><div class="workspace-wallet" id="workspace-wallet" aria-live="polite"></div><button class="workspace-user" id="identity-open" type="button" aria-haspopup="dialog" aria-label="حسابي: '+esc(displayUserName)+' — '+esc(role)+'"><span class="workspace-status" aria-hidden="true"></span><span class="workspace-user-copy"><strong>'+esc(displayUserName)+'</strong><small>'+esc(role)+'</small></span><span class="workspace-user-caret" aria-hidden="true">⌄</span></button></header><div class="content-area">'+banner+'<section id="view" class="content"><div class="loading">جار التحميل…</div></section></div></section></div>'+mobilePrimaryMarkup()+mobileMoreMarkup();
  const actionBar=$("#top-actions"),innerHeader=document.querySelector(".workspace-head");if(actionBar&&innerHeader)innerHeader.appendChild(actionBar);
  document.querySelectorAll(".nav-btn[data-tab]").forEach(b=>b.onclick=()=>{closeMobileMore();go(b.dataset.tab)});document.querySelectorAll(".mobile-primary-item[data-tab]").forEach(b=>b.onclick=()=>go(b.dataset.tab));$("#mobile-settings")?.addEventListener("click",showSettings);$("#mobile-logout")?.addEventListener("click",logout);
-  const moreDialog=$("#mobile-more-dialog");
-  $("#mobile-more-open")?.addEventListener("click",()=>{if(typeof moreDialog?.showModal==="function")moreDialog.showModal();else moreDialog?.setAttribute("open","")});
+  const moreDialog=$("#mobile-more-dialog"),moreOpenBtn=$("#mobile-more-open"),moreSearchInput=$("#mobile-more-search");
+  moreDialog?.addEventListener("close",()=>{if(moreOpenBtn)moreOpenBtn.setAttribute("aria-expanded","false")});
+  moreOpenBtn?.addEventListener("click",()=>{
+   if(moreSearchInput){moreSearchInput.value="";filterMobileMoreNav("")}
+   if(moreOpenBtn)moreOpenBtn.setAttribute("aria-expanded","true");
+   if(typeof moreDialog?.showModal==="function")moreDialog.showModal();else moreDialog?.setAttribute("open","");
+   const navCount=moreDialog?.querySelectorAll(".mobile-more-scroll .nav-btn[data-tab]").length||0;
+   if(navCount>12)moreSearchInput?.focus({preventScroll:true});
+  });
   $("#mobile-more-close")?.addEventListener("click",closeMobileMore);
   moreDialog?.addEventListener("click",event=>{if(event.target===moreDialog)closeMobileMore()});
+  moreSearchInput?.addEventListener("input",()=>filterMobileMoreNav(moreSearchInput.value));
+  moreSearchInput?.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();moreSearchInput.value="";filterMobileMoreNav("")}});
   $("#mobile-more-account")?.addEventListener("click",()=>{closeMobileMore();identitySheet()});
   $("#mobile-more-settings")?.addEventListener("click",()=>{closeMobileMore();showSettings()});
-  $("#mobile-more-admin")?.addEventListener("click",()=>{closeMobileMore();showSettings()});
   $("#mobile-more-switch")?.addEventListener("click",()=>{closeMobileMore();switchModule()});
   $("#mobile-more-install")?.addEventListener("click",()=>{closeMobileMore();showInstallGuide()});
   $("#mobile-more-logout")?.addEventListener("click",()=>{closeMobileMore();logout()});
@@ -1276,28 +1319,63 @@ function storeTermsMarkup(summary){
 }
 function storeGoalId(){try{return localStorage.getItem("ihsan_store_goal")||""}catch{return ""}}
 function setStoreGoalId(id){try{if(id)localStorage.setItem("ihsan_store_goal",String(id));else localStorage.removeItem("ihsan_store_goal")}catch{}}
+function storeMode(){try{return localStorage.getItem("ihsan_store_mode")==="kids"?"kids":"pro"}catch{return "pro"}}
+function setStoreMode(m){try{localStorage.setItem("ihsan_store_mode",m==="kids"?"kids":"pro")}catch{}}
 function storeCategoryOf(item){
  const name=String(item?.name||"");
  const hay=name+" "+String(item?.description||"");
  if(/مصحف|قرآن|جزء|تفسير|سورة/.test(hay)) return {id:"quran",name:"القرآن والكتب",icon:"📖"};
+ if(/طقم|لبس رياضي|حذاء|قميص|بنطال/.test(hay)) return {id:"apparel",name:"ملابس وأحذية",icon:"👕"};
+ if(/ملعب|كرة قدم/.test(hay)) return {id:"sport",name:"ملاعب ورياضة",icon:"⚽"};
+ if(/سكوتر|دراجة|مركبة/.test(hay)) return {id:"transport",name:"تنقل ومركبات",icon:"🛴"};
+ if(/بلايستيشن|PlayStation|وحدة تحكم|بطاقة ألعاب|ألعاب/.test(hay)) return {id:"games",name:"ألعاب وترفيه",icon:"🎮"};
  if(/سماع|سماعة|إلكترون|شاحن|جهاز|ساعة/.test(hay)) return {id:"tech",name:"إلكترونيات",icon:"🎧"};
- if(/قسيم|بطاقة|قسيمة|كوبون|هدية/.test(hay)) return {id:"gift",name:"قسائم وهدايا",icon:"🎫"};
+ if(/قسيم|قسيمة|كوبون|هدية/.test(hay)) return {id:"gift",name:"قسائم وهدايا",icon:"🎫"};
  if(/حقيبة|قلم|دفتر|مكتبي|أدوات/.test(hay)) return {id:"tools",name:"مستلزمات",icon:"🎒"};
  const icon=String(item?.icon||"🎁").trim()||"🎁";
  return {id:"cat-"+icon,name:"مكافآت",icon};
 }
+function storeKidsMarkup(items,summary,redemptions,balance){
+ const live=items.filter(i=>Number(i.active)!==0);
+ let html='<section class="card store-student kids-store"><div class="kids-head"><span class="eyebrow">متجر أكاديمية الإحسان 🎁</span><h3>اجمع النقاط… واختر هديتك 🎁</h3><p>كلّما حفظتَ أكثر كسبتَ نقاطاً أكثر، ثم استبدلها بلعبٍ مع أصدقائك في ملاعب الأكاديمية!</p><div class="kids-points">⭐ نقاطي: <strong>'+balance+'</strong> نقطة</div><div class="store-view-toggle" role="group" aria-label="وضع عرض المتجر"><button type="button" class="store-mode-btn is-active" data-store-mode="kids">🧒 وضع الأطفال البسيط</button><button type="button" class="store-mode-btn" data-store-mode="pro">🏆 الوضع الاحترافي</button></div></div>';
+ html+='<div class="kids-steps"><div><span>1</span><strong>احفظ وتدبّر 📖</strong><small>نقاطك تزيد مع كل إنجاز</small></div><div><span>2</span><strong>اختر هديتك 🎁</strong><small>اضغط زر «أريد هذا!»</small></div><div><span>3</span><strong>العَب مع أصدقائك ⚽</strong><small>في الوقت الذي يحدده الشيخ</small></div></div>';
+ if(!live.length){ html+='<div class="store-empty-honest"><strong>لا توجد هدايا متاحة الآن 🌱</strong><p>ستظهر هنا هداياك الحقيقية فور اعتماد الإدارة لها، ورصيدك محفوظ ولا ينقص بانتظارها.</p></div>'; }
+ else{
+  html+='<div id="store-grid" class="kids-grid">'+live.map(p=>{
+   const st=storeItemState(p,balance); const pct=Math.min(100,Math.round(balance/Math.max(1,Number(p.cost))*100));
+   let btn;
+   if(st.maxed) btn='<button type="button" class="btn kids-btn" disabled>✅ حجزتَ مكانك! استمتع باللعب</button>';
+   else if(st.soldOut) btn='<button type="button" class="btn kids-btn" disabled>😅 نفدت الأماكن الآن</button>';
+   else if(st.missing>0) btn='<button type="button" class="btn kids-btn" disabled>⭐ ينقصك '+st.missing+' نقطة يا بطل</button>';
+   else btn='<button type="button" class="btn kids-btn" data-redeem="'+esc(p.id)+'">🎁 أريد هذا!</button>';
+   const prog=(st.missing>0&&!st.soldOut&&!st.maxed)?'<div class="kids-progress" role="progressbar" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+pct+'%"></i></div><p class="kids-progress-note">ينقصك <strong>'+st.missing+'</strong> نقطة فقط يا بطل! 💪</p>':"";
+   return '<article class="kids-card">'+storeItemImage(p)+'<div class="kids-card-body"><strong>'+esc(p.name)+'</strong><p>'+esc(p.description||"")+'</p><div class="kids-meta"><span class="kids-price">'+Number(p.cost)+' نقطة</span><span>🎟️ الأماكن المتبقية: '+(st.stock===null?"متوفر":st.stock)+'</span></div>'+prog+btn+'</div></article>';
+  }).join("")+'</div>';
+ }
+ const myOrders=(redemptions||[]).slice(0,20);
+ html+='<div class="store-myorders kids-orders"><h3>🧾 حجوزاتي</h3>';
+ if(!myOrders.length) html+='<div class="store-empty-orders">لا توجد حجوزات بعد… اختر هديتك الأولى من الأعلى!</div>';
+ else html+='<div class="kids-orders-list">'+myOrders.map(o=>{const status=String(o.status||"pending");const code=String(o.id||"").slice(-8).toUpperCase()||"—";return '<article class="kids-order"><span class="kids-order-ic" aria-hidden="true">⚽</span><div class="kids-order-main"><strong>'+esc(o.item_name||"مكافأة")+'</strong><small>رقم الحجز: #'+esc(code)+' · خصم '+Number(o.cost||0)+' نقطة</small></div><span class="store-status store-status-'+esc(status)+'">'+esc(pointsStatusLabel(status))+'</span>'+(status!=="cancelled"&&status!=="rejected"?'<button class="btn secondary" type="button" data-store-receipt="'+esc(o.id)+'" data-receipt-name="'+esc(o.item_name||"")+'" data-receipt-code="'+esc(code)+'" data-receipt-date="'+esc(pointsDate(o.requested_at))+'">تذكرة الاستلام</button>':'')+'</article>';}).join("")+'</div>';
+ html+='</div>';
+ html+='<div id="store-receipt-modal" class="store-modal" hidden><div class="store-modal-card store-receipt-card" role="dialog" aria-modal="true" aria-labelledby="store-receipt-title"><div class="store-modal-head"><div><span class="eyebrow">تذكرة استلام مكافأة</span><h3 id="store-receipt-title" style="margin:4px 0 0">إيصال الاستلام</h3></div><button type="button" class="btn secondary store-modal-close" id="store-receipt-close" aria-label="إغلاق">✕</button></div><div class="store-receipt-qr" id="store-receipt-qr"></div><div class="store-receipt-info"><strong id="store-receipt-code"></strong><p id="store-receipt-name" class="muted" style="margin:4px 0"></p><small id="store-receipt-date" class="muted"></small></div><p class="muted small" style="text-align:center;margin:0">أبرز هذا الرقم للشيخ أو المشرف وقت اللعب.</p></div></div>';
+ html+='</section>';
+ return html;
+}
 function storeStudentMarkup(store,summary,redemptions){
- const items=(store?.items||[]).filter(item=>Number(item.active)!==0);
+ const items=(store?.items||[]); // المفعّلة متاحة للاستبدال، وغير المفعّلة تظهر «قريباً — لاحقاً» بالصورة والاسم فقط
  const balance=Number(store?.balance??summary?.totals?.store??summary?.totals?.balance??0);
  const balanceLabel=summary?.totals?.mode==="separate"?"رصيد المتجر":"الرصيد الحالي المتاح";
  const goalId=storeGoalId();
  const goalItem=items.find(p=>String(p.id)===String(goalId));
- let html='<section class="card store-student store-v2"><div class="section-head store-hero-head"><div><span class="eyebrow">متجر مكافآت أكاديمية الإحسان</span><h3>استبدل نقاطك بمكافآت حقيقية</h3><p>نعرض فقط ما اعتمدته الإدارة ومتوفر فعليًا. '+balanceLabel+': <strong>'+balance+'</strong> نقطة.</p></div><div class="store-balance-pill"><span>رصيدك</span><strong>'+balance+'</strong><small>نقطة</small></div></div>';
+ let html='<section class="card store-student store-v2"><div class="section-head store-hero-head"><div><span class="eyebrow">متجر مكافآت أكاديمية الإحسان</span><h3>استبدل نقاطك بمكافآت حقيقية</h3><p>نعرض المكافآت المتاحة الآن للاستبدال، وما سيتوفر قريباً يظهر بشارة «قريباً — لاحقاً» بالصورة والاسم دون إمكانية استبدال بعد. '+balanceLabel+': <strong>'+balance+'</strong> نقطة.</p></div><div class="store-balance-pill"><span>رصيدك</span><strong>'+balance+'</strong><small>نقطة</small></div></div>';
+
+ html+='<div class="store-view-toggle" role="group" aria-label="وضع عرض المتجر"><button type="button" class="store-mode-btn'+(storeMode()==="kids"?" is-active":"")+'" data-store-mode="kids">🧒 وضع الأطفال البسيط</button><button type="button" class="store-mode-btn'+(storeMode()==="pro"?" is-active":"")+'" data-store-mode="pro">🏆 الوضع الاحترافي</button></div>';
+ if(storeMode()==="kids") return storeKidsMarkup(items,summary,redemptions,balance);
 
  if(goalItem){
   const pct=Math.min(100,Math.round((balance/Math.max(1,Number(goalItem.cost)))*100));
-  const rem=Math.max(0,Number(goalItem.cost)-balance);
-  html+='<div class="store-goal-banner"><div class="store-goal-main"><div class="store-goal-icon">🎯</div><div><div class="store-goal-kicker"><span class="pill">هدفي القادم</span><strong>'+esc(goalItem.name)+'</strong></div><p class="muted small">'+(rem===0?'مبارك! اكتملت نقاطك ويمكنك استبدال هذه المكافأة الآن.':'متبقٍ لك '+rem+' نقطة للوصول إلى هذا الهدف.')+'</p></div></div><div class="store-goal-progress"><div class="store-goal-meta"><span>نسبة الإنجاز</span><strong>'+pct+'%</strong></div><div class="store-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div></div></div>';
+  const rem=Math.max(0,Number(goalItem.cost)-balance); const goalSoon=Number(goalItem.active)===0;
+  html+='<div class="store-goal-banner"><div class="store-goal-main"><div class="store-goal-icon">🎯</div><div><div class="store-goal-kicker"><span class="pill">هدفي القادم</span><strong>'+esc(goalItem.name)+'</strong></div><p class="muted small">'+(goalSoon?'هذا هدفك القادم — سيتوفر قريباً، اجمع نقاطك من الآن!':(rem===0?'مبارك! اكتملت نقاطك ويمكنك استبدال هذه المكافأة الآن.':'متبقٍ لك '+rem+' نقطة للوصول إلى هذا الهدف.'))+'</p></div></div><div class="store-goal-progress"><div class="store-goal-meta"><span>نسبة الإنجاز</span><strong>'+pct+'%</strong></div><div class="store-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div></div></div>';
  }
 
  if(!items.length){
@@ -1354,17 +1432,17 @@ function storeStaffMarkup(store,canEdit){
   const stock=item.stock===null||item.stock===undefined?null:Number(item.stock);
   const soldOut=stock!==null&&stock<=0;
   return '<article class="store-admin-item'+(active?"":" is-hidden")+'">'+
-   '<div class="store-admin-item-top"><div class="store-admin-item-media"><span aria-hidden="true">'+esc(item.icon||"🎁")+'</span></div><div><strong>'+esc(item.name)+'</strong><div class="store-admin-item-meta"><span class="store-status '+(active?"store-status-fulfilled":"")+'">'+(active?"معروضة":"مخفية")+'</span>'+(soldOut?'<span class="store-status store-status-rejected">نفدت الكمية</span>':"")+'<span class="pill">'+Number(item.cost)+' نقطة</span></div></div></div>'+
+   '<div class="store-admin-item-top"><div class="store-admin-item-media"><span aria-hidden="true">'+esc(item.icon||"🎁")+'</span></div><div><strong>'+esc(item.name)+'</strong><div class="store-admin-item-meta"><span class="store-status '+(active?"store-status-fulfilled":"")+'">'+(active?"معروضة الآن":"قادمة قريباً")+'</span>'+(soldOut?'<span class="store-status store-status-rejected">نفدت الكمية</span>':"")+'<span class="pill">'+Number(item.cost)+' نقطة</span></div></div></div>'+
    '<small class="muted">'+esc(item.description||"")+'</small>'+
    '<div class="store-admin-item-facts"><span>المخزون: '+(stock===null?"بلا حد":stock)+'</span><span>حد الطالب: '+(item.max_per_student===null?"بلا حد":Number(item.max_per_student))+'</span><span>الترتيب: '+Number(item.sort_order||0)+'</span></div>'+
-   '<div class="student-actions"><button class="btn secondary" type="button" data-store-edit="'+esc(item.id)+'">تعديل</button><button class="btn secondary" type="button" data-store-toggle="'+esc(item.id)+'">'+(active?"إخفاء":"إظهار")+'</button></div></article>';
+   '<div class="student-actions"><button class="btn secondary" type="button" data-store-edit="'+esc(item.id)+'">تعديل</button><button class="btn secondary" type="button" data-store-toggle="'+esc(item.id)+'">'+(active?"تعليق — قادمة قريباً":"تفعيل الآن")+'</button></div></article>';
  }).join("");
  const activeCount=items.filter(item=>Number(item.active)!==0).length;
  const soldOutCount=items.filter(item=>item.stock!==null&&item.stock!==undefined&&Number(item.stock)<=0).length;
  const stockTotal=items.reduce((sum,item)=>sum+(item.stock===null||item.stock===undefined?0:Number(item.stock)),0);
  return '<section class="card store-admin"><div class="section-head"><div><span class="eyebrow">إدارة المتجر</span><h3>أضف مكافآت حقيقية فقط</h3><p>لا توجد مواد افتراضية. أدخل كتالوج الأكاديمية المعتمد فقط: الاسم والتكلفة والصورة والمخزون وشروط الصرف.</p></div></div>'+
  '<div class="stats store-admin-stats"><div class="stat"><small>إجمالي المواد</small><strong>'+items.length+'</strong></div><div class="stat"><small>المعروضة للطلاب</small><strong>'+activeCount+'</strong></div><div class="stat"><small>نفدت كميتها</small><strong>'+soldOutCount+'</strong></div><div class="stat"><small>إجمالي المخزون</small><strong>'+stockTotal+'</strong></div></div>'+
- '<h4 id="store-form-title">إضافة مادة إلى المتجر</h4><form id="store-item-form" class="form-grid"><input type="hidden" name="item_id" value=""><label class="field">اسم المادة<input name="name" required maxlength="160"></label><label class="field">التكلفة (رصيد النقاط)<input name="cost" type="number" min="1" max="100000" required></label><label class="field">المخزون (فارغ = بلا حد)<input name="stock" type="number" min="0"></label><label class="field">حد الطالب (فارغ = بلا حد)<input name="max_per_student" type="number" min="1"></label><label class="field">الرمز<input name="icon" maxlength="8" placeholder="🎁"></label><label class="field">رابط الصورة (اختياري)<input name="image_url" maxlength="500" placeholder="https://..."></label><label class="field">الترتيب<input name="sort_order" type="number" value="0"></label><label class="field wide">الوصف<textarea name="description" maxlength="2000" rows="2"></textarea></label><label class="field wide"><span><input name="active" type="checkbox" checked> معروضة للطلاب الآن</span></label><div class="student-actions"><button class="btn" type="submit">حفظ المادة</button><button class="btn secondary" type="button" id="store-form-cancel" hidden>إلغاء التعديل</button></div></form>'+
+ '<h4 id="store-form-title">إضافة مادة إلى المتجر</h4><form id="store-item-form" class="form-grid"><input type="hidden" name="item_id" value=""><label class="field">اسم المادة<input name="name" required maxlength="160"></label><label class="field">التكلفة (رصيد النقاط)<input name="cost" type="number" min="1" max="100000" required></label><label class="field">المخزون (فارغ = بلا حد)<input name="stock" type="number" min="0"></label><label class="field">حد الطالب (فارغ = بلا حد)<input name="max_per_student" type="number" min="1"></label><label class="field">الرمز<input name="icon" maxlength="8" placeholder="🎁"></label><label class="field">رابط الصورة (اختياري)<input name="image_url" maxlength="500" placeholder="https://..."></label><label class="field">الترتيب<input name="sort_order" type="number" value="0"></label><label class="field wide">الوصف<textarea name="description" maxlength="2000" rows="2"></textarea></label><label class="field wide"><span><input name="active" type="checkbox" checked> معروضة للطلاب الآن (غير المفعّلة تظهر «قريباً — لاحقاً» بالصورة والاسم)</span></label><div class="student-actions"><button class="btn" type="submit">حفظ المادة</button><button class="btn secondary" type="button" id="store-form-cancel" hidden>إلغاء التعديل</button></div></form>'+
  '<h4>المواد الحالية</h4><div class="store-admin-grid">'+(rows||'<p class="muted">لم تُضف مواد إلى المتجر بعد.</p>')+'</div></section>';
 }
 
@@ -1431,6 +1509,9 @@ async function pointsPage(v){
  v.innerHTML=html;
  $("#points-student-select")?.addEventListener("change",e=>{S.pointsStudentId=e.target.value;pointsPage(v)});
 
+ // تبديل وضع المتجر: بسيط للأطفال أو احترافي منظم (يُحفظ اختيار الطالب على جهازه).
+ v.querySelectorAll("[data-store-mode]").forEach(b=>b.onclick=()=>{setStoreMode(b.dataset.storeMode);pointsPage(v);});
+
  // إلغاء الطالب طلب الصرف قبل القرار: يعيد الرصيد والمخزون من جهة الخادم.
  v.querySelectorAll("[data-store-cancel]").forEach(btn=>btn.onclick=async()=>{
   if(!(await uiConfirm("إلغاء طلب الصرف وإعادة رصيده ومخزونه؟",{title:"إلغاء طلب الصرف",tone:"danger",confirmLabel:"نعم، ألغِ الطلب",cancelLabel:"تراجع"})))return;
@@ -1442,7 +1523,7 @@ async function pointsPage(v){
  // student store v2: filters + product details + goal + receipt
  const grid=$("#store-grid");
  if(grid){
-  const allItems=(store.items||[]).filter(it=>Number(it.active)!==0);
+  const allItems=(store.items||[]); // تشمل «قريباً» للعرض؛ الاستبدال محمي من الخادم ومن حالة الزر
   const balance=Number(store?.balance??summary?.totals?.store??summary?.totals?.balance??0);
   let activeCat="all";
   const byId=id=>allItems.find(x=>String(x.id)===String(id));
@@ -1454,7 +1535,7 @@ async function pointsPage(v){
    let list=allItems.filter(p=>{
     if(activeCat!=="all" && storeCategoryOf(p).id!==activeCat) return false;
     if(Number(p.cost)>maxPts) return false;
-    if(affordable && Number(p.cost)>balance) return false;
+    if(affordable && (Number(p.active)===0 || Number(p.cost)>balance)) return false;
     const hay=(String(p.name||"")+" "+String(p.description||"")).toLowerCase();
     if(q && !hay.includes(q)) return false;
     return true;
@@ -1475,17 +1556,18 @@ async function pointsPage(v){
     const pct=Math.min(100,Math.round((balance/Math.max(1,Number(p.cost)))*100));
     const cat=storeCategoryOf(p);
     const isGoal=String(goal)===String(p.id);
-    const canRedeem=!state.soldOut && !state.maxed && state.missing===0;
-    const btnLabel=state.soldOut?"نفدت الكمية":state.maxed?"بلغت الحد الأقصى":canRedeem?"استبدال الآن":("ينقصك "+state.missing+" نقطة");
-    const btnClass=state.soldOut||state.maxed?"btn secondary":"btn"+(canRedeem?"":" secondary");
-    return '<article class="store-reco-card store-product-card'+(isGoal?" is-goal":"")+(state.missing>0?" store-reco-card--locked":"")+'">'+
-     '<div class="store-card-top" data-store-open="'+esc(p.id)+'" role="button" tabindex="0">'+storeItemImage(p)+'<button type="button" class="store-goal-star '+(isGoal?"is-on":"")+'" data-store-goal="'+esc(p.id)+'" title="تعيين كهدف قادم" aria-label="تعيين كهدف قادم">★</button></div>'+
+    const soon=Number(p.active)===0;
+    const canRedeem=!soon && !state.soldOut && !state.maxed && state.missing===0;
+    const btnLabel=soon?"قريباً — لاحقاً":state.soldOut?"نفدت الكمية":state.maxed?"بلغت الحد الأقصى":canRedeem?"استبدال الآن":("ينقصك "+state.missing+" نقطة");
+    const btnClass=soon||state.soldOut||state.maxed?"btn secondary":"btn"+(canRedeem?"":" secondary");
+    return '<article class="store-reco-card store-product-card'+(isGoal?" is-goal":"")+(soon?" is-soon":"")+(state.missing>0&&!soon?" store-reco-card--locked":"")+'">'+
+     '<div class="store-card-top" data-store-open="'+esc(p.id)+'" role="button" tabindex="0">'+storeItemImage(p)+(soon?'<span class="store-soon-badge">قريباً — لاحقاً</span>':"")+'<button type="button" class="store-goal-star '+(isGoal?"is-on":"")+'" data-store-goal="'+esc(p.id)+'" title="تعيين كهدف قادم" aria-label="تعيين كهدف قادم">★</button></div>'+
      '<div class="store-card-body" data-store-open="'+esc(p.id)+'" role="button" tabindex="0"><div class="store-card-meta"><span>'+esc(cat.icon+" "+cat.name)+'</span><span>'+(state.stock===null?"متوفر":"المتوفر: "+state.stock)+'</span></div>'+
      '<strong class="store-card-title">'+esc(p.name)+'</strong>'+
      '<p class="store-card-desc">'+esc(p.description||"مكافأة معتمدة لطلاب أكاديمية الإحسان.")+'</p></div>'+
      '<div class="store-card-foot"><div class="store-card-price"><span class="store-cost">'+Number(p.cost)+'</span> <small>نقطة</small>'+(state.missing>0&&!state.soldOut?'<span class="store-pct">'+pct+'%</span>':"")+'</div>'+
      (state.missing>0&&!state.soldOut?'<div class="store-mini-progress" aria-hidden="true"><i style="width:'+pct+'%"></i></div>':'')+
-     '<button type="button" class="'+btnClass+'" data-redeem="'+esc(p.id)+'"'+((state.soldOut||state.maxed)?" disabled":"")+'>'+btnLabel+'</button></div></article>';
+     '<button type="button" class="'+btnClass+'" data-redeem="'+esc(p.id)+'"'+((soon||state.soldOut||state.maxed)?" disabled":"")+'>'+btnLabel+'</button></div></article>';
    }).join("");
   };
   const syncPills=()=>{
@@ -1496,7 +1578,7 @@ async function pointsPage(v){
   $("#store-affordable")?.addEventListener("change",renderGrid);
   $("#store-sort")?.addEventListener("change",renderGrid);
   $("#store-max-points")?.addEventListener("input",e=>{const l=$("#store-max-label"); if(l) l.textContent=String(e.target.value||""); renderGrid();});
-  renderGrid();
+  if(storeMode()!=="kids") renderGrid();
 
   // goal toggle (refresh page to update banner)
   grid.addEventListener("click",e=>{
@@ -1517,12 +1599,12 @@ async function pointsPage(v){
    $("#store-modal-desc").textContent=p.description||"مكافأة معتمدة لطلاب أكاديمية الإحسان.";
    const noteField=$("#store-modal-note"); if(noteField) noteField.value="";
    $("#store-modal-cost").textContent=Number(p.cost)+" نقطة";
-   $("#store-modal-stock").textContent=state.stock===null?"غير محدود":(state.stock+" قطعة");
+   $("#store-modal-stock").textContent=Number(p.active)===0?"قريباً":(state.stock===null?"غير محدود":(state.stock+" قطعة"));
    const media=$("#store-modal-media"); if(media) media.innerHTML=storeItemImage(p);
-   const rBtn=$("#store-modal-redeem");
-   const canRedeem=!state.soldOut && !state.maxed && state.missing===0;
+   const rBtn=$("#store-modal-redeem"); const soon=Number(p.active)===0;
+   const canRedeem=!soon && !state.soldOut && !state.maxed && state.missing===0;
    rBtn.disabled=!canRedeem;
-   rBtn.textContent=state.soldOut?"نفدت الكمية":state.maxed?"بلغت الحد الأقصى":canRedeem?"تأكيد الاستبدال":"رصيدك لا يكفي الآن";
+   rBtn.textContent=soon?"ستُفعَّل قريباً":state.soldOut?"نفدت الكمية":state.maxed?"بلغت الحد الأقصى":canRedeem?"تأكيد الاستبدال":"رصيدك لا يكفي الآن";
    rBtn.onclick=async()=>{ if(rBtn.disabled) return; setBusy(rBtn,true,"جارٍ تنفيذ الطلب..."); try{const note=($("#store-modal-note")?.value||"").trim();const result=await api("/store/redeem",{method:"POST",body:JSON.stringify({item_id:p.id,note,request_id:(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())})}); closeModal(); toast("تم إرسال طلب الصرف. الرصيد المتبقي: "+result.balance); await pointsPage(v);}catch(err){setBusy(rBtn,false); toast(err.message,true);} };
    const gBtn=$("#store-modal-goal"); gBtn.textContent=storeGoalId()===String(p.id)?"إزالة من الهدف":"تعيين كهدف";
    gBtn.onclick=()=>{ if(storeGoalId()===String(p.id)) setStoreGoalId(""); else setStoreGoalId(p.id); closeModal(); pointsPage(v); };
@@ -2325,7 +2407,7 @@ async function cardPage(v){
    قائمة الجوال الثابتة أو هيكل التطبيق في تقسيم صفحات A4. */
 function buildCardsPrintDoc(mode,sections){
  const links=[...document.querySelectorAll('link[rel="stylesheet"]')].map(link=>'<link rel="stylesheet" href="'+esc(link.getAttribute("href"))+'">').join("");
- const identity=document.documentElement.dataset.identity||"ruby-night";
+ const identity=document.documentElement.dataset.identity||"emerald-night";
  const printCss='@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}'
   +'body[data-print="cards"]>#cards-print-root{display:block}'
   +'body[data-print="cards"] #cards-print-root .cards-print-page{width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;margin:0!important;padding:10mm!important;border:0!important;border-radius:0!important;box-sizing:border-box!important;overflow:hidden!important;background:#fff!important;break-after:page!important;page-break-after:always!important}'
@@ -2465,7 +2547,7 @@ function quranEightMonthMarkup(pathData){
  const planCards=Object.entries(plans).map(([id,p])=>'<article class="quran-eight-plan"><span class="quran-eight-num">'+esc(String(p.thumns))+'</span><strong>'+esc(p.label||id)+'</strong><small>مقدار تجريبي قابل للمراجعة · خمسة أيام عمل مع يوم استراحة</small></article>').join("");
  const catRows=Object.entries(cats).map(([id,c])=>'<tr><th>'+esc(c.label||id)+'</th><td>'+esc(c.thabitLabel||"")+' يوميًا</td><td>'+Number(c.workDays||5)+' أيام أسبوعيًا</td></tr>').join("");
  const wardChips=Object.entries(ward).map(([id,label])=>'<span class="world-chip"><b>الورد</b> '+esc(label)+'</span>').join("");
- return '<section class="card quran-plans-eight"><div class="section-head"><div><span class="eyebrow">نموذج تجريبي · قيد المراجعة</span><h3>مقترحات الحفظ والتثبيت والورد</h3><p>هذه المقادير والجداول تجريبية وليست اعتمادًا نهائيًا. لا تُفرض على الطالب ولا تتغير خطته تلقائيًا؛ يراجع الشيخ ما يناسبه ويعتمده قبل التكليف.</p></div></div>'
+ return '<section class="card quran-plans-eight"><div class="section-head"><div><span class="eyebrow">منهج الثمانية أشهر · معتمد</span><h3>الحفظ والتثبيت والورد</h3><p>مقادير المنهج المعتمد: حفظ بأثمان أسبوعية (4 أو 8 أو 12)، وتثبيت إجباري بحسب فئة المحفوظ، وورد يومي 1 أو 2 أو 4 أحزاب أو ورد فمي بشوق. لا تتغير خطة الطالب تلقائيًا؛ يختارها ويراجعها الشيخ.</p></div></div>'
   +'<div class="quran-eight-grid">'+planCards+'</div>'
   +'<h4>التثبيت بحسب مقدار المحفوظ</h4><div class="table-wrap"><table><thead><tr><th>مقدار المحفوظ</th><th>التثبيت اليومي</th><th>أيام العمل</th></tr></thead><tbody>'+catRows+'</tbody></table></div>'
   +'<h4>الورد اليومي (مستقل عن الحفظ والتثبيت)</h4><div class="quran-path-chips">'+wardChips+'</div><p class="muted small">الورد قراءة يومية مستقلة لا تُغني عن الحفظ الجديد ولا عن التثبيت، ولا يُحسب إنجازه بدلًا عنهما. تُسجّل الثلاثة مفصولة في حسابك، ولا تُخلط نقاطها بعضها ببعض.</p></section>';
@@ -2535,7 +2617,7 @@ function quranWeeklyPlan(info){
     workDays,
     ward:ward?quranFmtAmount(ward*workDays,"حزب"):"—",
     thabit:thabit&&info?.thabit_label?String(info.thabit_label)+" × "+workDays+" أيام":"—",
-    hifz:info?.hifz_amount?String(info.hifz_amount)+" "+String(info.hifz_unit||"")+" يوميًا":QURAN_POSITION_UNAVAILABLE
+    hifz:info?.hifz_amount?String(info.hifz_amount)+" "+String(info.hifz_unit||"")+" يوميًا":"—"
   };
 }
 function quranKindCell(rows,kind,withReps){
@@ -2553,7 +2635,8 @@ function quranJourneyMetric(label,value,hint){
 }
 function quranJourneyIdentityMarkup(info,todayData,summary,plan,levels){
   const ward=Number(info.ward_ahzab||0);
-  const khatma=quranKhatmaDays(ward);
+  const isFami=info.ward_type==="fami_bishawq";
+  const khatma=isFami?7:quranKhatmaDays(ward);
   const restName=info.rest_day===null||info.rest_day===undefined?"":(QURAN_WEEKDAYS[Number(info.rest_day)]||"");
   const streak=Number(todayData?.streak??summary?.streak??0);
   const planEntry=(levels||[]).find(level=>level.id===plan?.path_id);
@@ -2568,15 +2651,14 @@ function quranJourneyIdentityMarkup(info,todayData,summary,plan,levels){
     +'<span class="world-chip"><b>الاستدراك</b> '+(restName?esc(restName):"بدون يوم محدد")+'</span>'
     +'<span class="world-chip"><b>البداية</b> '+esc(info.start_date||"—")+'</span>'
     +'</div>'
-    +'<p class="muted small">حدود النموذج المعتمد: خطة الحفظ plan_a أو plan_b أو plan_c · الورد 1 أو 2 أو 4 أحزاب · يوم الاستدراك اختياري (0–6).</p>'
+    +'<p class="muted small">حدود الخطة: خطة الحفظ plan_a أو plan_b أو plan_c · الورد 1 أو 2 أو 4 أحزاب أو ورد فمي بشوق (ختمة 7 أيام) · يوم الاستدراك اختياري (0–6).</p>'
     +'<div class="quran-journey-metrics">'
-    +quranJourneyMetric("الورد اليومي",info.ward_label||"—","القيم المعتمدة: حزب أو حزبان أو أربعة أحزاب، والورد مستقل عن الحفظ والتثبيت.")
-    +quranJourneyMetric("أيام الختمة",khatma?khatma+" يوم قراءة":"غير متاح",khatma?"60 حزبًا ÷ "+ward+" حزب يوميًا = "+khatma+" يومًا.":"قيمة الورد خارج 1 أو 2 أو 4.")
+    +quranJourneyMetric("الورد اليومي",info.ward_label||"—","القيم المعتمدة: حزب أو حزبان أو أربعة أحزاب أو ورد فمي بشوق، والورد مستقل عن الحفظ والتثبيت.")
+    +quranJourneyMetric("أيام الختمة",khatma?khatma+" يوم قراءة":"غير متاح",isFami?"ختمة فمي بشوق في 7 أيام بترتيب السور.":khatma?"60 حزبًا ÷ "+ward+" حزب يوميًا = "+khatma+" يومًا.":"قيمة الورد خارج 1 أو 2 أو 4.")
     +quranJourneyMetric("التثبيت",info.thabit_label||"—","مشتق من فئة المحفوظ "+String(info.hifz_category_label||"—")+"، وليس من الورد.")
     +quranJourneyMetric("التكرارات","تُسجَّل مع كل تثبيت","لا يوجد معيار نهائي معتمد لعددها.")
     +'</div>'
-    +'<div class="quran-journey-equation"><strong>حساب أيام الختمة الموثقة:</strong> المصحف 60 حزبًا ÷ الورد اليومي ('+esc(String(ward||"—"))+') = <b>'+(khatma||"—")+'</b> يوم قراءة.'
-    +'<small>حساب رياضي من الورد المعتمد، وليس موعدًا معتمدًا للختمة. لا يحتسب يوم الاستدراك'+(restName?' ('+esc(restName)+')':"")+'، ولا يحدد النموذج كيف يُدمج يوم الاستدراك في موعد الختمة.</small></div>'
+    +'<div class="quran-journey-equation"><strong>حساب أيام الختمة الموثقة:</strong> '+(isFami?'ورد فمي بشوق: ختمة كاملة في <b>7</b> أيام بتقسيم فمي بشوق.':'المصحف 60 حزبًا ÷ الورد اليومي ('+esc(String(ward||"—"))+') = <b>'+(khatma||"—")+'</b> يوم قراءة.')+'<small>حساب رياضي من الورد المعتمد، وليس موعدًا معتمدًا للختمة. لا يحتسب يوم الاستدراك'+(restName?' ('+esc(restName)+')':"")+'، ولا يحدد النموذج كيف يُدمج يوم الاستدراك في موعد الختمة.</small></div>'
     +(planEntry?'<p class="muted small">مسار الختمة المسجّل في خطتك: <strong>'+esc(planEntry.name)+'</strong>'+(planEntry.duration_days?' · '+Number(planEntry.duration_days)+' يومًا':' · مدة مرنة')+'. هذه مدة المسار الاختياري، وليست مشتقة من الورد.</p>':"")
     +'</section>';
 }
@@ -2594,9 +2676,9 @@ function quranJourneyStatusMarkup(todayData,summary,monthLogs,available=true){
     +'</div>'
     +'<div class="quran-journey-link"><strong>الرابط التراكمي (ربط الجديد بما سبقه):</strong> '
     +(link?esc(link)+(linkStatus?' <span class="pill '+(linkStatus==="approved"?"is-good":"is-warn")+'">'+(linkStatus==="approved"?"معتمد":"بانتظار الاعتماد")+'</span>':""):"لم يُسجَّل رابط لهذا اليوم.")
-    +'<small>السجل التاريخي لا يعيد حقل الرابط؛ '+QURAN_POSITION_UNAVAILABLE+' للسجل القديم، ويظهر فقط ما في سجل اليوم الحالي.</small></div>'
+    +'<small>يظهر رابط اليوم الحالي فقط؛ موضع كل يوم محسوب في الجدول الشهري من سجلاتك المعتمدة.</small></div>'
     +'<p class="muted small">الإجمالي التراكمي المعتمد (كل الفترات):</p><div class="quran-journey-cumulative"><span>الحفظ المعتمد: '+Number(totals.hifz?.days||0)+' يومًا</span><span>التثبيت المعتمد: '+Number(totals.thabit?.days||0)+' يومًا</span><span>الورد المعتمد: '+Number(totals.ward?.days||0)+' يومًا</span><span>المحطات المعتمدة: '+Number(stations.approved||0)+' / 4</span><span>استدراكات مفتوحة: '+Number((makeups.open||0)+(makeups.planned||0))+'</span></div>'
-    +'<p class="muted small">الموضع في المصحف (السورة/الجزء/الحزب) لكل سجل: '+QURAN_POSITION_UNAVAILABLE+'. الجدول المعتمد يسجّل المقدار والوحدة والتكرارات وحالة الاعتماد، لا الموضع. والمقادير التراكمية لا تُجمع في رقم واحد لأن وحداتها قد تختلف؛ راجعها مفصلة في الجدول الشهري.</p>'
+    +'<p class="muted small">الموضع في المصحف محسوب لكل سجل حفظ من أول ثمن في خطتك زائد أثمان سجلاتك المعتمدة حتى ذلك اليوم، ويظهر في الجدول الشهري والأسبوعي تحت «الموضع».</p>'
     +'</section>';
 }
 function quranJourneyWeeklyTable(info,logs,monthKey){
@@ -2614,7 +2696,7 @@ function quranJourneyWeeklyTable(info,logs,monthKey){
       +'<td>'+quranKindCell(list,"hifz",false)+'</td>'
       +'<td>'+quranKindCell(list,"thabit",true)+'</td>'
       +'<td>'+quranKindCell(list,"ward",false)+'</td>'
-      +'<td><span class="quran-journey-na">'+QURAN_POSITION_UNAVAILABLE+'</span></td></tr>';
+      +'<td>'+(()=>{const posRow=[...list].reverse().find(r=>r.kind==="hifz"&&r.position_label);return posRow?esc(posRow.position_label)+'<small>حتى '+esc(posRow.day||"")+'</small>':'<span class="quran-journey-na">لا حفظ هذا الأسبوع</span>'})()+'</td></tr>';
   }).join("");
   return '<div class="table-wrap"><table class="quran-journey-table"><thead><tr><th>الأسبوع</th><th>الحفظ الجديد</th><th>التثبيت</th><th>الورد</th><th>الموضع</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
@@ -2628,7 +2710,7 @@ function quranJourneyMonthlyTable(monthHistory){
       +'<td>'+quranKindCell(logs,"thabit",true)+'</td>'
       +'<td>'+quranKindCell(logs,"ward",false)+'</td>'
       +'<td>'+counts.pending+'</td>'
-      +'<td><span class="quran-journey-na">'+QURAN_POSITION_UNAVAILABLE+'</span></td></tr>';
+      +'<td>'+(()=>{const posRow=[...(logs||[])].reverse().find(r=>r.kind==="hifz"&&r.position_label);return posRow?esc(posRow.position_label)+'<small>حتى '+esc(posRow.day||"")+'</small>':'<span class="quran-journey-na">لا حفظ هذا الشهر</span>'})()+'</td></tr>';
   }).join("");
   return '<div class="table-wrap"><table class="quran-journey-table"><thead><tr><th>الشهر</th><th>الحفظ الجديد</th><th>التثبيت</th><th>الورد</th><th>بانتظار الاعتماد</th><th>الموضع</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
@@ -2731,7 +2813,7 @@ function quranSchedulePrintSheet(info,summary,monthLogs,monthStr,name,extras={})
   const calRows=[];
   for(let i=0;i<calCells.length;i+=7)calRows.push('<tr>'+calCells.slice(i,i+7).join("")+'</tr>');
   win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>رحلتي القرآنية — '+esc(name||"")+'</title><style>'+quranPhCardStyles()+'</style></head><body>'
-    +'<div class="page"><h1>أكاديمية الإحسان — رحلتي القرآنية</h1><p class="meta">الطالب: <strong>'+esc(name||"")+'</strong> · التاريخ: '+esc(todayStr)+'</p><p class="meta"><strong>تنبيه:</strong> هذه الخطة نموذج تجريبي قابل للمراجعة؛ العرض مبني على النموذج المعتمد (خطط a/b/c · ورد 1/2/4 · استدراك اختياري)، والمعايير غير المعتمدة تبقى معلقة.</p>'
+    +'<div class="page"><h1>أكاديمية الإحسان — رحلتي القرآنية</h1><p class="meta">الطالب: <strong>'+esc(name||"")+'</strong> · التاريخ: '+esc(todayStr)+'</p><p class="meta"><strong>تنبيه:</strong> العرض مبني على منهج الثمانية أشهر المعتمد (خطط الحفظ الأسبوعية بالأثمان · فئات المحفوظ · ورد 1/2/4 أو فمي بشوق · اختبارات شهرية وبوابة صعود).</p>'
     +'<h2>هويتي وخطتي</h2><table><tbody>'
     +'<tr><th>الخطة</th><td>'+esc(infoSafe.hifz_plan_label||"—")+'</td></tr>'
     +'<tr><th>فئة المحفوظ</th><td>'+esc(infoSafe.hifz_category_label||"—")+'</td></tr>'
@@ -3067,8 +3149,9 @@ async function renderScanPanel(v,studentId){
   host.innerHTML='<section class="card scan-panel-card"><div class="section-head"><div><span class="eyebrow">المهمة: '+esc({attendance:"الحضور والغياب",hifz:"الحفظ الجديد",revision:"المراجعة والتثبيت",ward:"الورد اليومي",points:"إنجاز ونقاط",assignment:"تعيين مهمة للطالب",general:"متابعة شاملة"}[S.scanTaskType]||"غير محددة")+' · '+esc(S.scanDate||todayIso)+'</span><h3>'+esc(studentDisplayName(s.name||"طالب"))+'</h3><p>'+esc(s.group_name||"")+'</p></div><div class="student-actions"><button class="btn secondary" type="button" id="scan-open-profile">الملف الكامل</button><button class="btn secondary" type="button" id="scan-open-plans">خطط الطلاب واعتمادها</button></div></div>'
    +'<div class="stats"><div class="stat"><small>رصيد النقاط الموحد</small><strong>'+Number(t.balance??t.achievement??0)+'</strong></div></div>'
    +'<h4>خطته المعتمدة</h4>'+planChips
+   +(today.position?'<div class="notice"><strong>موضع اليوم الدقيق:</strong> الحفظ: '+esc(today.position.hifz_label||"—")+' · التثبيت: '+esc(today.position.thabit_segment_label||"—")+(today.position.ward_fami?' · ورد فمي بشوق اليوم '+Number(today.position.ward_fami.day_index||0)+': '+esc(today.position.ward_fami.label||""):"")+(today.monthly_gate?.blocked?' · <strong>بوابة الاختبار الشهري مغلقة</strong> حتى نجاح إعادة اختبار الحفظ':'')+'</div>':"")
    +'<h4>تسجيل الحضور اليوم</h4><div class="student-actions" id="scan-attendance-buttons">'+attButtons+'</div>'
-   +'<h4>تسجيل إنجاز اليوم (حفظ / تثبيت / ورد)</h4><div class="scan-quran-grid">'+quranQuick("hifz","الحفظ الجديد","",Array.from(new Set([info&&info.hifz_unit,"ثمن حزب","وجه","صفحة","سطر","آية"].filter(Boolean))),0,info?(info.hifz_unit||"صفحة"):"صفحة","ordinary")+quranQuick("thabit","التثبيت",info?info.thabit_amount:"",["حزب","نصف حزب","ثلاثة أثمان حزب","ربع حزب","ثمن حزب"],15,info?thabitUnitFor(info.thabit_amount):"ربع حزب","good")+quranQuick("ward","الورد اليومي",info?info.ward_ahzab:"",["حزب","حزبان","أربعة أحزاب"],0,info?wardUnitFor(info.ward_ahzab):"حزب")+'</div>'
+   +'<h4>تسجيل إنجاز اليوم (حفظ / تثبيت / ورد)</h4><div class="scan-quran-grid">'+quranQuick("hifz","الحفظ الجديد","",Array.from(new Set([info&&info.hifz_unit,"ثمن حزب","وجه","صفحة","سطر","آية"].filter(Boolean))),0,info?(info.hifz_unit||"صفحة"):"صفحة","ordinary")+quranQuick("thabit","التثبيت",info?info.thabit_amount:"",["حزب","نصف حزب","ثلاثة أثمان حزب","ربع حزب","ثمن حزب"],15,info?thabitUnitFor(info.thabit_amount):"ربع حزب","good")+quranQuick("ward","الورد اليومي",info?(info.ward_type==="fami_bishawq"?1:info.ward_ahzab):"",info&&info.ward_type==="fami_bishawq"?["ورد فمي بشوق","حزب","حزبان","أربعة أحزاب"]:["حزب","حزبان","أربعة أحزاب"],0,info?(info.ward_type==="fami_bishawq"?"ورد فمي بشوق":wardUnitFor(info.ward_ahzab)):"حزب")+'</div>'
    +'<h4>المهام اليومية الأخرى</h4><form id="scan-daily-effort" class="scan-daily-effort"><div class="scan-daily-effort-grid">'+EFFORT_TASKS.filter(([key])=>!["thabit","wird"].includes(key)).map(([key,label])=>'<label class="field">'+esc(label)+'<select data-scan-effort-task="'+key+'">'+effortStatusOptions(dailyEffortByTask[key])+'</select></label>').join("")+'</div><button class="btn" type="submit">حفظ المهام اليومية</button></form>'
    +(canGrantPoints&&pointsTaskSelected?'<h4>منح النقاط</h4><p class="muted small">اختر النشاط الذي أنجزه الطالب، أو أدخل النقاط يدويًا. لا تُضاف النقاط بمجرد المسح؛ تُحفظ بعد اعتماد النشاط بنجاح.</p><div class="student-actions" id="scan-activity-buttons">'+activityButtons+'</div><div id="scan-activity-result" class="muted small" aria-live="polite"></div><form id="scan-manual-award" class="form-grid"><label class="field">عدد النقاط<input type="number" name="points" min="1" max="1000" value="10" required></label><label class="field full">سبب المنح<input name="reason" required minlength="3" maxlength="500" placeholder="مثال: حفظ ثمن دون أخطاء"></label><button class="btn" type="submit">اعتماد النقاط</button></form>':'<div class="notice">'+(canGrantPoints?'اختر «إنجاز ونقاط» في نوع المهمة قبل المسح لإظهار أدوات منح النقاط.':'منح النقاط غير متاح لهذا الدور.')+'</div>')+adminPointTools
    +assignTaskMarkup
@@ -3124,6 +3207,7 @@ async function renderScanPanel(v,studentId){
       if(activity&&activity.startsWith("monthly_")){const raw=await uiPrompt("درجة الاختبار الشهري من 100 (نجاح 20 نقطة، امتياز 90 فأكثر 30 نقطة):",{title:"درجة الاختبار الشهري",inputMode:"numeric",placeholder:"0 - 100",confirmLabel:"اعتماد النقاط"});if(raw===null){btn.disabled=false;return}const grade=Number(raw);if(!Number.isInteger(grade)||grade<0||grade>100)throw new Error("أدخل درجة صحيحة بين 0 و100");payload.grade_percent=grade;}
       if(activity==="poetry")payload.request_id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2);
       const result=await api("/points/activity",{method:"POST",body:JSON.stringify(payload)});
+      if(result.passed===false){const msg="لم ينجح في الاختبار الشهري؛ فُتح استدراك إجباري وأُغلق الحفظ الجديد حتى يعيد وينجح";if(resultHost)resultHost.textContent="النتيجة: "+msg;toast(msg,true);await refresh();return}
       const first=(result.awards||[]).find(a=>a.kind==="achievement")||result.awards?.[0];const parts=first?[first.status==="awarded"?"+"+first.points+" نقطة":first.status==="duplicate"?"مكررة اليوم (لم تُمنح مرتين)":"بلغ الحد اليومي"]:["لا توجد قاعدة نقاط نشطة لهذا النشاط"];
       if(resultHost)resultHost.textContent="النتيجة: "+parts.join(" · ");
       toast("تم — "+parts.join(" · "));await refresh()}
@@ -3844,11 +3928,11 @@ const QURAN_KIND_UI={
 const QURAN_HIFZ_QUALITY_UI={perfect:{points:30,label:"بلا أخطاء"},tajweed:{points:25,label:"بالتجويد"},ordinary:{points:20,label:"عادي"}};
 const QURAN_THABIT_QUALITY_UI={excellent:"ممتاز",good:"جيد",needs_work:"يحتاج تثبيتًا"};
 // معاينة فقط؛ الخادم يعيد حساب النقاط بنفس القاعدة عند الحفظ والاعتماد.
-const QURAN_UNIT_HIZB_UI={"حزب":1,"حزبان":2,"أربعة أحزاب":4,"نصف حزب":0.5,"ربع حزب":0.25,"ثمن حزب":0.125,"ثلاثة أثمان حزب":0.375,"ثلاثة أرباع":0.75,"وجه":0.125,"صفحة":0.05,"سطر":0.05/15,"آية":0.003};
+const QURAN_UNIT_HIZB_UI={"حزب":1,"حزبان":2,"أربعة أحزاب":4,"نصف حزب":0.5,"ربع حزب":0.25,"ثمن حزب":0.125,"ثلاثة أثمان حزب":0.375,"ثلاثة أرباع":0.75,"وجه":0.125,"صفحة":0.05,"سطر":0.05/15,"آية":0.003,"ورد فمي بشوق":60/7};
 function quranComputedPointsUI(kind,amount,unit,quality){
   const n=Math.max(0,Number(amount)||0),hizb=n*(QURAN_UNIT_HIZB_UI[String(unit||"").trim()]??1);
   if(kind==="hifz"){const per=(QURAN_HIFZ_QUALITY_UI[quality]||QURAN_HIFZ_QUALITY_UI.ordinary).points;return n>0?Math.max(1,Math.round(Math.min(3,hizb*8)*per)):0}
-  if(kind==="ward")return n>0?Math.max(1,Math.round(Math.min(4,hizb)*10)):0;
+  if(kind==="ward"){const capped=String(unit||"").trim()==="ورد فمي بشوق"?hizb:Math.min(4,hizb);return n>0?Math.max(1,Math.round(capped*10)):0}
   if(kind==="thabit")return n>0?5:0;
   return 0;
 }
@@ -3895,7 +3979,9 @@ function quranEnrollMarkup(existing){
     '<label class="field">فئة المحفوظ<select name="hifz_category">'+Object.entries(QURAN_CAT_UI).map(([id,item])=>quranOption(id,item.label+" — "+item.thabitLabel+" يوميًا",p.hifz_category)).join("")+'</select></label>'+
     '<label class="field">مقدار الحفظ اليومي<input name="hifz_amount" required maxlength="80" value="'+esc(p.hifz_amount||"")+'" placeholder="مثال: 5 أسطر أو صفحة"></label>'+
     '<label class="field">وحدة القياس<select name="hifz_unit">'+["سطر","صفحة","آية","وجه"].map(unit=>quranOption(unit,unit,p.hifz_unit||"سطر")).join("")+'</select></label>'+
-    '<label class="field">الورد اليومي<select name="ward_ahzab">'+Object.entries(QURAN_WARD_UI).map(([id,label])=>quranOption(id,label,p.ward_ahzab)).join("")+'</select></label>'+
+    '<label class="field">نوع الورد<select name="ward_type">'+[["ahzab","أحزاب يومية (1 أو 2 أو 4)"],["fami_bishawq","ورد فمي بشوق — ختمة 7 أيام"]].map(([id,label])=>quranOption(id,label,p.ward_type||"ahzab")).join("")+'</select></label>'+
+    '<label class="field">مقدار الورد اليومي<select name="ward_ahzab">'+Object.entries(QURAN_WARD_UI).map(([id,label])=>quranOption(id,label,p.ward_ahzab)).join("")+'</select></label>'+
+    '<label class="field">أول ثمن ستحفظه جديدًا (1–480)<input type="number" min="1" max="480" name="hifz_start_thamn" value="'+esc(p.hifz_start_thamn||1)+'" placeholder="1 إن كنت تبدأ من الفاتحة"></label>'+
     '<label class="field">يوم الاستدراك (اختياري)<select name="rest_day"><option value="" '+(p.rest_day===null||p.rest_day===undefined?"selected":"")+'>بدون تثبيت يوم</option>'+QURAN_WEEKDAYS.map((name,i)=>quranOption(i,name,p.rest_day)).join("")+'</select></label>'+
     '<label class="field">تاريخ البداية<input type="date" name="start_date" value="'+esc(p.start_date||localDateISO())+'"></label>'+
     '</div>'+
@@ -3912,9 +3998,9 @@ function quranLogCard(kind,pathInfo,logged,options={}){
   const meta=QURAN_KIND_UI[kind];
   const blocked=kind==="hifz"&&options.blocked===true;
   const defaults=kind==="thabit"?{amount:pathInfo.thabit_amount,unit:"حزب",reps:15,link:"ربط المحفوظ بما سبقه"}
-    :kind==="ward"?{amount:pathInfo.ward_ahzab,unit:"حزب",reps:0,link:""}
+    :kind==="ward"?(pathInfo.ward_type==="fami_bishawq"?{amount:1,unit:"ورد فمي بشوق",reps:0,link:""}:{amount:pathInfo.ward_ahzab,unit:"حزب",reps:0,link:""})
     :{amount:"",unit:pathInfo.hifz_unit||"سطر",reps:0,link:""};
-  const units=kind==="hifz"?["ثمن حزب","وجه","صفحة","سطر","آية"]:["حزب","ثمن حزب","ربع حزب"];
+  const units=kind==="hifz"?["ثمن حزب","وجه","صفحة","سطر","آية"]:kind==="ward"?[...new Set([defaults.unit,"حزب","حزبان","أربعة أحزاب","ثمن حزب","ربع حزب"])]:["حزب","ثمن حزب","ربع حزب"];
   const pending=logged?.approval_status==="pending",rejected=logged?.approval_status==="rejected";
   const qualityLabel=q=>kind==="hifz"?((QURAN_HIFZ_QUALITY_UI[q]||{}).label||"عادي"):kind==="thabit"?(QURAN_THABIT_QUALITY_UI[q]||"جيد"):"";
   const qualityField=kind==="hifz"
@@ -3959,7 +4045,15 @@ function quranDailyMarkup(pathData,todayData,summary,stations){
   // الاستدراك المفتوح يمنع الحفظ الجديد في الخادم؛ نعرض المسار بدل نموذج سيفشل.
   const blockingMakeup=(todayData?.makeups||[]).find(row=>Number(row.blocks_new)===1)||null;
   const cards=quranLogCard("hifz",pathInfo,logs.hifz,{blocked,makeup:blockingMakeup})+quranLogCard("thabit",pathInfo,logs.thabit)+quranLogCard("ward",pathInfo,logs.ward);
-  return header+'<div class="quran-daily-grid">'+cards+'</div>'+quranJourneyMarkup(summary,pathInfo,stations)+'<details class="quran-plan-edit"><summary class="btn secondary">تعديل خطة المسار</summary>'+quranEnrollMarkup(pathInfo)+'</details>';
+  const pos=todayData?.position||null,gate=todayData?.monthly_gate||null;
+  const positionCard=pos?'<section class="card quran-position-card"><div class="section-head"><div><span class="eyebrow">مهمة اليوم الدقيقة</span><h3>موضعك اليوم من سجلاتك المعتمدة</h3><p class="muted small">يُحسب الموضع من أول ثمن في خطتك ('+esc(pos.hifz_start_thamn||1)+') زائد ما اعتمده الشيخ من حفظك حتى أمس.</p></div></div>'
+    +(gate?.blocked?'<div class="notice error"><strong>بوابة الاختبار الشهري مغلقة.</strong> لم تنجح في اختبار الحفظ لشهر '+esc(gate.month||"")+' ('+Number(gate.grade_percent||0)+'%). لا حفظ جديد حتى تعيد الاختبار وتنجح، وأكمل استدراكك الإجباري أولًا.</div><button class="btn secondary" type="button" data-quran-tab="stations">الذهاب إلى الاستدراك والاختبارات</button>':"")
+    +'<div class="list">'
+    +'<div class="list-row"><div><strong>الحفظ الجديد اليوم</strong><small>'+esc(pos.hifz_label||"—")+(pos.hifz_partial?' · جزء من هذا الثمن بمقدار خطتك اليومي':"")+'</small></div><span class="pill">'+(logs.hifz?"مُسجَّل اليوم":"اليوم")+'</span></div>'
+    +'<div class="list-row"><div><strong>التثبيت اليوم</strong><small>'+esc(pos.thabit_segment_label||"—")+' · بالتكرار والربط بما سبقه</small></div><span class="pill">'+(logs.thabit?"مُسجَّل اليوم":"اليوم")+'</span></div>'
+    +(pos.ward_fami?'<div class="list-row"><div><strong>ورد فمي بشوق — اليوم '+Number(pos.ward_fami.day_index||0)+' من 7</strong><small>'+esc(pos.ward_fami.label||"")+'</small></div><span class="pill">'+(logs.ward?"مُسجَّل اليوم":"اليوم")+'</span></div>':"")
+    +'</div></section>':"";
+  return header+positionCard+'<div class="quran-daily-grid">'+cards+'</div>'+quranJourneyMarkup(summary,pathInfo,stations)+'<details class="quran-plan-edit"><summary class="btn secondary">تعديل خطة المسار</summary>'+quranEnrollMarkup(pathInfo)+'</details>';
 }
 function quranCompanionMarkup(data){
   if(!data?.paired)return '<section class="card quran-companion"><div class="section-head"><div><span class="eyebrow">الرفيق</span><h3>تسميع ثنائي حضوري</h3><p>الرفيق طالب يرافقك منذ بداية الرحلة؛ يسمّع كل منكما الآخر حضورياً، وليس ذكاءً اصطناعياً ولا شيخاً إلكترونياً.</p></div></div><div class="empty">لم يُربط لك رفيق بعد. تواصل مع الشيخ لربط الرفيقين في الفوج.</div></section>';
@@ -3977,11 +4071,17 @@ function quranCompanionMarkup(data){
     '<div class="quran-rubric"><div><strong>50</strong><span>سلامة الحفظ وقلة الأخطاء</span></div><div><strong>20</strong><span>عدم التردد وكثرة التوقف</span></div><div><strong>15</strong><span>الاسترسال والطلاقة</span></div><div><strong>15</strong><span>الالتزام بالوقت</span></div></div>'+
     '<h4>آخر جلسات الرفيق</h4><div class="list">'+((data.sessions||[]).length?data.sessions.slice(0,12).map(row=>{const sardStatus=row.approval_status==="pending"?"بانتظار اعتماد الشيخ":row.approval_status==="rejected"?"أُعيدت للتصحيح":"معتمدة";return '<div class="list-row"><div><strong>'+esc(row.day)+' · الدرجة '+Number(row.score||0)+'</strong><small>أخطاء: '+Number(row.errors||0)+' · تردد: '+Number(row.hesitations||0)+' · تلقين: '+Number(row.prompts||0)+' · '+Number(row.minutes||0)+' د · '+sardStatus+(row.approval_status==="pending"?' · نقاط عند الاعتماد: '+quranSardPointsUI(row):"")+(row.approval_status==="rejected"&&row.approval_note?' · '+esc(row.approval_note):"")+'</small></div><span class="pill">'+esc(row.grade||quranGradeLabel(row.score))+'</span></div>'}).join(""):'<div class="empty">لا توجد جلسات بعد.</div>')+'</div></section>';
 }
-function quranStationsMarkup(stations,makeups){
+function quranMonthlyTestListMarkup(monthlyTests){
+  const rows=(monthlyTests&&monthlyTests.tests)||[];
+  if(!rows.length)return '<div class="empty">لا اختبارات شهرية مسجلة بعد. في آخر الشهر يسجّل الشيخ نتيجة اختبار الحفظ (إملاء) والتثبيت والورد، ويطبع لك ورقة الاختبار.</div>';
+  return '<div class="list">'+rows.slice(0,12).map(row=>'<div class="list-row"><div><strong>اختبار '+esc(QURAN_KIND_UI[row.kind]?.label||row.kind)+' · '+esc(row.month||"")+'</strong><small>الدرجة '+Number(row.grade_percent||0)+'% · '+(row.status==="pass"?"ناجح"+(Number(row.points)===30?" · امتياز":""):"راسب — استدراك إجباري وإعادة حتى النجاح")+(row.note?' · '+esc(row.note):"")+'</small></div><span class="pill">'+(row.status==="pass"?"ناجح":"راسب")+'</span></div>').join("")+'</div>';
+}
+function quranStationsMarkup(stations,makeups,monthlyTests){
   const stationList=(stations||[]).map(row=>'<div class="list-row"><div><strong>محطة '+esc(row.stage)+' حزبًا · '+esc(row.scheduled_for)+'</strong><small>'+esc(row.memorized_amount||"")+(row.notes?' · '+esc(row.notes):"")+'</small></div><span class="pill">'+esc(QURAN_STATION_UI[row.status]||row.status)+(row.score!==null&&row.score!==undefined?' · '+Number(row.score):"")+'</span></div>').join("");
   const makeupList=(makeups||[]).map(row=>'<div class="list-row"><div><strong>'+esc(row.kind_label||QURAN_KIND_UI[row.kind]?.label||row.kind)+' · استحقاق '+esc(row.due_date)+'</strong><small>'+esc(row.reason_label||QURAN_REASON_UI[row.reason]||row.reason)+(row.reason_note?' · '+esc(row.reason_note):"")+' · مقترح: '+esc(row.proposed_date||"—")+'</small></div><span class="pill">'+esc(QURAN_MAKEUP_UI[row.status]||row.status)+'</span></div>').join("");
   return '<div class="quran-stations-grid"><section class="card"><div class="section-head"><div><span class="eyebrow">محطات الشيخ</span><h3>اطلب موعد محطتك</h3><p>الشيخ يعتمد 15 و30 و45 و60 حزبًا. المقادير الوسيطة يتابعها الرفيق.</p></div></div><form id="quran-station-form" class="quran-log-form"><div class="quran-log-fields"><label class="field">المحطة<select name="stage"><option value="15">15 حزبًا</option><option value="30">30 حزبًا</option><option value="45">45 حزبًا</option><option value="60">60 حزبًا</option></select></label><label class="field">الموعد<input type="date" name="scheduled_for" required value="'+localDateISO()+'"></label></div><label class="field">مقدار المحفوظ<input name="memorized_amount" maxlength="120" placeholder="مثال: 15 حزبًا كاملة"></label><label class="field">ملاحظة<textarea name="notes" rows="2" maxlength="600"></textarea></label><button class="btn" type="submit">طلب المحطة</button></form><div class="list">'+(stationList||'<div class="empty">لا توجد محطات مسجلة.</div>')+'</div></section>'+
-    '<section class="card"><div class="section-head"><div><span class="eyebrow">الاستدراك</span><h3>بلّغ عن مقدار متأخر</h3><p>تسألك المنصة عن السبب، وتقترح خطة استدراك، وترفع الحالة للشيخ عند الحاجة.</p></div></div><form id="quran-makeup-form" class="quran-log-form"><div class="quran-log-fields"><label class="field">القسم<select name="kind"><option value="hifz">الحفظ</option><option value="thabit">التثبيت</option><option value="ward">الورد</option></select></label><label class="field">تاريخ الاستحقاق<input type="date" name="due_date" required value="'+localDateISO()+'"></label></div><div class="quran-log-fields"><label class="field">المقدار<input name="amount" maxlength="120" placeholder="مثال: نصف حزب"></label><label class="field">السبب<select name="reason">'+Object.entries(QURAN_REASON_UI).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join("")+'</select></label><label class="field">الموعد المقترح<input type="date" name="proposed_date" value="'+shiftLocalDateISO(localDateISO(),3)+'"></label></div><label class="field">توضيح مختصر<textarea name="reason_note" rows="2" maxlength="600"></textarea></label><button class="btn" type="submit">إضافة إلى قائمة الاستدراك</button></form><div class="list">'+(makeupList||'<div class="empty">لا توجد متأخرات.</div>')+'</div></section></div>'+mobilePrimaryMarkup()+mobileMoreMarkup();
+    '<section class="card"><div class="section-head"><div><span class="eyebrow">الاستدراك</span><h3>بلّغ عن مقدار متأخر</h3><p>تسألك المنصة عن السبب، وتقترح خطة استدراك، وترفع الحالة للشيخ عند الحاجة.</p></div></div><form id="quran-makeup-form" class="quran-log-form"><div class="quran-log-fields"><label class="field">القسم<select name="kind"><option value="hifz">الحفظ</option><option value="thabit">التثبيت</option><option value="ward">الورد</option></select></label><label class="field">تاريخ الاستحقاق<input type="date" name="due_date" required value="'+localDateISO()+'"></label></div><div class="quran-log-fields"><label class="field">المقدار<input name="amount" maxlength="120" placeholder="مثال: نصف حزب"></label><label class="field">السبب<select name="reason">'+Object.entries(QURAN_REASON_UI).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join("")+'</select></label><label class="field">الموعد المقترح<input type="date" name="proposed_date" value="'+shiftLocalDateISO(localDateISO(),3)+'"></label></div><label class="field">توضيح مختصر<textarea name="reason_note" rows="2" maxlength="600"></textarea></label><button class="btn" type="submit">إضافة إلى قائمة الاستدراك</button></form><div class="list">'+(makeupList||'<div class="empty">لا توجد متأخرات.</div>')+'</div></section></div>'
+    +'<section class="card"><div class="section-head"><div><span class="eyebrow">بوابة الصعود</span><h3>الاختبارات الشهرية الثلاثة</h3><p>الحفظ (إملاء على الورقة المطبوعة) والتثبيت والورد. النجاح 60% فأكثر؛ من رسب يبقى في مستواه مع استدراك إجباري ولا حفظ جديد حتى ينجح في الإعادة.</p></div><div class="student-actions">'+["hifz","thabit","ward"].map(k=>'<button class="btn secondary" type="button" data-quran-print-monthly="'+k+'">طباعة ورقة '+esc(QURAN_KIND_UI[k].label)+'</button>').join("")+'</div></div>'+quranMonthlyTestListMarkup(monthlyTests)+'</section>';
 }
 function quranPrintStyles(){
   return 'body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;background:#fff;color:#111;margin:0;padding:24px;direction:rtl}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 8px}.muted{color:#666;font-size:12px}.card{border:1px solid #ccc;border-radius:12px;padding:16px;margin:12px 0}.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed #ddd}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.line{border-bottom:1px solid #999;min-height:22px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #bbb;padding:6px;text-align:right}.pledge{border:1px dashed #888;padding:10px;border-radius:8px;font-size:12px}.sig{display:flex;justify-content:space-between;margin-top:28px;font-size:12px}.sig span{width:45%;border-top:1px solid #999;padding-top:6px;text-align:center}@page{size:A4;margin:14mm}';
@@ -4006,7 +4106,7 @@ async function quran(v){
  let levels=[];
  try{const pathData=await api("/quran");levels=pathData.levels||[]}catch{}
  if(isStudent){
-  const result=await Promise.allSettled([api("/quran/progress"),api("/quran/plan"),api("/quran/path"),api("/quran/today"),api("/quran/summary"),api("/quran/companion"),api("/quran/stations"),api("/quran/makeups"),api("/quran/logs?month="+encodeURIComponent(localDateISO().slice(0,7)))]);
+  const result=await Promise.allSettled([api("/quran/progress"),api("/quran/plan"),api("/quran/path"),api("/quran/today"),api("/quran/summary"),api("/quran/companion"),api("/quran/stations"),api("/quran/makeups"),api("/quran/logs?month="+encodeURIComponent(localDateISO().slice(0,7))),api("/quran/monthly-tests")]);
   const rows=result[0].status==="fulfilled"?result[0].value:[],plan=result[1].status==="fulfilled"?result[1].value:null;
   const pathData=result[2].status==="fulfilled"?result[2].value:{enrolled:false};
   const todayData=result[3].status==="fulfilled"?result[3].value:{enrolled:false,logs:{}};
@@ -4015,6 +4115,7 @@ async function quran(v){
   const stations=result[6].status==="fulfilled"?result[6].value:[];
   const makeups=result[7].status==="fulfilled"?result[7].value:[];
   const monthLogs=result[8].status==="fulfilled"?result[8].value:[];
+  const monthlyTests=result[9].status==="fulfilled"?result[9].value:{tests:[],gate:null};
   const tab=safeStore.getSession("ihsan_quran_tab")||"daily";
   const extras={plan,levels};
   if(tab==="schedule"&&pathData?.enrolled){
@@ -4029,7 +4130,7 @@ async function quran(v){
   if(tab==="plan")body=quranEightMonthMarkup(pathData)+quranPlanMarkup(levels,plan,S.user.student_id,true)+quranProgressSummary(rows)+quranPeriodReportMarkup(rows)+quranLogList(rows);
   else if(tab==="schedule")body=quranScheduleMarkup(pathData,todayData,summary,monthLogs,extras);
   else if(tab==="companion")body=quranCompanionMarkup(companion);
-  else if(tab==="stations")body=quranStationsMarkup(stations,makeups);
+  else if(tab==="stations")body=quranStationsMarkup(stations,makeups,monthlyTests);
   else body=quranDailyMarkup(pathData,todayData,summary,stations);
   v.innerHTML=head("مسار القرآن","الحفظ والتثبيت والورد والرفيق والمحطات في مسار واحد، مع سجل تراكمي لا يُحذف.")+quranTabsMarkup(tab)+body;
   v.querySelectorAll("[data-quran-tab]").forEach(btn=>btn.onclick=()=>{safeStore.setSession("ihsan_quran_tab",btn.dataset.quranTab);quran(v)});
@@ -4069,7 +4170,7 @@ function wireQuranDaily(v,pathData,todayData,summary,stations){
   if(enroll)enroll.onsubmit=async event=>{
     event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;
     const data=new FormData(form);
-    try{await api("/quran/path",{method:"POST",body:JSON.stringify({hifz_plan:data.get("hifz_plan"),hifz_category:data.get("hifz_category"),hifz_amount:data.get("hifz_amount"),hifz_unit:data.get("hifz_unit"),ward_ahzab:Number(data.get("ward_ahzab")),rest_day:data.get("rest_day")===""?null:Number(data.get("rest_day")),start_date:data.get("start_date")})});toast("تم بدء مسارك القرآني");await quran(v)}catch(error){button.disabled=false;toast(error.message,true)}
+    try{await api("/quran/path",{method:"POST",body:JSON.stringify({hifz_plan:data.get("hifz_plan"),hifz_category:data.get("hifz_category"),hifz_amount:data.get("hifz_amount"),hifz_unit:data.get("hifz_unit"),ward_ahzab:Number(data.get("ward_ahzab")),ward_type:data.get("ward_type")||"ahzab",hifz_start_thamn:Number(data.get("hifz_start_thamn")||1),rest_day:data.get("rest_day")===""?null:Number(data.get("rest_day")),start_date:data.get("start_date")})});toast("تم بدء مسارك القرآني");await quran(v)}catch(error){button.disabled=false;toast(error.message,true)}
   };
   v.querySelectorAll("[data-quran-log]").forEach(form=>{
     const paintPreview=()=>{

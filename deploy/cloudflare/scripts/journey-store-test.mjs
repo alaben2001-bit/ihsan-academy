@@ -288,7 +288,7 @@ async function main() {
 
   const catalog = await call("/api/store/items", { token: studentA.token });
   const catalogIds = (catalog.data?.items || []).map(item => item.id);
-  check("student catalog hides inactive items", catalog.status === 200 && !catalogIds.includes(hiddenId) && catalogIds.includes(affordableId), JSON.stringify(catalogIds));
+  check("student catalog shows inactive items as coming-soon only", catalog.status === 200 && catalogIds.includes(hiddenId) && Number((catalog.data?.items || []).find(i => i.id === hiddenId)?.active || 0) === 0 && catalogIds.includes(affordableId) && !(catalog.data?.recommendations?.affordable || []).some(i => i.id === hiddenId), JSON.stringify(catalog.data));
   check("sold-out items are reported but not offered", (catalog.data?.recommendations?.sold_out || []).includes(soldOutItem.data.item.name) && !(catalog.data?.recommendations?.affordable || []).some(item => item.id === soldOutId), JSON.stringify(catalog.data?.recommendations));
   check("with a zero balance only the real nearest item is shown", (catalog.data?.recommendations?.affordable || []).length === 0 && catalog.data?.recommendations?.nearest?.id === affordableId && Number(catalog.data?.recommendations?.nearest?.missing) === 20, JSON.stringify(catalog.data?.recommendations));
 

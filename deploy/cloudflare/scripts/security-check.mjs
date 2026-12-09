@@ -121,6 +121,33 @@ assert.ok(app.includes("authorizedRoster.find(st=>String(st.id)===String(student
 assert.ok(style.includes(".mobile-primary-nav") && style.includes(".mobile-more-dialog"), "the mobile bar and drawer must be styled");
 assert.ok(style.includes("prefers-reduced-motion:reduce"), "new animations must respect reduced-motion preferences");
 
+// Default identity and UI face (owner-approved 2026-12-09, recorded in AGENTS.md).
+const identityBoot = await readFile("site/identity-boot.js", "utf8");
+const fontsCss = await readFile("site/fonts.css", "utf8");
+assert.ok(style.includes('"Tajawal","Cairo","IBM Plex Sans Arabic"'), "the Arabic UI must lead with Tajawal/Cairo, keeping IBM Plex as fallback");
+assert.ok(fontsCss.includes("font-family:'Tajawal'") && fontsCss.includes("/fonts/tajawal-400-arabic.woff2"), "Tajawal must be self-hosted from fonts.css like the other faces");
+assert.ok(identityBoot.includes('var id = "emerald-night"') && identityBoot.includes('matchMedia("(prefers-color-scheme: light)")') && identityBoot.includes('"emerald-day"'), "the default identity must be deep-green dark, with soft light green under a light system scheme");
+assert.ok(index.includes('data-identity="emerald-night"'), "the static shell must paint the approved default identity before scripts run");
+
+// More sheet redesign: searchable single-column rows on the approved identity variables.
+assert.ok(app.includes('id="mobile-more-search"') && app.includes("function filterMobileMoreNav("), "the More sheet must offer in-sheet section search");
+assert.ok(app.includes('id="mobile-more-noresults"') && app.includes('class="mobile-more-empty"'), "the More sheet must explain the empty state and empty search results");
+assert.ok(app.includes("navMarkup(mobilePrimaryItems()"), "the More sheet must reuse the role-filtered navigation source");
+assert.equal((app.match(/mobilePrimaryMarkup\(\)/g)||[]).length, 2, "the primary bar must be rendered only by the authenticated shell, never duplicated inside a page");
+assert.equal((app.match(/mobileMoreMarkup\(\)/g)||[]).length, 2, "the More sheet must exist once (definition plus shell), never duplicated inside a page");
+assert.ok(!app.includes("mobile-more-admin"), "the duplicate admin-tools footer button must stay removed; admin tools live in the navigation itself");
+assert.ok(app.includes('const showSwitch=!(S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id));'), "the module-switch visibility predicate must stay unchanged");
+const primaryMarkupBlock = app.slice(app.indexOf("function mobilePrimaryMarkup(){"), app.indexOf("function mobileMoreMarkup(){"));
+assert.ok(!primaryMarkupBlock.includes('aria-current="false"'), "inactive primary items must not carry a false aria-current");
+assert.ok(primaryMarkupBlock.includes('aria-controls="mobile-more-dialog"') && primaryMarkupBlock.includes('aria-expanded="false"'), "the More opener must expose its dialog relationship and state");
+assert.ok(app.includes('aria-current="page"') && app.includes('role="group" aria-label="'), "navigation groups and the current page must be programmatically identifiable");
+for (const iconId of ["effort-ranking","roster-bulk","quran-achievement","teams","hierarchy","roadmap","audit","backup","sheikh-check","more-account","more-settings","more-switch","more-install","more-logout","more-dots","more-search"]) {
+  assert.ok(app.includes('"'+iconId+'":') || app.includes(iconId+":'<"), "navigation icon missing for "+iconId);
+}
+assert.ok(style.includes(".mobile-more-action-group") && style.includes(".mobile-more-searchrow"), "the More sheet footer groups and search row must be styled");
+assert.ok(style.includes("--mm-surface:var(--id-surface") && style.includes(".mobile-more-scroll .nav-btn{width:100%"), "More sheet rows must follow the approved identity variables in one column");
+assert.ok(!style.slice(style.indexOf("More sheet (final layer)")).includes("#1a2b22"), "the final More layer must not reintroduce the legacy fixed green");
+
 // These are static regression guardrails, not a replacement for live role-by-role acceptance tests.
 assert.match(backend, /function generateStudentTemporaryPassword\(\)/, "student onboarding must generate a temporary password per account");
 assert.match(backend, /crypto\.getRandomValues\(new Uint8Array\(12\)\)/, "temporary passwords must come from a cryptographic random source");
@@ -650,8 +677,8 @@ assert.match(app, /store-reco-card--locked/, "locked rewards must retain visual 
 assert.match(app, /safeUrl=\/\^\(https:/, "external reward imagery must use HTTPS");
 assert.doesNotMatch(app, /promote-level|sheikh-level|\/students\/level/, "level progression must stay deferred until the academy approves a levels system");
 assert.match(app, /نموذج تجريبي قيد المراجعة · غير معتمد نهائيًا/, "Quran plan preview must be clearly marked experimental");
-assert.match(app, /نموذج تجريبي · قيد المراجعة/, "Quran path choices must be marked experimental");
-assert.match(app, /هذه الخطة نموذج تجريبي قابل للمراجعة/, "printed Quran schedules must carry the experimental warning");
+assert.match(app, /منهج الثمانية أشهر · معتمد/, "the eight-month Quran path must be presented as the adopted curriculum");
+assert.match(app, /منهج الثمانية أشهر المعتمد/, "printed Quran schedules must identify the adopted eight-month curriculum");
 assert.match(app, /status:"تجريبية"/, "development history must not claim the Quran plans are approved");
 assert.match(app, /سلسلة المواظبة والأوسمة/, "existing achievement badges and streaks must remain available");
 

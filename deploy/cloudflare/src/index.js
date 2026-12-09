@@ -948,6 +948,8 @@ const QURAN_SCHEMA_STATEMENTS = [
     hifz_unit TEXT NOT NULL DEFAULT 'سطر',
     hifz_category TEXT NOT NULL DEFAULT '15' CHECK (hifz_category IN ('15','30','45','60')),
     ward_ahzab INTEGER NOT NULL DEFAULT 1 CHECK (ward_ahzab IN (1,2,4)),
+    ward_type TEXT NOT NULL DEFAULT 'ahzab' CHECK (ward_type IN ('ahzab','fami_bishawq')),
+    hifz_start_thamn INTEGER NOT NULL DEFAULT 1 CHECK (hifz_start_thamn >= 1 AND hifz_start_thamn <= 480),
     rest_day INTEGER CHECK (rest_day IS NULL OR (rest_day >= 0 AND rest_day <= 6)),
     start_date TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
@@ -1046,7 +1048,23 @@ const QURAN_SCHEMA_STATEMENTS = [
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   )`,
-  `CREATE INDEX IF NOT EXISTS idx_quran_makeups_student ON quran_makeups(student_id, status, due_date)`
+  `CREATE INDEX IF NOT EXISTS idx_quran_makeups_student ON quran_makeups(student_id, status, due_date)`,
+  `CREATE TABLE IF NOT EXISTS quran_monthly_tests (
+    id TEXT PRIMARY KEY,
+    student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    month TEXT NOT NULL CHECK (month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'),
+    kind TEXT NOT NULL CHECK (kind IN ('hifz','thabit','ward')),
+    status TEXT NOT NULL CHECK (status IN ('pass','fail')),
+    grade_percent INTEGER NOT NULL CHECK (grade_percent >= 0 AND grade_percent <= 100),
+    points INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0 AND points <= 30),
+    note TEXT NOT NULL DEFAULT '',
+    recorded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    recorded_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    UNIQUE(student_id, month, kind)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_quran_monthly_tests_student ON quran_monthly_tests(student_id, month, kind)`
 ];
 let quranSchemaReady = null;
 async function ensureQuranSchema(env) {
@@ -1067,6 +1085,16 @@ async function ensureQuranSchema(env) {
     await ensureDailyColumn("approval_note","ALTER TABLE quran_daily ADD COLUMN approval_note TEXT NOT NULL DEFAULT ''");
     await ensureDailyColumn("quality","ALTER TABLE quran_daily ADD COLUMN quality TEXT NOT NULL DEFAULT ''");
     await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_quran_daily_approval ON quran_daily(approval_status,day)").run();
+    const ensurePathColumn=async(name,sql)=>{
+      const current=await env.DB.prepare("PRAGMA table_info(quran_paths)").all();
+      if((current.results||[]).some(column=>column.name===name))return;
+      try{await env.DB.prepare(sql).run()}catch(error){
+        const refreshed=await env.DB.prepare("PRAGMA table_info(quran_paths)").all();
+        if(!(refreshed.results||[]).some(column=>column.name===name))throw error;
+      }
+    };
+    await ensurePathColumn("ward_type","ALTER TABLE quran_paths ADD COLUMN ward_type TEXT NOT NULL DEFAULT 'ahzab'");
+    await ensurePathColumn("hifz_start_thamn","ALTER TABLE quran_paths ADD COLUMN hifz_start_thamn INTEGER NOT NULL DEFAULT 1");
     const ensureSessionColumn=async(name,sql)=>{
       const current=await env.DB.prepare("PRAGMA table_info(quran_pair_sessions)").all();
       if((current.results||[]).some(column=>column.name===name))return;
@@ -1431,6 +1459,17 @@ const QURAN_THABIT_PLANS = {
 const QURAN_THABIT_REFERENCE_STATUS = "adopted (8-month program, approved by Sheikh)";
 const QURAN_PLANS = { plan_a: "الخطة الأولى · المكثفة", plan_b: "الخطة الثانية · المتوسطة", plan_c: "الخطة الثالثة · المتدرجة" };
 const QURAN_WARD = { 1: "حزب واحد", 2: "حزبان", 4: "أربعة أحزاب" };
+// ورد الصحابة «فمي بشوق»: ختمة في 7 أيام، وكل حرف سورةَ بداية اليوم.
+const QURAN_FAMI_SEGMENTS = [
+  { letter: "ف", from: "الفاتحة", to: "آخر النساء", label: "من الفاتحة إلى آخر النساء (قبل المائدة)" },
+  { letter: "م", from: "المائدة", to: "آخر التوبة", label: "من المائدة إلى آخر التوبة (قبل يونس)" },
+  { letter: "ي", from: "يونس", to: "آخر النحل", label: "من يونس إلى آخر النحل (قبل بني إسرائيل)" },
+  { letter: "ب", from: "بني إسرائيل (الإسراء)", to: "آخر الفرقان", label: "من بني إسرائيل إلى آخر الفرقان (قبل الشعراء)" },
+  { letter: "ش", from: "الشعراء", to: "آخر فاطر", label: "من الشعراء إلى آخر فاطر (قبل الصافات)" },
+  { letter: "و", from: "الصافات", to: "آخر الحجرات", label: "من الصافات إلى آخر الحجرات (قبل ق)" },
+  { letter: "ق", from: "ق", to: "الناس", label: "من ق إلى ختم القرآن (الناس)" }
+];
+const QURAN_WARD_TYPES = { ahzab: "أحزاب يومية", fami_bishawq: "ورد فمي بشوق (ختمة 7 أيام)" };
 const QURAN_KIND_LABELS = { hifz: "الحفظ الجديد", thabit: "التثبيت", ward: "الورد" };
 const QURAN_MAKEUP_REASONS = { shortcoming: "تقصير", interruption: "انقطاع", incapacity: "عجز عن الإنجاز", circumstance: "ظرف يحتاج إلى معالجة" };
 const QURAN_RUBRIC = { accuracy: 50, steady: 20, flow: 15, time: 15 };
@@ -1448,7 +1487,8 @@ const QURAN_THABIT_DAILY_POINTS = 5;
 const QURAN_UNIT_HIZB = {
   "حزب": 1, "حزبان": 2, "أربعة أحزاب": 4,
   "نصف حزب": 0.5, "ربع حزب": 0.25, "ثمن حزب": 0.125, "ثلاثة أثمان حزب": 0.375, "ثلاثة أرباع": 0.75,
-  "وجه": 0.125, "صفحة": 0.05, "سطر": 0.05 / 15, "آية": 0.003
+  "وجه": 0.125, "صفحة": 0.05, "سطر": 0.05 / 15, "آية": 0.003,
+  "ورد فمي بشوق": 60 / 7
 };
 function quranUnitsToHizb(amount, unit) {
   const n = Math.max(0, Number(amount) || 0);
@@ -1462,7 +1502,9 @@ function quranComputedPoints(kind, amount, unit, quality) {
     return amount > 0 ? Math.max(1, Math.round(athman * per)) : 0;
   }
   if (kind === "ward") {
-    const ahzab = Math.min(4, quranUnitsToHizb(amount, unit));
+    // ورد فمي بشوق يوم كامل من ختمة 7 أيام (~8.6 أحزاب) لا ينطبق عليه سقف الأربعة.
+    const isFami = String(unit || "").trim() === "ورد فمي بشوق";
+    const ahzab = isFami ? quranUnitsToHizb(amount, unit) : Math.min(4, quranUnitsToHizb(amount, unit));
     return amount > 0 ? Math.max(1, Math.round(ahzab * QURAN_WARD_HIZB_POINTS)) : 0;
   }
   if (kind === "thabit") return amount > 0 ? QURAN_THABIT_DAILY_POINTS : 0;
@@ -1497,6 +1539,94 @@ function quranSardPoints(session) {
   let points = errors === 0 ? 30 : score >= 60 ? 20 : 0;
   if (points > 0 && Number(session?.expected_minutes || 0) > 0 && Number(session?.minutes || 0) > 0 && Number(session.minutes) <= Number(session.expected_minutes)) points += 5;
   return points;
+}
+// الموضع المرقّم: الأثمان مرقمة عالميًا 1..480 (60 حزبًا × 8).
+function quranThamnInfo(n) {
+  const thamn = Math.max(1, Math.min(480, Math.round(Number(n) || 1)));
+  const hizb = Math.ceil(thamn / 8), within = ((thamn - 1) % 8) + 1;
+  return { thamn, hizb, within, label: "الثمن " + thamn + " (الحزب " + hizb + "، الثمن " + within + " من 8)" };
+}
+function quranFamiSegmentFor(pathRow, day) {
+  if (!pathRow || pathRow.ward_type !== "fami_bishawq") return null;
+  const start = String(pathRow.start_date || "").slice(0, 10), target = String(day || academyDate()).slice(0, 10);
+  const diff = Math.floor((new Date(target + "T12:00:00Z") - new Date(start + "T12:00:00Z")) / 86400000);
+  const idx = ((Number.isFinite(diff) ? diff : 0) % 7 + 7) % 7;
+  return { ...QURAN_FAMI_SEGMENTS[idx], day_index: idx + 1 };
+}
+async function quranApprovedAthmanBefore(env, studentId, kind, beforeDay) {
+  const rows = await env.DB.prepare("SELECT amount,unit FROM quran_daily WHERE student_id=? AND kind=? AND approval_status='approved' AND day<?").bind(studentId, kind, beforeDay).all();
+  return (rows.results || []).reduce((sum, row) => sum + quranUnitsToHizb(row.amount, row.unit) * 8, 0);
+}
+// مهمة اليوم الدقيقة من التراكم المعتمد: موضع الحفظ التالي، ومقطع التثبيت
+// التالي داخل المحفوظ (يدور على سقف الفئة)، ومقطع ورد فمي بشوق إن وُجد.
+async function quranPositionFor(env, studentId, pathRow, day) {
+  if (!pathRow) return null;
+  const targetDay = day || academyDate();
+  const startThamn = Math.max(1, Math.min(480, Number(pathRow.hifz_start_thamn || 1)));
+  const cumHifz = await quranApprovedAthmanBefore(env, studentId, "hifz", targetDay);
+  const cumThabit = await quranApprovedAthmanBefore(env, studentId, "thabit", targetDay);
+  const plannedFloat = quranUnitsToHizb(Number(pathRow.hifz_amount) || 0, pathRow.hifz_unit) * 8;
+  const startFloat = (startThamn - 1) + cumHifz;
+  const nextThamn = Math.floor(startFloat) + 1;
+  const hifzCompleted = nextThamn > 480;
+  const endThamn = hifzCompleted ? 480 : Math.min(480, Math.max(nextThamn, Math.ceil(startFloat + plannedFloat) || nextThamn));
+  const categoryAhzab = Number(pathRow.hifz_category) || 15;
+  const categoryInfo = QURAN_CATEGORIES[String(categoryAhzab)] || QURAN_CATEGORIES["15"];
+  const ceiling = categoryAhzab * 8;
+  const segSize = Math.max(1, Math.round(Number(categoryInfo.thabit || 0.125) * 8));
+  const offset = ((Math.floor(cumThabit) % ceiling) + ceiling) % ceiling;
+  const segStart = offset + 1;
+  let segEnd = Math.min(ceiling, offset + segSize);
+  const wrapEnd = offset + segSize - ceiling;
+  const thabitLabel = quranThamnInfo(segStart).label + " إلى " + quranThamnInfo(segEnd).label + (wrapEnd > 0 ? "، ثم من الثمن 1 إلى الثمن " + wrapEnd : "");
+  return {
+    hifz_start_thamn: startThamn,
+    hifz_next_thamn: hifzCompleted ? null : nextThamn,
+    hifz_end_thamn: hifzCompleted ? null : endThamn,
+    hifz_completed: hifzCompleted,
+    hifz_label: hifzCompleted ? "أتممت الأثمان الثمانية والأربعين والمئة (480) في سجلاتك المعتمدة" : (nextThamn === endThamn ? quranThamnInfo(nextThamn).label : "الأثمان " + nextThamn + "–" + endThamn + " (الحزبان " + Math.ceil(nextThamn / 8) + "–" + Math.ceil(endThamn / 8) + ")"),
+    hifz_partial: !hifzCompleted && plannedFloat > 0 && plannedFloat < 1,
+    thabit_ceiling_thamn: ceiling,
+    thabit_segment_label: thabitLabel,
+    ward_fami: quranFamiSegmentFor(pathRow, targetDay)
+  };
+}
+const QURAN_MONTHLY_KIND_LABELS = { hifz: "الحفظ", thabit: "التثبيت", ward: "الورد" };
+async function quranMonthlyGate(env, studentId) {
+  const latest = await env.DB.prepare("SELECT month,status,grade_percent FROM quran_monthly_tests WHERE student_id=? AND kind='hifz' ORDER BY month DESC, recorded_at DESC LIMIT 1").bind(studentId).first();
+  if (latest && latest.status === "fail") return { blocked: true, month: latest.month, grade_percent: Number(latest.grade_percent), kind: "hifz" };
+  return { blocked: false, month: latest?.month || null };
+}
+// تسجيل نتيجة اختبار شهري: نجاح (60+) يمنح 20 أو 30 امتيازًا مرة واحدة شهريًا
+// لكل نوع؛ رسوب يفتح استدراكًا إجباريًا لثلاثة أيام ويغلق الحفظ الجديد حتى النجاح.
+async function recordQuranMonthlyTest(env, { studentId, groupId, kind, month, gradePercent, note, recordedBy }) {
+  const student = await env.DB.prepare("SELECT id,group_id FROM students WHERE id=? AND active=1").bind(studentId).first();
+  if (!student) return { error: "الطالب غير موجود" };
+  const testMonth = month || academyDate().slice(0, 7);
+  const grade = Number(gradePercent);
+  const passed = grade >= 60;
+  const points = passed ? (grade >= 90 ? 30 : 20) : 0;
+  const stamp = nowIso();
+  await env.DB.prepare(`INSERT INTO quran_monthly_tests (id,student_id,month,kind,status,grade_percent,points,note,recorded_by,recorded_at,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(student_id,month,kind) DO UPDATE SET status=excluded.status,grade_percent=excluded.grade_percent,points=excluded.points,note=excluded.note,recorded_by=excluded.recorded_by,recorded_at=excluded.recorded_at,updated_at=excluded.updated_at`)
+    .bind(uuid(), studentId, testMonth, kind, passed ? "pass" : "fail", grade, points, String(note || "").slice(0, 500), recordedBy || null, stamp, stamp, stamp).run();
+  const record = await env.DB.prepare("SELECT * FROM quran_monthly_tests WHERE student_id=? AND month=? AND kind=?").bind(studentId, testMonth, kind).first();
+  let awards = [], makeupCreated = false;
+  if (passed && points > 0) {
+    awards = await awardPointsForEvent(env, { studentId, groupId: groupId || student.group_id, eventType: "monthly_quran_test", eventKey: "monthly-quran-test:monthly_" + kind + ":" + testMonth + ":" + studentId, date: academyDate(), reason: "اختبار " + (QURAN_MONTHLY_KIND_LABELS[kind] || kind) + " الشهري " + (points === 30 ? "بتفوق" : "ناجح") + " (" + grade + "%)", sourceCollection: "quran_monthly_test", sourceId: record.id, awardedBy: recordedBy || null, achievementPoints: points, storePoints: points });
+  }
+  if (!passed) {
+    const notePrefix = "اختبار شهري " + testMonth + " (" + kind + ")";
+    const existing = await env.DB.prepare("SELECT id FROM quran_makeups WHERE student_id=? AND status IN ('open','planned') AND reason_note LIKE ? LIMIT 1").bind(studentId, notePrefix + "%").first();
+    if (!existing) {
+      const due = addCalendarDays(academyDate(), 3);
+      await env.DB.prepare("INSERT INTO quran_makeups (id,student_id,kind,due_date,amount,reason,reason_note,status,proposed_date,blocks_new,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?, 'open',?,?,?, ?,?)")
+        .bind(uuid(), studentId, kind, due, "", "incapacity", notePrefix + ": استدراك إجباري لثلاثة أيام بعد عدم اجتياز الاختبار الشهري (" + grade + "%). لا جديد بعد اليوم حتى النجاح.", due, kind === "hifz" ? 1 : 0, recordedBy || null, stamp, stamp).run();
+      makeupCreated = true;
+    }
+  }
+  return { record, passed, points, awards, makeup_created: makeupCreated, gate: await quranMonthlyGate(env, studentId) };
 }
 function quranProgressPoints(kind, text, quality) {
   if (!String(text || "").trim()) return 0;
@@ -1646,7 +1776,9 @@ function quranPathPayload(row) {
     thabit_label: category.thabitLabel,
     work_days: category.workDays,
     ward_ahzab: Number(row.ward_ahzab || 1),
-    ward_label: QURAN_WARD[row.ward_ahzab] || QURAN_WARD[1],
+    ward_type: QURAN_WARD_TYPES[row.ward_type] ? row.ward_type : "ahzab",
+    ward_label: row.ward_type === "fami_bishawq" ? QURAN_WARD_TYPES.fami_bishawq : (QURAN_WARD[row.ward_ahzab] || QURAN_WARD[1]),
+    hifz_start_thamn: Math.max(1, Math.min(480, Number(row.hifz_start_thamn || 1))),
     rest_day: row.rest_day === null || row.rest_day === undefined ? null : Number(row.rest_day),
     start_date: row.start_date,
     updated_at: row.updated_at
@@ -1739,7 +1871,8 @@ const JOURNEY_QUESTIONS = [
       { value: "auto", label: "اقترح لي", detail: "نختاره بحسب وقتك ومحفوظك." },
       { value: "1", label: "حزب واحد", detail: "ورد خفيف ثابت." },
       { value: "2", label: "حزبان", detail: "ورد متوسط." },
-      { value: "4", label: "أربعة أحزاب", detail: "ورد موسّع يحتاج وقتًا." }
+      { value: "4", label: "أربعة أحزاب", detail: "ورد موسّع يحتاج وقتًا." },
+      { value: "fami", label: "ورد فمي بشوق", detail: "ختمة القرآن في 7 أيام كما كان الصحابة: من الفاتحة إلى المائدة، منها إلى يونس، وهكذا. يحتاج وقتًا طويلًا يوميًا." }
     ]
   },
   {
@@ -1766,6 +1899,9 @@ const JOURNEY_VARIANTS = {
 };
 const JOURNEY_THABIT_MINUTES = { "15": 10, "30": 15, "45": 20, "60": 25 };
 const JOURNEY_WARD_MINUTES = { 1: 15, 2: 30, 4: 55 };
+const JOURNEY_FAMI_WARD_MINUTES = 130;
+// أول ثمن جديد تقديري بحسب المحفوظ المعلن؛ يصححه الشيخ من تعديل الخطة.
+const JOURNEY_START_THAMN = { none: 1, lt5: 1, "5_15": 41, "15_30": 121, "30_45": 241, "45_60": 361, "60_plus": 480 };
 
 function cleanJourneyAnswers(raw) {
   const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
@@ -1806,8 +1942,10 @@ function journeyVariant(answers, variantId) {
   const base = JOURNEY_VARIANTS[variantId] || JOURNEY_VARIANTS.balanced;
   const category = journeyCategoryFor(answers.memorized);
   const categoryInfo = QURAN_CATEGORIES[category] || QURAN_CATEGORIES["15"];
-  const ward = journeyWardFor(variantId, answers);
-  const wardMinutes = JOURNEY_WARD_MINUTES[ward] || JOURNEY_WARD_MINUTES[1];
+  const wardType = answers.ward === "fami" ? "fami_bishawq" : "ahzab";
+  const ward = wardType === "fami_bishawq" ? 1 : journeyWardFor(variantId, answers);
+  const wardMinutes = wardType === "fami_bishawq" ? JOURNEY_FAMI_WARD_MINUTES : (JOURNEY_WARD_MINUTES[ward] || JOURNEY_WARD_MINUTES[1]);
+  const startThamn = JOURNEY_START_THAMN[answers.memorized] || 1;
   const thabitMinutes = JOURNEY_THABIT_MINUTES[category] || 10;
   const estimated = Number(base.hifz_minutes) + thabitMinutes + wardMinutes;
   const available = Number(answers.daily_minutes) || 0;
@@ -1828,12 +1966,14 @@ function journeyVariant(answers, variantId) {
     thabit_amount: categoryInfo.thabit,
     thabit_label: categoryInfo.thabitLabel,
     ward_ahzab: ward,
-    ward_label: QURAN_WARD[ward] || QURAN_WARD[1],
+    ward_type: wardType,
+    ward_label: wardType === "fami_bishawq" ? QURAN_WARD_TYPES.fami_bishawq : (QURAN_WARD[ward] || QURAN_WARD[1]),
+    hifz_start_thamn: startThamn,
     rest_day: restDay,
     path_id: pathId,
     weekly_goal: starter
-      ? "تأسيس القراءة وحفظ قصار السور، مع تثبيت " + categoryInfo.thabitLabel + " وورد " + (QURAN_WARD[ward] || QURAN_WARD[1]) + " خمسة أيام في الأسبوع."
-      : "حفظ " + base.hifz_amount + " " + base.hifz_unit + "، وتثبيت " + categoryInfo.thabitLabel + "، وورد " + (QURAN_WARD[ward] || QURAN_WARD[1]) + " خمسة أيام في الأسبوع.",
+      ? "تأسيس القراءة وحفظ قصار السور، مع تثبيت " + categoryInfo.thabitLabel + " وورد " + (wardType === "fami_bishawq" ? QURAN_WARD_TYPES.fami_bishawq : (QURAN_WARD[ward] || QURAN_WARD[1])) + " خمسة أيام في الأسبوع."
+      : "حفظ " + base.hifz_amount + " " + base.hifz_unit + "، وتثبيت " + categoryInfo.thabitLabel + "، وورد " + (wardType === "fami_bishawq" ? QURAN_WARD_TYPES.fami_bishawq : (QURAN_WARD[ward] || QURAN_WARD[1])) + " خمسة أيام في الأسبوع.",
     estimated_daily_minutes: estimated,
     estimated_weekly_minutes: estimated * 5,
     available_daily_minutes: available,
@@ -1950,10 +2090,15 @@ async function saveQuranPlanForStudent(env, user, student, body) {
   return { plan };
 }
 async function saveQuranPathForStudent(env, user, student, body) {
-  const plan = clean(body.hifz_plan, 20), category = clean(body.hifz_category, 2), ward = Number(body.ward_ahzab);
+  const plan = clean(body.hifz_plan, 20), category = clean(body.hifz_category, 2), wardType = clean(body.ward_type, 20) || "ahzab";
   if (!QURAN_PLANS[plan]) return { error: fail(400, "اختر خطة حفظ من الخطط الثلاث") };
   if (!QURAN_CATEGORIES[category]) return { error: fail(400, "اختر فئة المحفوظ: 15 أو 30 أو 45 أو 60 حزبًا") };
-  if (![1, 2, 4].includes(ward)) return { error: fail(400, "اختر مقدار الورد: حزب أو حزبان أو أربعة أحزاب") };
+  if (!["ahzab", "fami_bishawq"].includes(wardType)) return { error: fail(400, "اختر نوع الورد: أحزاب يومية أو ورد فمي بشوق") };
+  const ward = wardType === "fami_bishawq" ? 1 : Number(body.ward_ahzab);
+  if (wardType !== "fami_bishawq" && ![1, 2, 4].includes(ward)) return { error: fail(400, "اختر مقدار الورد: حزب أو حزبان أو أربعة أحزاب") };
+  const startThamnRaw = body.hifz_start_thamn === undefined || body.hifz_start_thamn === null || body.hifz_start_thamn === "" ? 1 : Number(body.hifz_start_thamn);
+  if (!Number.isInteger(startThamnRaw) || startThamnRaw < 1 || startThamnRaw > 480) return { error: fail(400, "أول ثمن ستحفظه يجب أن يكون بين 1 و480") };
+  const startThamn = startThamnRaw;
   const hifzAmount = clean(body.hifz_amount, 80), hifzUnit = clean(body.hifz_unit, 20) || "سطر";
   if (!hifzAmount) return { error: fail(400, "حدّد مقدار الحفظ اليومي المناسب لطاقتك") };
   const startDate = quranDateISO(body.start_date) || academyDate();
@@ -1961,11 +2106,11 @@ async function saveQuranPathForStudent(env, user, student, body) {
   const restRaw = body.rest_day;
   const restDay = (restRaw === null || restRaw === undefined || restRaw === "") ? null : Number(restRaw);
   if (restDay !== null && (!Number.isInteger(restDay) || restDay < 0 || restDay > 6)) return { error: fail(400, "اختر يوم استدراك صحيحًا أو اتركه فارغًا") };
-  await env.DB.prepare(`INSERT INTO quran_paths (student_id,group_id,hifz_plan,hifz_amount,hifz_unit,hifz_category,ward_ahzab,rest_day,start_date,active,updated_by,updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,1,?,?)
-    ON CONFLICT(student_id) DO UPDATE SET group_id=excluded.group_id,hifz_plan=excluded.hifz_plan,hifz_amount=excluded.hifz_amount,hifz_unit=excluded.hifz_unit,hifz_category=excluded.hifz_category,ward_ahzab=excluded.ward_ahzab,rest_day=excluded.rest_day,start_date=excluded.start_date,active=1,updated_by=excluded.updated_by,updated_at=excluded.updated_at`)
-    .bind(student.id, student.group_id || null, plan, hifzAmount, hifzUnit, category, ward, restDay, startDate, user.id, nowIso()).run();
-  await log(env, user.id, "quran_path_save", { student_id: student.id, plan, category, ward });
+  await env.DB.prepare(`INSERT INTO quran_paths (student_id,group_id,hifz_plan,hifz_amount,hifz_unit,hifz_category,ward_ahzab,ward_type,hifz_start_thamn,rest_day,start_date,active,updated_by,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)
+    ON CONFLICT(student_id) DO UPDATE SET group_id=excluded.group_id,hifz_plan=excluded.hifz_plan,hifz_amount=excluded.hifz_amount,hifz_unit=excluded.hifz_unit,hifz_category=excluded.hifz_category,ward_ahzab=excluded.ward_ahzab,ward_type=excluded.ward_type,hifz_start_thamn=excluded.hifz_start_thamn,rest_day=excluded.rest_day,start_date=excluded.start_date,active=1,updated_by=excluded.updated_by,updated_at=excluded.updated_at`)
+    .bind(student.id, student.group_id || null, plan, hifzAmount, hifzUnit, category, ward, wardType, startThamn, restDay, startDate, user.id, nowIso()).run();
+  await log(env, user.id, "quran_path_save", { student_id: student.id, plan, category, ward, ward_type: wardType, hifz_start_thamn: startThamn });
   const row = await quranPathRow(env, student.id);
   return { path: quranPathPayload(row) };
 }
@@ -2266,7 +2411,7 @@ function competitionJsonFields(row) {
 
 // النسخة الاحتياطية الكاملة — نفس استعلامات بوابة التصدير؛ يستخدمها التصدير والمجدول اليومي (R2).
 async function buildFullBackup(env) {
-const [users,groups,students,recordsResult,schools,audit,googleIdentities,pointRules,pointEvents,storeItems,storeRedemptions,quranPaths,quranDaily,quranPairs,quranPairSessions,quranStations,quranMakeups,competitionCategories,competitions,competitionRegistrations,competitionJudges,competitionScores,competitionResults,competitionEvents,competitionTerms]=await Promise.all([
+const [users,groups,students,recordsResult,schools,audit,googleIdentities,pointRules,pointEvents,storeItems,storeRedemptions,quranPaths,quranDaily,quranPairs,quranPairSessions,quranStations,quranMakeups,quranMonthlyTests,competitionCategories,competitions,competitionRegistrations,competitionJudges,competitionScores,competitionResults,competitionEvents,competitionTerms]=await Promise.all([
   env.DB.prepare("SELECT id,display_name,identity_normalized,password_hash,role,active,must_change_password,created_at FROM users ORDER BY created_at").all(),
   env.DB.prepare("SELECT id,name,school_id,active,created_at,teacher_id FROM groups ORDER BY created_at").all(),
   env.DB.prepare("SELECT id,user_id,display_name,group_id,active,created_at FROM students ORDER BY created_at").all(),
@@ -2284,6 +2429,7 @@ const [users,groups,students,recordsResult,schools,audit,googleIdentities,pointR
   env.DB.prepare("SELECT * FROM quran_pair_sessions ORDER BY day,created_at").all(),
   env.DB.prepare("SELECT * FROM quran_stations ORDER BY scheduled_for").all(),
   env.DB.prepare("SELECT * FROM quran_makeups ORDER BY due_date").all(),
+  env.DB.prepare("SELECT * FROM quran_monthly_tests ORDER BY month,kind").all(),
   env.DB.prepare("SELECT * FROM competition_categories ORDER BY sort_order,id").all(),
   env.DB.prepare("SELECT * FROM competitions ORDER BY created_at").all(),
   env.DB.prepare("SELECT * FROM competition_registrations ORDER BY registered_at").all(),
@@ -2311,6 +2457,7 @@ const payload={format:"ihsan-academy-full-backup-v4",created_at:nowIso(),notice:
   quran_pair_sessions:quranPairSessions.results||[],
   quran_stations:quranStations.results||[],
   quran_makeups:quranMakeups.results||[],
+  quran_monthly_tests:quranMonthlyTests.results||[],
   competition_categories:competitionCategories.results||[],
   competitions:competitions.results||[],
   competition_registrations:competitionRegistrations.results||[],
@@ -4786,6 +4933,8 @@ export default {
         hifz_amount:variant.hifz_amount,
         hifz_unit:variant.hifz_unit,
         ward_ahzab:variant.ward_ahzab,
+        ward_type:variant.ward_type||"ahzab",
+        hifz_start_thamn:variant.hifz_start_thamn||1,
         rest_day:restDay,
         start_date:academyDate()
       });
@@ -4946,7 +5095,7 @@ export default {
       const resolved=await resolveQuranStudent(env,user,url.searchParams.get("student_id"));
       if(resolved.error)return resolved.error;
       const row=await quranPathRow(env,resolved.student.id);
-      return json({enrolled:Boolean(row),path:quranPathPayload(row),plans:QURAN_PLANS,categories:QURAN_CATEGORIES,ward_options:QURAN_WARD,thabit_plans:QURAN_THABIT_PLANS,thabit_reference_status:QURAN_THABIT_REFERENCE_STATUS});
+      return json({enrolled:Boolean(row),path:quranPathPayload(row),plans:QURAN_PLANS,categories:QURAN_CATEGORIES,ward_options:QURAN_WARD,ward_types:QURAN_WARD_TYPES,fami_segments:QURAN_FAMI_SEGMENTS,thabit_plans:QURAN_THABIT_PLANS,thabit_reference_status:QURAN_THABIT_REFERENCE_STATUS});
     }
     if(path==="/api/quran/path"&&method==="POST"){
       const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
@@ -4971,7 +5120,21 @@ export default {
       const monthRaw=clean(url.searchParams.get("month"),7);
       const month=/^\d{4}-\d{2}$/.test(monthRaw)?monthRaw:academyDate().slice(0,7);
       const rows=await env.DB.prepare("SELECT id,day,kind,amount,unit,repetitions,quality,approval_status,approval_note,reviewed_at FROM quran_daily WHERE student_id=? AND day LIKE ? ORDER BY day,created_at").bind(resolved.student.id,month+"-%").all();
-      return json((rows.results||[]).map(r=>({id:r.id,day:r.day,kind:r.kind,amount:Number(r.amount),unit:r.unit,repetitions:Number(r.repetitions||0),quality:r.quality||"",approval_status:r.approval_status||"approved",approval_note:r.approval_note||"",reviewed_at:r.reviewed_at||null})));
+      const pathRow=await quranPathRow(env,resolved.student.id);
+      const startThamn=Math.max(1,Math.min(480,Number(pathRow?.hifz_start_thamn||1)));
+      const approvedHifz=pathRow?(await env.DB.prepare("SELECT id,day,amount,unit FROM quran_daily WHERE student_id=? AND kind='hifz' AND approval_status='approved' ORDER BY day,created_at").bind(resolved.student.id).all()).results||[]:[];
+      const cumEndById=new Map();
+      { let cum=(startThamn-1); for(const row of approvedHifz){cum+=quranUnitsToHizb(row.amount,row.unit)*8;cumEndById.set(row.id,cum);} }
+      return json((rows.results||[]).map(r=>{
+        let positionThamn=null,positionLabel="";
+        if(pathRow&&r.kind==="hifz"){
+          const cumApproved=cumEndById.get(r.id)??((startThamn-1)+approvedHifz.filter(h=>h.day<r.day).reduce((s,h)=>s+quranUnitsToHizb(h.amount,h.unit)*8,0));
+          positionThamn=Math.min(480,Math.max(1,Math.ceil(cumApproved)||startThamn));
+          positionLabel=quranThamnInfo(positionThamn).label;
+        }
+        const fami=r.kind==="ward"?quranFamiSegmentFor(pathRow,r.day):null;
+        return {id:r.id,day:r.day,kind:r.kind,amount:Number(r.amount),unit:r.unit,repetitions:Number(r.repetitions||0),quality:r.quality||"",approval_status:r.approval_status||"approved",approval_note:r.approval_note||"",reviewed_at:r.reviewed_at||null,position_thamn:positionThamn,position_label:positionLabel,ward_fami_day:fami?fami.day_index:null,ward_segment_label:fami?fami.label:""};
+      }));
     }
     if(path==="/api/quran/today"&&method==="GET"){
       const resolved=await resolveQuranStudent(env,user,url.searchParams.get("student_id"));
@@ -4984,7 +5147,7 @@ export default {
       const makeup=await env.DB.prepare("SELECT id,kind,due_date,amount,reason,reason_note,status,proposed_date,blocks_new FROM quran_makeups WHERE student_id=? AND status IN ('open','planned') ORDER BY due_date LIMIT 20").bind(resolved.student.id).all();
       const weekday=new Date(day+"T12:00:00Z").getUTCDay();
       const blocked=(makeup.results||[]).some(row=>Number(row.blocks_new)===1);
-      return json({enrolled:true,day,weekday,is_rest_day:info.rest_day===weekday,path:info,logs:{hifz:logs.hifz||null,thabit:logs.thabit||null,ward:logs.ward||null},blocked,makeups:makeup.results||[],streak:await quranStreak(env,resolved.student.id)});
+      return json({enrolled:true,day,weekday,is_rest_day:info.rest_day===weekday,path:info,logs:{hifz:logs.hifz||null,thabit:logs.thabit||null,ward:logs.ward||null},blocked,makeups:makeup.results||[],position:await quranPositionFor(env,resolved.student.id,pathRow,day),monthly_gate:await quranMonthlyGate(env,resolved.student.id),streak:await quranStreak(env,resolved.student.id)});
     }
     if(path==="/api/quran/daily"&&method==="POST"){
       const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
@@ -4998,6 +5161,8 @@ export default {
       if(day>academyDate())return fail(400,"لا يمكن تسجيل يوم مستقبلي");
       if(day<addCalendarDays(academyDate(),-30))return fail(400,"لا يمكن إضافة سجل أقدم من 30 يومًا");
       if(kind==="hifz"){
+        const gate=await quranMonthlyGate(env,resolved.student.id);
+        if(gate.blocked)return fail(409,"بوابة الاختبار الشهري مغلقة: لم تنجح في اختبار الحفظ لشهر "+gate.month+" ("+gate.grade_percent+"%). لا حفظ جديد حتى تعيد الاختبار وتنجح؛ أكمل الاستدراك الإجباري أولًا.");
         const block=await env.DB.prepare("SELECT 1 AS blocked FROM quran_makeups WHERE student_id=? AND status IN ('open','planned') AND blocks_new=1 LIMIT 1").bind(resolved.student.id).first();
         if(block)return fail(409,"لديك مقدار أساسي غير منجز؛ أكمل الاستدراك واعتمده أولًا ثم سجّل الحفظ الجديد.");
       }
@@ -5051,6 +5216,10 @@ export default {
       if(entry.approval_status!=="pending"){
         if(entry.approval_status===decision)return json({ok:true,duplicate:true,entry});
         return fail(409,"سبق اتخاذ قرار على هذا السجل؛ لا يمكن تغييره من هنا");
+      }
+      if(decision==="approved"&&entry.kind==="hifz"){
+        const gate=await quranMonthlyGate(env,studentId);
+        if(gate.blocked)return fail(409,"بوابة الاختبار الشهري مغلقة: لم تنجح في اختبار الحفظ لشهر "+gate.month+" ("+gate.grade_percent+"%). سجّل نجاح إعادة الاختبار أولًا ثم اعتمد الحفظ.");
       }
       const reviewedAt=nowIso();
       // الشيخ هو من يثبّت الجودة عند الاعتماد؛ اختيار الطالب استرشادي فقط.
@@ -5134,6 +5303,33 @@ export default {
       const sardPoints=quranSardPoints({errors,score,minutes,expected_minutes:expected});
       await log(env,user.id,"quran_companion_session",{pair_id:pair.id,reciter_id:reciterId,score,approval_status:"pending"});
       return json({ok:true,session:{id,score,grade:quranGrade(score),computed,approval_status:"pending",points_preview:sardPoints}},201);
+    }
+    if(path==="/api/quran/monthly-tests"&&method==="GET"){
+      const resolved=await resolveQuranStudent(env,user,url.searchParams.get("student_id"));
+      if(resolved.error)return resolved.error;
+      const monthRaw=clean(url.searchParams.get("month"),7);
+      const month=/^\d{4}-\d{2}$/.test(monthRaw)?monthRaw:null;
+      const rows=month
+        ?await env.DB.prepare("SELECT * FROM quran_monthly_tests WHERE student_id=? AND month=? ORDER BY kind").bind(resolved.student.id,month).all()
+        :await env.DB.prepare("SELECT * FROM quran_monthly_tests WHERE student_id=? ORDER BY month DESC,kind LIMIT 60").bind(resolved.student.id).all();
+      return json({tests:(rows.results||[]).map(row=>({...row,grade_percent:Number(row.grade_percent),points:Number(row.points||0)})),gate:await quranMonthlyGate(env,resolved.student.id)});
+    }
+    if(path==="/api/quran/monthly-test"&&method==="POST"){
+      if(!["admin","teacher"].includes(user.role))return fail(403,"تسجيل الاختبار الشهري باعتماد الشيخ أو الإدارة فقط");
+      const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
+      const studentId=clean(b.student_id,80),kind=clean(b.kind,10),note=clean(b.note,500);
+      if(!studentId||!QURAN_MONTHLY_KIND_LABELS[kind])return fail(400,"حدّد الطالب ونوع الاختبار الشهري: حفظ أو تثبيت أو ورد");
+      const gradePercent=Number(b.grade_percent);
+      if(!Number.isInteger(gradePercent)||gradePercent<0||gradePercent>100)return fail(400,"أدخل درجة الاختبار من 0 إلى 100");
+      const monthRaw=clean(b.month,7),month=/^\d{4}-\d{2}$/.test(monthRaw)?monthRaw:academyDate().slice(0,7);
+      if(month>academyDate().slice(0,7))return fail(400,"لا يمكن تسجيل اختبار لشهر مستقبلي");
+      const student=await env.DB.prepare("SELECT id,group_id FROM students WHERE id=? AND active=1").bind(studentId).first();
+      if(!student)return fail(404,"الطالب غير موجود");
+      if(user.role!=="admin"&&!await canManageGroup(env,user,student.group_id))return fail(403,"هذا الطالب خارج صلاحيتك");
+      const result=await recordQuranMonthlyTest(env,{studentId,kind,month,gradePercent,note,recordedBy:user.id});
+      if(result.error)return fail(400,result.error);
+      await log(env,user.id,"quran_monthly_test",{student_id:studentId,kind,month,grade_percent:gradePercent,passed:result.passed,points:result.points,makeup_created:result.makeup_created});
+      return json({ok:true,record:result.record,passed:result.passed,points:result.points,awards:result.awards,makeup_created:result.makeup_created,gate:result.gate,totals:await pointsTotals(env,studentId)},201);
     }
     if(path==="/api/quran/companion/pending"&&method==="GET"){
       if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"عرض جلسات الرفيق للشيخ والمشرف المخوّل");
@@ -5428,8 +5624,10 @@ export default {
       if(isMonthlyTest){
         const gradePercent=Number(b.grade_percent);
         if(!Number.isInteger(gradePercent)||gradePercent<0||gradePercent>100)return fail(400,"أدخل درجة الاختبار الشهري من 0 إلى 100");
-        if(gradePercent<60)return fail(409,"لم ينجح الطالب في الاختبار الشهري بعد (أقل من 60%)؛ لا نقاط ولا صعود حتى يعيد وينجح.");
-        basePoints=gradePercent>=90?30:20;
+        const monthlyResult=await recordQuranMonthlyTest(env,{studentId:s.id,groupId:s.group_id,kind:activity.slice(8),month:date.slice(0,7),gradePercent,note,recordedBy:user.id});
+        if(monthlyResult.error)return fail(400,monthlyResult.error);
+        await log(env,user.id,"points_activity_award",{student_id:s.id,activity,date,grade_percent:gradePercent,passed:monthlyResult.passed,points:monthlyResult.points});
+        return json({ok:true,passed:monthlyResult.passed,activity,date,awards:monthlyResult.awards,points:monthlyResult.points,record:monthlyResult.record,makeup_created:monthlyResult.makeup_created,gate:monthlyResult.gate,streak:null,totals:await pointsTotals(env,s.id)},201);
       }
       const awards=await awardPointsForEvent(env,{studentId:s.id,groupId:s.group_id,eventType:map.eventType,eventKey,date,reason:map.reason+(note?" — "+note:""),sourceCollection:"points_activity",sourceId:eventKey,awardedBy:user.id,achievementPoints:basePoints,storePoints:basePoints});
       const streakActivity={fajr:"fajr",shuruq:"shuruq",maghrib:"maghrib",hizb:"ward",hifz_no_errors:"hifz",hifz_tajweed:"hifz",attendance:"attendance"}[activity];
@@ -5953,7 +6151,7 @@ export default {
       const select="SELECT id,name,description,icon,image_url,cost,stock,max_per_student,active,sort_order FROM store_items";
       const rows=user.role==="admin"
         ? await env.DB.prepare("SELECT id,name,description,icon,image_url,cost,stock,max_per_student,active,sort_order,created_at,updated_at FROM store_items ORDER BY sort_order, cost").all()
-        : await env.DB.prepare(select+" WHERE active=1 ORDER BY sort_order, cost").all();
+        : await env.DB.prepare(select+" ORDER BY sort_order, cost").all(); // الطالب يرى غير المفعّلة للعرض «قريباً» فقط؛ الاستبدال يبقى مشروطاً بـ active=1 في /api/store/redeem، والتوصيات تُحسب من المفعّلة فقط
       const items=rows.results||[];
       let used=new Map();
       if(user.role==="student"&&user.student_id){
@@ -6226,10 +6424,10 @@ export default {
       if(!b.data||!supportedFormats.includes(b.format))return fail(400,"صيغة النسخة غير مدعومة؛ يلزم ملف النسخة الكاملة v2 أو v3 أو v4");
       const d=b.data;
       // Older files predate the economy/Quran/competition tables; treat missing lists as empty.
-      for(const key of ["google_identities","point_rules","point_events","store_items","store_redemptions","quran_paths","quran_daily","quran_pairs","quran_pair_sessions","quran_stations","quran_makeups","competition_categories","competitions","competition_registrations","competition_judges","competition_scores","competition_results","competition_events","competition_reference_terms"]){
+      for(const key of ["google_identities","point_rules","point_events","store_items","store_redemptions","quran_paths","quran_daily","quran_pairs","quran_pair_sessions","quran_stations","quran_makeups","quran_monthly_tests","competition_categories","competitions","competition_registrations","competition_judges","competition_scores","competition_results","competition_events","competition_reference_terms"]){
         if(d[key]===undefined||d[key]===null)d[key]=[];
       }
-       const limits={users:10000,groups:10000,students:100000,academy_records:100000,quran_schools:1000,audit_log:100000,google_identities:10000,point_rules:1000,point_events:200000,store_items:5000,store_redemptions:100000,quran_paths:100000,quran_daily:500000,quran_pairs:100000,quran_pair_sessions:200000,quran_stations:100000,quran_makeups:100000,competition_categories:1000,competitions:5000,competition_registrations:200000,competition_judges:20000,competition_scores:500000,competition_results:200000,competition_events:50000,competition_reference_terms:5000};
+       const limits={users:10000,groups:10000,students:100000,academy_records:100000,quran_schools:1000,audit_log:100000,google_identities:10000,point_rules:1000,point_events:200000,store_items:5000,store_redemptions:100000,quran_paths:100000,quran_daily:500000,quran_pairs:100000,quran_pair_sessions:200000,quran_stations:100000,quran_makeups:100000,quran_monthly_tests:100000,competition_categories:1000,competitions:5000,competition_registrations:200000,competition_judges:20000,competition_scores:500000,competition_results:200000,competition_events:50000,competition_reference_terms:5000};
       for(const [key,max] of Object.entries(limits)){
         if(!Array.isArray(d[key])||d[key].length>max)return fail(400,"قائمة غير صالحة أو أكبر من الحد المسموح: "+key);
       }
@@ -6282,8 +6480,8 @@ export default {
       const storeRedemptions=d.store_redemptions.map(x=>isObj(x)?{id:x.id,item_id:x.item_id,item_name:x.item_name,student_id:x.student_id,group_id:x.group_id===undefined?null:x.group_id,cost:x.cost,status:x.status,note:x.note===undefined?"":x.note,requested_at:x.requested_at,decided_by:x.decided_by===undefined?null:x.decided_by,decided_at:x.decided_at===undefined?null:x.decided_at,decision_note:x.decision_note===undefined?"":x.decision_note,debit_event_id:x.debit_event_id===undefined?null:x.debit_event_id}:null);
       if(storeRedemptions.some(x=>!x||!idOk(x.id)||!storeItemIds.has(x.item_id)||!txt(x.item_name,160)||!studentIds.has(x.student_id)||(x.group_id!==null&&!groupIds.has(x.group_id))||!intOk(x.cost,1,100000)||!["pending","approved","rejected","fulfilled","cancelled"].includes(x.status)||typeof x.note!=="string"||x.note.length>2000||!dateOk(x.requested_at)||!optIdOk(x.decided_by)||!optStr(x.decided_at,80)||typeof x.decision_note!=="string"||x.decision_note.length>2000||(x.debit_event_id!==null&&!eventIds.has(x.debit_event_id))))return badRow("طلبات الصرف");
       if(!unique(storeRedemptions.map(x=>x.id)))return fail(400,"تحتوي النسخة على معرفات مكررة: طلبات الصرف");
-      const quranPaths=d.quran_paths.map(x=>isObj(x)?{student_id:x.student_id,group_id:x.group_id===undefined?null:x.group_id,hifz_plan:x.hifz_plan,hifz_amount:x.hifz_amount===undefined?"":x.hifz_amount,hifz_unit:x.hifz_unit===undefined?"سطر":x.hifz_unit,hifz_category:x.hifz_category,ward_ahzab:x.ward_ahzab,rest_day:x.rest_day===undefined?null:x.rest_day,start_date:x.start_date,active:x.active===undefined?1:x.active,updated_by:x.updated_by===undefined?null:x.updated_by,created_at:x.created_at,updated_at:x.updated_at}:null);
-      if(quranPaths.some(x=>!x||!studentIds.has(x.student_id)||(x.group_id!==null&&!groupIds.has(x.group_id))||!["plan_a","plan_b","plan_c"].includes(x.hifz_plan)||typeof x.hifz_amount!=="string"||x.hifz_amount.length>200||typeof x.hifz_unit!=="string"||x.hifz_unit.length>40||!["15","30","45","60"].includes(x.hifz_category)||![1,2,4].includes(x.ward_ahzab)||!(x.rest_day===null||intOk(x.rest_day,0,6))||!dateOk(x.start_date)||!activeOk(x.active)||!optIdOk(x.updated_by)||!dateOk(x.created_at)||!dateOk(x.updated_at)))return badRow("خطط القرآن");
+      const quranPaths=d.quran_paths.map(x=>isObj(x)?{student_id:x.student_id,group_id:x.group_id===undefined?null:x.group_id,hifz_plan:x.hifz_plan,hifz_amount:x.hifz_amount===undefined?"":x.hifz_amount,hifz_unit:x.hifz_unit===undefined?"سطر":x.hifz_unit,hifz_category:x.hifz_category,ward_ahzab:x.ward_ahzab,ward_type:["ahzab","fami_bishawq"].includes(x.ward_type)?x.ward_type:"ahzab",hifz_start_thamn:x.hifz_start_thamn===undefined?1:x.hifz_start_thamn,rest_day:x.rest_day===undefined?null:x.rest_day,start_date:x.start_date,active:x.active===undefined?1:x.active,updated_by:x.updated_by===undefined?null:x.updated_by,created_at:x.created_at,updated_at:x.updated_at}:null);
+      if(quranPaths.some(x=>!x||!studentIds.has(x.student_id)||(x.group_id!==null&&!groupIds.has(x.group_id))||!["plan_a","plan_b","plan_c"].includes(x.hifz_plan)||typeof x.hifz_amount!=="string"||x.hifz_amount.length>200||typeof x.hifz_unit!=="string"||x.hifz_unit.length>40||!["15","30","45","60"].includes(x.hifz_category)||![1,2,4].includes(x.ward_ahzab)||!["ahzab","fami_bishawq"].includes(x.ward_type)||!intOk(x.hifz_start_thamn,1,480)||!(x.rest_day===null||intOk(x.rest_day,0,6))||!dateOk(x.start_date)||!activeOk(x.active)||!optIdOk(x.updated_by)||!dateOk(x.created_at)||!dateOk(x.updated_at)))return badRow("خطط القرآن");
       if(!unique(quranPaths.map(x=>x.student_id)))return fail(400,"تحتوي النسخة على معرفات مكررة: خطط القرآن");
       const quranDaily=d.quran_daily.map(x=>isObj(x)?{id:x.id,student_id:x.student_id,day:x.day,kind:x.kind,amount:x.amount,unit:x.unit===undefined?"":x.unit,repetitions:x.repetitions===undefined?0:x.repetitions,linked_scope:x.linked_scope===undefined?"":x.linked_scope,notes:x.notes===undefined?"":x.notes,approval_status:x.approval_status===undefined?"approved":x.approval_status,reviewed_by:x.reviewed_by===undefined?null:x.reviewed_by,reviewed_at:x.reviewed_at===undefined?null:x.reviewed_at,approval_note:x.approval_note===undefined?"":x.approval_note,created_by:x.created_by===undefined?null:x.created_by,created_at:x.created_at}:null);
       if(quranDaily.some(x=>!x||!idOk(x.id)||!studentIds.has(x.student_id)||!dateOk(x.day)||!["hifz","thabit","ward"].includes(x.kind)||!numOk(x.amount,0,100000)||typeof x.unit!=="string"||x.unit.length>40||!intOk(x.repetitions,0,100)||typeof x.linked_scope!=="string"||x.linked_scope.length>200||typeof x.notes!=="string"||x.notes.length>2000||!["pending","approved","rejected"].includes(x.approval_status)||!optIdOk(x.reviewed_by)||!optStr(x.reviewed_at,80)||typeof x.approval_note!=="string"||x.approval_note.length>500||!optIdOk(x.created_by)||!dateOk(x.created_at)))return badRow("سجل القرآن اليومي");
@@ -6301,6 +6499,9 @@ export default {
       const quranMakeups=d.quran_makeups.map(x=>isObj(x)?{id:x.id,student_id:x.student_id,kind:x.kind,due_date:x.due_date,amount:x.amount===undefined?"":x.amount,reason:x.reason,reason_note:x.reason_note===undefined?"":x.reason_note,status:x.status,proposed_date:x.proposed_date===undefined?null:x.proposed_date,blocks_new:x.blocks_new===undefined?0:x.blocks_new,completed_at:x.completed_at===undefined?null:x.completed_at,created_by:x.created_by===undefined?null:x.created_by,created_at:x.created_at,updated_at:x.updated_at}:null);
       if(quranMakeups.some(x=>!x||!idOk(x.id)||!studentIds.has(x.student_id)||!["hifz","thabit","ward"].includes(x.kind)||!dateOk(x.due_date)||typeof x.amount!=="string"||x.amount.length>200||!["shortcoming","interruption","incapacity","circumstance"].includes(x.reason)||typeof x.reason_note!=="string"||x.reason_note.length>1000||!["open","planned","done","cancelled"].includes(x.status)||!optStr(x.proposed_date,80)||!activeOk(x.blocks_new)||!optStr(x.completed_at,80)||!optIdOk(x.created_by)||!dateOk(x.created_at)||!dateOk(x.updated_at)))return badRow("الاستدراكات");
       if(!unique(quranMakeups.map(x=>x.id)))return fail(400,"تحتوي النسخة على معرفات مكررة: الاستدراكات");
+      const quranMonthlyTests=(d.quran_monthly_tests||[]).map(x=>isObj(x)?{id:x.id,student_id:x.student_id,month:x.month,kind:x.kind,status:x.status,grade_percent:x.grade_percent,points:x.points===undefined?0:x.points,note:x.note===undefined?"":x.note,recorded_by:x.recorded_by===undefined?null:x.recorded_by,recorded_at:x.recorded_at===undefined?x.created_at:x.recorded_at,created_at:x.created_at,updated_at:x.updated_at===undefined?x.created_at:x.updated_at}:null);
+      if(quranMonthlyTests.some(x=>!x||!idOk(x.id)||!studentIds.has(x.student_id)||!/^\d{4}-\d{2}$/.test(x.month||"")||!["hifz","thabit","ward"].includes(x.kind)||!["pass","fail"].includes(x.status)||!intOk(x.grade_percent,0,100)||!intOk(x.points,0,30)||typeof x.note!=="string"||x.note.length>1000||!optIdOk(x.recorded_by)||!dateOk(x.recorded_at)||!dateOk(x.created_at)||!dateOk(x.updated_at)))return badRow("الاختبارات الشهرية");
+      if(!unique(quranMonthlyTests.map(x=>x.id))||!unique(quranMonthlyTests.map(x=>x.student_id+"|"+x.month+"|"+x.kind)))return fail(400,"تحتوي النسخة على معرفات مكررة: الاختبارات الشهرية");
       // ---- Competitions (v4). Older files stay empty. ----
       const jsonArrOk=(x,max)=>{if(typeof x!=="string"||x.length>max)return false;try{return Array.isArray(JSON.parse(x))}catch{return false}};
       const competitionKinds=["quran_hifz","quran_tilawa","quran_tajweed","hadith","mutoon","seerah","islamic_culture","other"];
@@ -6388,7 +6589,8 @@ export default {
       restoreBuildStage="pointEvents";for(const x of pointEvents)statements.push(env.DB.prepare("INSERT INTO point_events (id,student_id,group_id,rule_id,event_type,kind,points,reason,event_key,awarded_date,source_collection,source_id,awarded_by,created_at,reversed_at,reversed_by,reversal_reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET student_id=excluded.student_id,group_id=excluded.group_id,rule_id=excluded.rule_id,event_type=excluded.event_type,kind=excluded.kind,points=excluded.points,reason=excluded.reason,event_key=excluded.event_key,awarded_date=excluded.awarded_date,source_collection=excluded.source_collection,source_id=excluded.source_id,awarded_by=excluded.awarded_by,created_at=excluded.created_at,reversed_at=excluded.reversed_at,reversed_by=excluded.reversed_by,reversal_reason=excluded.reversal_reason").bind(x.id,x.student_id,x.group_id,x.rule_id,x.event_type,x.kind,x.points,x.reason,x.event_key,x.awarded_date,x.source_collection,x.source_id,x.awarded_by,x.created_at,x.reversed_at,x.reversed_by,x.reversal_reason));
       restoreBuildStage="storeItems";for(const x of storeItems)statements.push(env.DB.prepare("INSERT INTO store_items (id,name,description,icon,image_url,cost,stock,max_per_student,active,sort_order,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,icon=excluded.icon,image_url=excluded.image_url,cost=excluded.cost,stock=excluded.stock,max_per_student=excluded.max_per_student,active=excluded.active,sort_order=excluded.sort_order,created_by=excluded.created_by,created_at=excluded.created_at,updated_at=excluded.updated_at").bind(x.id,x.name,x.description,x.icon,x.image_url,x.cost,x.stock,x.max_per_student,x.active,x.sort_order,x.created_by,x.created_at,x.updated_at));
       restoreBuildStage="storeRedemptions";for(const x of storeRedemptions)statements.push(env.DB.prepare("INSERT INTO store_redemptions (id,item_id,item_name,student_id,group_id,cost,status,note,requested_at,decided_by,decided_at,decision_note,debit_event_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET item_id=excluded.item_id,item_name=excluded.item_name,student_id=excluded.student_id,group_id=excluded.group_id,cost=excluded.cost,status=excluded.status,note=excluded.note,requested_at=excluded.requested_at,decided_by=excluded.decided_by,decided_at=excluded.decided_at,decision_note=excluded.decision_note,debit_event_id=excluded.debit_event_id").bind(x.id,x.item_id,x.item_name,x.student_id,x.group_id,x.cost,x.status,x.note,x.requested_at,x.decided_by,x.decided_at,x.decision_note,x.debit_event_id));
-      restoreBuildStage="quranPaths";for(const x of quranPaths)statements.push(env.DB.prepare("INSERT INTO quran_paths (student_id,group_id,hifz_plan,hifz_amount,hifz_unit,hifz_category,ward_ahzab,rest_day,start_date,active,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id) DO UPDATE SET group_id=excluded.group_id,hifz_plan=excluded.hifz_plan,hifz_amount=excluded.hifz_amount,hifz_unit=excluded.hifz_unit,hifz_category=excluded.hifz_category,ward_ahzab=excluded.ward_ahzab,rest_day=excluded.rest_day,start_date=excluded.start_date,active=excluded.active,updated_by=excluded.updated_by,created_at=excluded.created_at,updated_at=excluded.updated_at").bind(x.student_id,x.group_id,x.hifz_plan,x.hifz_amount,x.hifz_unit,x.hifz_category,x.ward_ahzab,x.rest_day,x.start_date,x.active,x.updated_by,x.created_at,x.updated_at));
+      restoreBuildStage="quranPaths";for(const x of quranPaths)statements.push(env.DB.prepare("INSERT INTO quran_paths (student_id,group_id,hifz_plan,hifz_amount,hifz_unit,hifz_category,ward_ahzab,ward_type,hifz_start_thamn,rest_day,start_date,active,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id) DO UPDATE SET group_id=excluded.group_id,hifz_plan=excluded.hifz_plan,hifz_amount=excluded.hifz_amount,hifz_unit=excluded.hifz_unit,hifz_category=excluded.hifz_category,ward_ahzab=excluded.ward_ahzab,ward_type=excluded.ward_type,hifz_start_thamn=excluded.hifz_start_thamn,rest_day=excluded.rest_day,start_date=excluded.start_date,active=excluded.active,updated_by=excluded.updated_by,created_at=excluded.created_at,updated_at=excluded.updated_at").bind(x.student_id,x.group_id,x.hifz_plan,x.hifz_amount,x.hifz_unit,x.hifz_category,x.ward_ahzab,x.ward_type,x.hifz_start_thamn,x.rest_day,x.start_date,x.active,x.updated_by,x.created_at,x.updated_at));
+      restoreBuildStage="quranMonthlyTests";for(const x of quranMonthlyTests)statements.push(env.DB.prepare("INSERT INTO quran_monthly_tests (id,student_id,month,kind,status,grade_percent,points,note,recorded_by,recorded_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET student_id=excluded.student_id,month=excluded.month,kind=excluded.kind,status=excluded.status,grade_percent=excluded.grade_percent,points=excluded.points,note=excluded.note,recorded_by=excluded.recorded_by,recorded_at=excluded.recorded_at,created_at=excluded.created_at,updated_at=excluded.updated_at").bind(x.id,x.student_id,x.month,x.kind,x.status,x.grade_percent,x.points,x.note,x.recorded_by,x.recorded_at,x.created_at,x.updated_at));
       restoreBuildStage="quranDaily";for(const x of quranDaily)statements.push(env.DB.prepare("INSERT INTO quran_daily (id,student_id,day,kind,amount,unit,repetitions,linked_scope,notes,approval_status,reviewed_by,reviewed_at,approval_note,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET student_id=excluded.student_id,day=excluded.day,kind=excluded.kind,amount=excluded.amount,unit=excluded.unit,repetitions=excluded.repetitions,linked_scope=excluded.linked_scope,notes=excluded.notes,approval_status=excluded.approval_status,reviewed_by=excluded.reviewed_by,reviewed_at=excluded.reviewed_at,approval_note=excluded.approval_note,created_by=excluded.created_by,created_at=excluded.created_at").bind(x.id,x.student_id,x.day,x.kind,x.amount,x.unit,x.repetitions,x.linked_scope,x.notes,x.approval_status,x.reviewed_by,x.reviewed_at,x.approval_note,x.created_by,x.created_at));
       restoreBuildStage="quranPairs";for(const x of quranPairs)statements.push(env.DB.prepare("INSERT INTO quran_pairs (id,group_id,student_a,student_b,active,created_by,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET group_id=excluded.group_id,student_a=excluded.student_a,student_b=excluded.student_b,active=excluded.active,created_by=excluded.created_by,created_at=excluded.created_at").bind(x.id,x.group_id,x.student_a,x.student_b,x.active,x.created_by,x.created_at));
       restoreBuildStage="quranPairSessions";for(const x of quranPairSessions)statements.push(env.DB.prepare("INSERT INTO quran_pair_sessions (id,pair_id,day,reciter_id,listener_id,amount,errors,error_positions,hesitations,prompts,minutes,expected_minutes,score,notes,signed_reciter,signed_listener,override_reason,approval_status,approval_note,reviewed_by,reviewed_at,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET pair_id=excluded.pair_id,day=excluded.day,reciter_id=excluded.reciter_id,listener_id=excluded.listener_id,amount=excluded.amount,errors=excluded.errors,error_positions=excluded.error_positions,hesitations=excluded.hesitations,prompts=excluded.prompts,minutes=excluded.minutes,expected_minutes=excluded.expected_minutes,score=excluded.score,notes=excluded.notes,signed_reciter=excluded.signed_reciter,signed_listener=excluded.signed_listener,override_reason=excluded.override_reason,approval_status=excluded.approval_status,approval_note=excluded.approval_note,reviewed_by=excluded.reviewed_by,reviewed_at=excluded.reviewed_at,created_by=excluded.created_by,created_at=excluded.created_at").bind(x.id,x.pair_id,x.day,x.reciter_id,x.listener_id,x.amount,x.errors,x.error_positions,x.hesitations,x.prompts,x.minutes,x.expected_minutes,x.score,x.notes,x.signed_reciter,x.signed_listener,x.override_reason,x.approval_status,x.approval_note,x.reviewed_by,x.reviewed_at,x.created_by,x.created_at));
@@ -6411,7 +6613,7 @@ export default {
       }
       try{await log(env,user.id,"admin_backup_restore",{users:users.length,groups:groups.length,students:students.length,records:records.length,schools:schools.length,audit_entries:audit.length,point_events:pointEvents.length,quran_daily:quranDaily.length,quran_stations:quranStations.length,competitions:competitions.length,competition_registrations:competitionRegistrations.length,competition_results:competitionResults.length})}
       catch(auditError){console.error("Ihsan restore audit failed",{message:String(auditError?.message||auditError)})}
-      return json({ok:true,mode:"merge",restored:{users:users.length,groups:groups.length,students:students.length,records:records.length,quran_schools:schools.length,audit_entries:audit.length,point_rules:pointRules.length,point_events:pointEvents.length,store_items:storeItems.length,store_redemptions:storeRedemptions.length,quran_paths:quranPaths.length,quran_daily:quranDaily.length,quran_pairs:quranPairs.length,quran_pair_sessions:quranPairSessions.length,quran_stations:quranStations.length,quran_makeups:quranMakeups.length,competition_categories:competitionCategories.length,competitions:competitions.length,competition_registrations:competitionRegistrations.length,competition_judges:competitionJudges.length,competition_scores:competitionScores.length,competition_results:competitionResults.length,competition_events:competitionEvents.length,competition_reference_terms:competitionTerms.length},notice:"تم دمج النسخة. لم تُحذف السجلات الموجودة خارج الملف؛ راجع البيانات قبل المتابعة."});
+      return json({ok:true,mode:"merge",restored:{users:users.length,groups:groups.length,students:students.length,records:records.length,quran_schools:schools.length,audit_entries:audit.length,point_rules:pointRules.length,point_events:pointEvents.length,store_items:storeItems.length,store_redemptions:storeRedemptions.length,quran_paths:quranPaths.length,quran_daily:quranDaily.length,quran_pairs:quranPairs.length,quran_pair_sessions:quranPairSessions.length,quran_stations:quranStations.length,quran_makeups:quranMakeups.length,quran_monthly_tests:quranMonthlyTests.length,competition_categories:competitionCategories.length,competitions:competitions.length,competition_registrations:competitionRegistrations.length,competition_judges:competitionJudges.length,competition_scores:competitionScores.length,competition_results:competitionResults.length,competition_events:competitionEvents.length,competition_reference_terms:competitionTerms.length},notice:"تم دمج النسخة. لم تُحذف السجلات الموجودة خارج الملف؛ راجع البيانات قبل المتابعة."});
     }
 
     return fail(404,"المسار غير موجود");
