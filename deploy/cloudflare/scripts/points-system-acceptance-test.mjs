@@ -64,6 +64,14 @@ check("store catalog remains owner-entered through the real item form", /id=\"st
 
 
 check("pointsTotals preserves old balances until cutover", /if\(Number\(cutover\?\.active\)!==1\) return legacyTotals\(\)/.test(server) && /mode: "legacy"/.test(server));
+
+const adjustmentStart = server.indexOf('if(path==="/api/points/adjust"&&method==="POST"){');
+const adjustmentEnd = server.indexOf('if(path==="/api/points/streak"&&method==="GET")', adjustmentStart);
+const adjustmentRoute = server.slice(adjustmentStart, adjustmentEnd);
+check("negative adjustment requires separated store balance", adjustmentRoute.includes('delta<0&&totals.mode!=="separate"'));
+check("negative adjustment writes only to the store ledger", adjustmentRoute.includes('const adjustmentKinds=delta<0?["store"]:POINT_KINDS'));
+check("negative adjustment cannot reduce achievement points", adjustmentRoute.includes('if(Number(totals.store||0)+delta<0)') && !adjustmentRoute.includes('totals.achievement||0)+delta'));
+
 check("pointsTotals separates achievement and store after snapshot activation", /mode: "separate"/.test(server) && /AS achievement/.test(server) && /AS store/.test(server));
 
 const manualAwardStart = server.indexOf('if(path==="/api/points/award"&&method==="POST"){');

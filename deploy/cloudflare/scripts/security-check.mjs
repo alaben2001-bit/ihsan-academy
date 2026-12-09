@@ -108,7 +108,8 @@ assert.match(style, /\.daily-nourishment-grid/, "daily supplication and learning
 const shellStart = app.indexOf("function shell(){");
 const shellEnd = app.indexOf('const actionBar=$("#top-actions")', shellStart);
 assert.ok(shellStart >= 0 && shellEnd > shellStart, "the authenticated shell must exist");
-assert.ok(app.slice(shellStart, shellEnd).includes("mobilePrimaryMarkup()+mobileMoreMarkup()"), "the mobile navigation and complete More drawer must be rendered inside the authenticated shell");
+assert.ok(app.slice(shellStart, shellEnd).includes("mobilePrimaryMarkup()"), "the primary mobile navigation must be rendered inside the authenticated workspace");
+assert.ok(app.slice(shellStart, shellEnd).includes("mobileMoreMarkup()"), "the complete More drawer must be rendered by the authenticated shell after the workspace closes");
 assert.ok(app.includes("function mobilePrimaryItems(){") && app.includes("function mobileMoreMarkup(){"), "mobile navigation must be defined from the role-filtered item list");
 assert.ok(app.includes("'+navMarkup()+'"), "the mobile More drawer must reuse the complete role-aware navigation");
 const scanStart = app.indexOf("async function scanPage(v){");
@@ -468,7 +469,7 @@ assert.match(app, /id="settings-notifications-enable"/, "notification permission
 assert.match(app, /id="settings-notifications-test"/, "notification settings must provide a test action");
 assert.match(app, /release-history-section/, "settings must expose the feature and release history");
 assert.match(app, /const retainedActions=\$\("#top-actions"\),retainedHeader=document\.querySelector\("header\.topbar"\)/, "the global action bar must survive page rerenders");
-assert.match(app, /const sortOptions=\[\["achievement_points","نقاط الإنجاز الفعلية"\],\["points","النتيجة العامة \/100"\]/, "the ranking must support multiple sorting domains");
+assert.match(app, /const sortOptions=\[\["achievement_points","نقاط الإنجاز الفعلية"\],\["points","النتيجة العامة \/100"\]/, "the ranking must support real achievement points and multiple scoring domains");
 assert.match(app, /كل الأفواج/, "the manager must be offered an all-groups ranking option");
 assert.match(backend, /const scopeAll=user\.role==="admin"&&url\.searchParams\.get\("scope"\)==="all"/, "only the general admin may request all-groups ranking");
 assert.match(backend, /group_name:st\.group_name\|\|""/, "overall ranking must include group names");

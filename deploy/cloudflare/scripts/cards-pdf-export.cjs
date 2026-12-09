@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * cards-pdf-export.cjs — يتحقق من تخطيط الطباعة الفعلي (8 بطاقات CR80 في صفحة A4
+ * cards-pdf-export.cjs — يتحقق من تخطيط الطباعة الفعلي (10 بطاقات CR80 في صفحة A4
  * عمودية 2×4)، ويصدر لكل عدد بطاقات: ملف PDF حقيقيًا وصورة معاينة لكل صفحة.
  *
  * التشغيل:
@@ -29,7 +29,7 @@ const counts = (arg("--counts", "17") || "17")
   .split(",")
   .map((value) => Math.max(1, Math.floor(Number(value) || 0)))
   .filter(Boolean);
-const CARDS_PER_PAGE = 8;
+const CARDS_PER_PAGE = 10;
 const expectedPages = (count) => Math.ceil(count / CARDS_PER_PAGE);
 
 let currentCount = counts[0];
@@ -274,7 +274,7 @@ h1{font-size:22px;margin:0 0 6px}p{color:#c9b9bd;margin:0 0 18px;font-size:14px;
 .page{margin:0 0 14px}.page h3{font-size:12px;color:#c9b9bd;margin:0 0 6px;font-weight:500}
 .page img{display:block;width:100%;height:auto;border-radius:6px;background:#fff}
 </style></head><body>
-<h1>معاينة طباعة بطاقات الطلاب — 8 بطاقات في صفحة A4</h1>
+<h1>معاينة طباعة بطاقات الطلاب — 10 بطاقات في صفحة A4</h1>
 <p>عينة اختبار محلية فقط، وليست بيانات طلاب حقيقيين. كل عدد له ملف PDF مستقل.</p>
 ${results
   .map(

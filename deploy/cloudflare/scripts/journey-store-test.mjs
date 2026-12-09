@@ -169,6 +169,11 @@ async function main() {
   check("student starts with no journey points", pointsBeforeJourney.status === 200 && Number(pointsBeforeJourney.data?.totals?.achievement || 0) === 0 && Number(pointsBeforeJourney.data?.totals?.store || 0) === 0, JSON.stringify(pointsBeforeJourney.data?.totals));
   check("existing balance mode stays legacy until the explicit opening snapshot", pointsBeforeJourney.data?.totals?.mode === "legacy", JSON.stringify(pointsBeforeJourney.data?.totals));
 
+  const legacyDeduction = await call("/api/points/adjust", { method: "POST", token: admin, body: { student_id: studentA.id, points: -1, reason: "اختبار حماية نقاط الإنجاز قبل الفصل", request_id: "journey-legacy-deduct-" + RUN } });
+  const afterLegacyDeduction = await call("/api/points/summary", { token: studentA.token });
+  check("legacy mode refuses store deduction rather than reducing achievement points", legacyDeduction.status === 409 && Number(afterLegacyDeduction.data?.totals?.achievement || 0) === Number(pointsBeforeJourney.data?.totals?.achievement || 0) && Number(afterLegacyDeduction.data?.totals?.store || 0) === Number(pointsBeforeJourney.data?.totals?.store || 0), JSON.stringify(legacyDeduction.data));
+
+
   // 2) An honest, empty store: no invented catalog
   const emptyStore = await call("/api/store/items", { token: studentA.token });
   check("student store read succeeds before any catalog", emptyStore.status === 200 && emptyStore.data?.recommendations, JSON.stringify(emptyStore.data));

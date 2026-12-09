@@ -327,7 +327,7 @@ async function main() {
   check("repeated general adjustment does not duplicate", adjustment2.status === 201 && (adjustment2.data?.events || []).every(event => event.status === "duplicate") && adjustment2.data?.totals?.store === startingBalance + 7 && adjustment2.data?.totals?.achievement === startingAchievement + 7, JSON.stringify(adjustment2.data));
 
   const adjustmentSubtract = await call("/api/points/adjust", { method: "POST", token: admin, body: { student_id: student.id, points: -2, reason: "اختبار خصم عام", request_id: "test-general-adjust-002" } });
-  check("general adjustment subtracts points once from both balances", adjustmentSubtract.status === 201 && adjustmentSubtract.data?.totals?.store === startingBalance + 5 && adjustmentSubtract.data?.totals?.achievement === startingAchievement + 5, JSON.stringify(adjustmentSubtract.data));
+  check("general adjustment deducts from store balance only", adjustmentSubtract.status === 201 && adjustmentSubtract.data?.totals?.store === startingBalance + 5 && adjustmentSubtract.data?.totals?.achievement === startingAchievement + 7 && (adjustmentSubtract.data?.events||[]).length === 1 && adjustmentSubtract.data?.events[0]?.kind === "store", JSON.stringify(adjustmentSubtract.data));
 
   const adjustmentOverdraw = await call("/api/points/adjust", { method: "POST", token: admin, body: { student_id: student.id, points: -(startingBalance + 6), reason: "اختبار منع الرصيد السالب", request_id: "test-general-adjust-003" } });
   check("general adjustment prevents a negative balance", adjustmentOverdraw.status === 409, JSON.stringify(adjustmentOverdraw.data));
@@ -350,8 +350,9 @@ async function main() {
   const beforeStoreOnly = await call("/api/points/summary?student_id=" + encodeURIComponent(student.id), { token: admin });
   const storeOnlyAward = await call("/api/points/award", { method: "POST", token: admin, body: { student_id: student.id, achievement_points: 0, store_points: 30, reason: "اختبار فصل رصيد المتجر", request_id: "test-store-only-001" } });
   check("store-only award changes only the store balance", storeOnlyAward.status === 201 && storeOnlyAward.data?.totals?.achievement === beforeStoreOnly.data?.totals?.achievement && storeOnlyAward.data?.totals?.store === beforeStoreOnly.data?.totals?.store + 30, JSON.stringify(storeOnlyAward.data));
-  const achievementOverdraw = await call("/api/points/adjust", { method: "POST", token: admin, body: { student_id: student.id, points: -(Number(beforeStoreOnly.data?.totals?.achievement || 0) + 1), reason: "اختبار منع سالب الإنجاز", request_id: "test-achievement-overdraw-001" } });
-  check("adjustment cannot make achievement negative even when store can cover it", achievementOverdraw.status === 409, JSON.stringify(achievementOverdraw.data));
+  const storeOnlyDeductionAmount = Number(beforeStoreOnly.data?.totals?.achievement || 0) + 1;
+  const achievementOverdraw = await call("/api/points/adjust", { method: "POST", token: admin, body: { student_id: student.id, points: -storeOnlyDeductionAmount, reason: "اختبار خصم رصيد المتجر فقط", request_id: "test-store-only-deduction-001" } });
+  check("deduction larger than earned points still affects only the store balance", achievementOverdraw.status === 201 && achievementOverdraw.data?.totals?.achievement === beforeStoreOnly.data?.totals?.achievement && achievementOverdraw.data?.totals?.store === beforeStoreOnly.data?.totals?.store + 30 - storeOnlyDeductionAmount, JSON.stringify(achievementOverdraw.data));
 
   const report = { base: BASE, failures, passed: results.filter(row => row.ok).length, total: results.length, results };
   const outputPath = process.env.POINTS_TEST_REPORT || "";
