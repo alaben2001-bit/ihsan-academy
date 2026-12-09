@@ -36,7 +36,7 @@ check("bulk card API still supplies authoritative totals without printing balanc
 check("bulk print is split into explicit sheets of ten cards with page numbering", /CARDS_PER_PAGE=10/.test(staffPage) && /cards-print-page-number/.test(staffPage));
 check("each 20×30 cm sheet actually renders ten cards", /datasets\.slice\(offset,offset\+CARDS_PER_PAGE\)/.test(staffPage));
 check("page count is derived from the same ten-card batch size", /Math\.ceil\(datasets\.length\/CARDS_PER_PAGE\)/.test(staffPage));
-check("A4 sheet boundaries force page breaks in the isolated print document", app.includes('body[data-print="cards"] #cards-print-root .cards-print-page') && app.includes("break-after:page!important;page-break-after:always!important"));
+check("20×30 cm sheet boundaries force page breaks in the isolated print document", app.includes('body[data-print="cards"] #cards-print-root .cards-print-page') && app.includes("break-after:page!important;page-break-after:always!important"));
 check("physical card dimensions are defined as 85.6 × 54 mm", /width:85\.6mm!important;height:54mm!important/.test(css));
 check("QR has a dedicated print-safe white surface and crisp SVG", /\.pass-qr svg\{display:block;width:100%;height:100%;shape-rendering:crispEdges\}/.test(css));
 check("bulk print hides controls and keeps complete cards", /body\[data-print="cards"\] \.student-card-print-actions\{display:none!important\}/.test(css));
