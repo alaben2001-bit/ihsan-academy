@@ -124,7 +124,7 @@ function migrate() {
   let changed = false;
   const set = (o, k, v) => { if (o[k] === undefined) { o[k] = v; changed = true; } };
 
-  db.users.forEach(u => { if (typeof u.password === 'string' && !u.password.startsWith('scrypt
+  db.users.forEach(u => { if (typeof u.password === 'string' && !u.password.startsWith('scrypt$')) { u.password = hashPassword(u.password); changed = true; } });
 
   ['attendance', 'grades', 'tests', 'teacher_notes', 'reports', 'memorization', 'goals', 'subjects', 'lessons', 'schedule', 'posts', 'post_reads', 'notifications', 'lesson_progress', 'audit_log', 'quran_sessions', 'quran_evaluations', 'quran_levels', 'assignments', 'assignment_submissions', 'calendar_events', 'messages', 'group_join_requests', 'optional_enrollments', 'student_tasks', 'media_posts', 'media_reads', 'media_reactions', 'media_comments', 'quran_halaqas', 'quran_plans', 'quran_reviews', 'quran_attendance', 'quran_certificates','academic_years','terms','journey_items','student_journey','student_diagnostics','challenges','challenge_participants','anonymous_feedback','exam_excuses','teacher_profiles','donation_intents','learning_plans','quran_submissions','question_bank','question_attempts','discussions','discussion_replies','media_bookmarks','security_events','privacy_requests','app_metrics','teams','team_members','team_tasks','team_supervisors','supervisor_requests','quran_schools','schools','school_staff','attendance_weekly','transport_routes','transport_assignments','roster_imports'].forEach(k => { if (!Array.isArray(db[k])) { db[k] = []; changed = true; } });
   db.memberships = db.memberships || [];
@@ -1922,7 +1922,7 @@ if (require.main === module) {
   });
 }
 module.exports = { server };
-)) { u.password = hashPassword(u.password); changed = true; } if (u.must_change_password === undefined) { u.must_change_password = false; changed = true; } });
+db.users.forEach(u => { if (typeof u.password === 'string' && !u.password.startsWith('scrypt$')) { u.password = hashPassword(u.password); changed = true; } if (u.must_change_password === undefined) { u.must_change_password = false; changed = true; } });
 
   ['attendance', 'grades', 'tests', 'teacher_notes', 'reports', 'memorization', 'goals', 'subjects', 'lessons', 'schedule', 'posts', 'post_reads', 'notifications', 'lesson_progress', 'audit_log', 'quran_sessions', 'quran_evaluations', 'quran_levels', 'assignments', 'assignment_submissions', 'calendar_events', 'messages', 'group_join_requests', 'optional_enrollments', 'student_tasks', 'media_posts', 'media_reads', 'media_reactions', 'media_comments', 'quran_halaqas', 'quran_plans', 'quran_reviews', 'quran_attendance', 'quran_certificates','academic_years','terms','journey_items','student_journey','student_diagnostics','challenges','challenge_participants','anonymous_feedback','exam_excuses','teacher_profiles','donation_intents','learning_plans','quran_submissions','question_bank','question_attempts','discussions','discussion_replies','media_bookmarks','security_events','privacy_requests','app_metrics','teams','team_members','team_tasks','team_supervisors','supervisor_requests','quran_schools','schools','school_staff','attendance_weekly','transport_routes','transport_assignments','roster_imports'].forEach(k => { if (!Array.isArray(db[k])) { db[k] = []; changed = true; } });
   db.memberships = db.memberships || [];
