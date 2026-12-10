@@ -23,10 +23,10 @@ check("student card has no balance, store balance, or level badge", !/passBalanc
 check("student card print no longer appends a separate QR sheet", !/cardQrSheet\(links/.test(studentPage));
 check("golden decorative chip remains in student card", /class="pass-chip"/.test(studentPage));
 check("staff cards use the same preserved student-pass design", /class="student-pass student-pass-print"/.test(staffPage));
-check("legacy staff-only QR tools remain separate and server-authorized", /data-card-qr-tools/.test(staffPage) && /QR الملف الشخصي/.test(staffPage) && /QR إضافة النقاط/.test(staffPage) && server.includes("canAccessStudentCard(env,scanner,student)") && server.includes('resolvedKind==="add_points"'));
+check("secondary Sheikh QR tools are absent while server-side scan authorization remains", !/data-card-qr-tools|data-card-qr-panel|QR الملف الشخصي|QR إضافة النقاط/.test(staffPage) && server.includes("canAccessStudentCard(env,scanner,student)") && server.includes('resolvedKind==="add_points"'));
 check("bulk-printed student card uses only the add-points QR", /const qr=qrSvg\(row\.links\?\.add_points\|\|""\,180\)/.test(staffPage) && /رمز إضافة النقاط/.test(staffPage));
 check("printed card contains no balance and no level-one label", !/pass-grid|الرصيد الحالي|رصيد المتجر|نقاط الإنجاز|بطاقة مستوى 1/.test(staffPage));
-check("printed card uses only add-points QR while optional staff tools stay outside print", /const qr=qrSvg\(row\.links\?\.add_points/.test(staffPage) && /QR الملف الشخصي/.test(staffPage));
+check("printed card and staff preview expose only the approved add-points QR", /const qr=qrSvg\(row\.links\?\.add_points/.test(staffPage) && !/QR الملف الشخصي|QR إضافة النقاط|data-card-qr-tools/.test(staffPage));
 check("individual print action exists", /data-card-print-one/.test(staffPage));
 check("all permitted groups option exists", /__all_managed_groups__/.test(staffPage));
 check("group and all-scope printing use the existing authorized bulk endpoint", /api\("\/student-cards\/bulk"/.test(staffPage));
