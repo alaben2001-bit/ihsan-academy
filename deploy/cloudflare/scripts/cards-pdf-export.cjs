@@ -112,7 +112,9 @@ async function main() {
     throw new Error("لم يُعثر على playwright. اضبط NODE_PATH لمجلد node_modules الذي يضم playwright. التفاصيل: " + error.message);
   }
 
+  console.log("[cards-pdf] Starting local preview server");
   const { server, port } = await serveStatic(publicDir);
+  console.log("[cards-pdf] Launching Chromium");
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROME_PATH || undefined,
@@ -176,13 +178,16 @@ async function main() {
     return json(request.method() === "GET" ? [] : { ok: true });
   });
 
-  await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: "domcontentloaded" });
+  console.log("[cards-pdf] Opening academy preview");
+  await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+  console.log("[cards-pdf] Waiting for cards controls");
   await page.waitForSelector("#cards-group", { timeout: 20000 });
 
   await fsp.mkdir(outDir, { recursive: true });
   const results = [];
 
   for (const count of counts) {
+    console.log(`[cards-pdf] Rendering boundary sample: ${count} cards`);
     currentCount = count;
     await page.evaluate(() => {
       const select = document.querySelector("#cards-group");
