@@ -1102,7 +1102,7 @@ function shell(){
  const actionBar=$("#top-actions"),innerHeader=document.querySelector(".workspace-head");if(actionBar&&innerHeader)innerHeader.appendChild(actionBar);
  document.querySelectorAll(".nav-btn[data-tab]").forEach(b=>b.onclick=()=>{closeMobileMore();go(b.dataset.tab)});document.querySelectorAll(".mobile-primary-item[data-tab]").forEach(b=>b.onclick=()=>go(b.dataset.tab));$("#mobile-settings")?.addEventListener("click",showSettings);$("#mobile-logout")?.addEventListener("click",logout);
   const moreDialog=$("#mobile-more-dialog");
-  $("#mobile-more-open")?.addEventListener("click",()=>{if(typeof moreDialog?.showModal==="function")moreDialog.showModal();else moreDialog?.setAttribute("open","")});
+  $("#mobile-more-open")?.addEventListener("click",()=>{const scroll=moreDialog?.querySelector(".mobile-more-scroll");if(scroll)scroll.scrollTop=0;if(typeof moreDialog?.showModal==="function")moreDialog.showModal();else moreDialog?.setAttribute("open","")});
   $("#mobile-more-close")?.addEventListener("click",closeMobileMore);
   moreDialog?.addEventListener("click",event=>{if(event.target===moreDialog)closeMobileMore()});
   $("#mobile-more-account")?.addEventListener("click",()=>{closeMobileMore();identitySheet()});
