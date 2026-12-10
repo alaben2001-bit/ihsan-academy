@@ -1,5 +1,5 @@
-const CACHE = "ihsan-academy-pwa-v193-20261209-04";
-const ASSET_VERSION = "20261209-04";
+const CACHE = "ihsan-academy-pwa-v194-20261209-05";
+const ASSET_VERSION = "20261209-05";
 
 const SHELL = [
   "/",
@@ -13,6 +13,7 @@ const SHELL = [
   "/identity-boot.js?v=" + ASSET_VERSION,
   "/identity-app.js?v=" + ASSET_VERSION,
   "/academy-motion.css?v=" + ASSET_VERSION,
+  "/home-refinement.css?v=" + ASSET_VERSION,
   "/academy-motion.js?v=" + ASSET_VERSION,
   "/identity-rules.css?v=" + ASSET_VERSION,
   "/manifest.json",

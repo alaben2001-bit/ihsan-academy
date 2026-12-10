@@ -857,7 +857,7 @@ const LEARNING_SCHEMA_STATEMENTS = [
   // تُصحّح هذه القيم مرة واحدة فقط عند بقاء القيمة الافتراضية القديمة. أي
   // تعديل يعتمده الشيخ من لوحة القواعد يبقى محفوظًا ولا يُلغى عند إقلاع الخادم.
   `UPDATE point_rules SET name='قراءة حزب',description='عشر نقاط لكل حزب مقروء.',achievement_points=10,store_points=10,max_per_day=4,auto_award=1,active=1 WHERE event_type='quran_reading' AND achievement_points=5`,
-  `UPDATE point_rules SET active=1,auto_award=1,achievement_points=5,store_points=2,max_per_day=1 WHERE event_type='attendance_present' AND achievement_points=30`,
+  `UPDATE point_rules SET active=1,auto_award=1,achievement_points=30,store_points=30,max_per_day=1 WHERE event_type='attendance_present'`,
   `UPDATE point_rules SET active=1,auto_award=1,achievement_points=30,store_points=30,max_per_day=1,description='ثلاثون نقطة بدل نقاط الحفظ الأساسية (20) عند حفظ الثمن بلا أخطاء.' WHERE event_type='hifz_no_errors' AND achievement_points=20`,
   `UPDATE point_rules SET active=1,auto_award=1,achievement_points=25,store_points=25,max_per_day=1,description='خمس وعشرون نقطة بدل نقاط الحفظ الأساسية (20) عند حفظ الثمن بالتجويد.' WHERE event_type='hifz_tajweed' AND achievement_points=20`,
   `UPDATE point_rules SET active=0,auto_award=0 WHERE event_type='quran_entry' AND active=1`,

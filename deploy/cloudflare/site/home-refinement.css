@@ -1,0 +1,115 @@
+/* Home refinement — layout only (top bar + module hub). Loaded last in
+   index.html so it wins over the accumulated legacy layers in style.css
+   and academy-editorial.css. Identity colors/fonts stay untouched: every
+   color below is an approved --id-* variable. Screen only; print rules
+   merely keep app chrome out of printed sheets. */
+@media screen{
+  /* ---------- Top bar ---------- */
+  .topbar{gap:10px;padding:10px 16px;min-height:64px}
+  .topbar .brand{flex:1 1 auto;min-width:0;color:var(--id-ink)!important}
+  .brand-copy{min-width:0}
+  .brand-copy strong{color:var(--id-ink)!important;font-size:15px;line-height:1.45;overflow-wrap:break-word}
+  .brand-tagline{color:var(--id-muted)!important;font-size:11px;line-height:1.5;white-space:normal;letter-spacing:0}
+  .brand-mark{flex:0 0 auto}
+  #top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  #top-actions .btn{white-space:nowrap;min-height:42px;padding:9px 14px;font-size:13px}
+  .topbar>.btn{white-space:nowrap;min-height:42px;padding:9px 14px;font-size:13px;flex:0 0 auto}
+  .topbar .eyebrow{letter-spacing:0}
+
+  /* ---------- Module hub ---------- */
+  body:has(.module-grid) #app.shell{
+    width:min(1120px,calc(100% - 32px))!important;
+    max-width:1120px!important;
+    margin:16px auto 34px!important;
+    padding:0!important;
+  }
+  body:has(.module-grid) .module-welcome{
+    margin:0 0 16px!important;
+    padding:clamp(20px,3vw,30px)!important;
+    border-radius:22px!important;
+  }
+  body:has(.module-grid) .module-welcome::before,
+  body:has(.module-grid) .module-welcome::after,
+  body:has(.module-grid) .module-card::before,
+  body:has(.module-grid) .module-card::after{display:none!important;animation:none!important}
+  body:has(.module-grid) .module-welcome .eyebrow{letter-spacing:0}
+  body:has(.module-grid) .module-welcome h1{font-size:clamp(25px,3.2vw,36px)!important;line-height:1.4!important;margin:8px 0 4px!important}
+  body:has(.module-grid) .module-user-line{margin-top:10px}
+  body:has(.module-grid) .module-user-copy strong,
+  body:has(.module-grid) .module-user-copy small{overflow-wrap:anywhere}
+  body:has(.module-grid) .ihsan-entry-reminder{margin-top:12px;padding:10px 14px}
+  body:has(.module-grid) .module-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:16px!important;
+    margin:0!important;
+  }
+  body:has(.module-grid) .module-card{
+    min-height:0!important;height:auto!important;min-width:0;
+    padding:22px!important;gap:10px!important;
+    justify-content:flex-start!important;align-items:stretch!important;
+    text-align:right!important;animation:none!important;
+  }
+  body:has(.module-grid) .module-card .module-art{width:52px;height:52px;flex:0 0 52px;border-radius:14px}
+  body:has(.module-grid) .module-card .module-art svg{width:30px;height:30px;stroke:var(--id-accent)!important}
+  body:has(.module-grid) .module-card .module-label{
+    color:var(--id-ink)!important;
+    font-size:clamp(21px,2.4vw,27px)!important;line-height:1.45!important;
+    overflow-wrap:break-word;
+  }
+  body:has(.module-grid) .module-card .module-desc{
+    color:var(--id-muted)!important;
+    font-size:14px!important;line-height:1.7!important;
+    overflow-wrap:break-word;
+  }
+  body:has(.module-grid) .module-card .module-link{
+    display:flex;align-items:center;justify-content:center;
+    width:100%;box-sizing:border-box;
+    min-height:50px;margin-top:12px;padding:12px 16px;
+    border-radius:14px;text-align:center;
+    background:linear-gradient(145deg,var(--id-accent),var(--id-accent-deep))!important;
+    color:var(--id-on-accent)!important;
+    font-size:15px!important;font-weight:800!important;line-height:1.5!important;
+  }
+  body:has(.module-grid) .module-about-action{display:flex;justify-content:center;margin:14px auto 0}
+  body:has(.module-grid) .module-about-action .btn{width:min(100%,340px);min-height:48px}
+  body:has(.module-grid) .module-foot{margin:14px auto 8px!important;line-height:1.8!important}
+
+  @media(max-width:760px){
+    .topbar{min-height:60px;padding:8px 12px;gap:8px}
+    .brand{gap:8px}
+    .brand-mark{width:38px;height:38px;border-radius:12px}
+    .brand-mark img{width:32px;height:32px}
+    .brand-copy strong{font-size:13px;line-height:1.4}
+    .brand-tagline{display:none}
+    #top-actions{gap:6px}
+    #top-actions .btn{min-height:40px;padding:8px 10px;font-size:12px}
+    .topbar>.btn{min-height:40px;padding:8px 10px;font-size:12px}
+
+    body:has(.module-grid) #app.shell{width:calc(100% - 24px)!important;margin:12px auto 28px!important}
+    body:has(.module-grid) .module-welcome{padding:20px!important;margin-bottom:12px!important}
+    body:has(.module-grid) .module-welcome h1{font-size:26px!important}
+    body:has(.module-grid) .module-grid{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+    body:has(.module-grid) .module-card{padding:20px!important}
+    body:has(.module-grid) .module-card .module-art{width:48px;height:48px;flex-basis:48px}
+    body:has(.module-grid) .module-card .module-art svg{width:27px;height:27px}
+    body:has(.module-grid) .module-card .module-label{font-size:22px!important}
+    body:has(.module-grid) .module-card .module-link{min-height:52px;font-size:15px!important}
+  }
+  @media(max-width:640px){
+    /* Secondary header actions that duplicate the footer/navigation or the
+       workspace More drawer stay off small phones; primary actions remain. */
+    .topbar>.btn{display:none}
+    #settings-open{display:none}
+    #academy-about-open{display:none}
+  }
+  @media(max-width:380px){
+    .brand-copy strong{font-size:12.5px}
+    #top-actions .btn{padding:8px 9px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    body:has(.module-grid) .module-card{transition:none!important}
+  }
+}
+@media print{
+  .topbar,.mobile-primary-nav,.mobile-more-dialog,.academy-back-to-top{display:none!important}
+}
