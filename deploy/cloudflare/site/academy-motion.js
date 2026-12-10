@@ -39,6 +39,7 @@
       el.style.setProperty("--d", Math.min(index, 12) * 45 + "ms");
     });
     view.querySelectorAll(".stat strong, .stat .num").forEach(animateNumber);
+    mountAcademyWorld();
   }
 
   let scheduled = false;
@@ -49,6 +50,63 @@
       scheduled = false;
       reveal();
     });
+  }
+
+  // 4) بوابة ثلاثية الأبعاد تظهر في لوحة اليوم فقط، دون لمس بيانات التطبيق أو مساراته.
+  function mountAcademyWorld() {
+    const view = document.getElementById("view");
+    if (!view || view.querySelector(".ihsan-world-hero")) return;
+    // هذه العلامة موجودة في لوحة اليوم وحدها، فلا تظهر الزخرفة داخل صفحات الإدارة الأخرى.
+    if (!view.querySelector(".daily-nourishment-grid")) return;
+
+    const student = Boolean(view.querySelector(".student-dashboard"));
+    const anchor = student ? view.querySelector(".student-dashboard") : view.querySelector(".stats");
+    if (!anchor) return;
+
+    const hero = document.createElement("section");
+    hero.className = "ihsan-world-hero";
+    hero.setAttribute("aria-labelledby", "ihsan-world-title");
+    hero.innerHTML =
+      '<div class="ihsan-world-copy">' +
+        '<span class="ihsan-world-kicker">مَنَارَاتُ العِلْمِ وَبَسَاتِينُ الإِحْسَان</span>' +
+        '<h2 id="ihsan-world-title">' + (student ? 'رحلتك في بناء العلم والعمل' : 'عالمٌ يجمع العلمَ بالعمل') + '</h2>' +
+        '<p>' + (student
+          ? 'خطوة واضحة كل يوم: تعلّم، راجع، أحسن خُلُقك، وثبّت ما أنجزت.'
+          : 'بيئة تعليمية مترابطة؛ أبوابها واضحة، وأدواتها قريبة، وعمقها البصري لا يزاحم إنجاز المهام.') + '</p>' +
+        '<button class="ihsan-world-toggle" type="button" aria-pressed="false">غيّر زاوية المشهد</button>' +
+      '</div>' +
+      '<div class="ihsan-world-stage" aria-hidden="true">' +
+        '<div class="ihsan-world-scene">' +
+          '<div class="ihsan-world-ground"></div>' +
+          '<div class="ihsan-world-orbit"></div>' +
+          '<div class="ihsan-world-hall"></div>' +
+          '<i class="ihsan-world-column one"></i><i class="ihsan-world-column two"></i>' +
+          '<div class="ihsan-world-step"></div>' +
+        '</div>' +
+      '</div>';
+
+    anchor.before(hero);
+    const scene = hero.querySelector(".ihsan-world-scene");
+    const toggle = hero.querySelector(".ihsan-world-toggle");
+    toggle.addEventListener("click", () => {
+      const opened = hero.classList.toggle("is-open");
+      toggle.setAttribute("aria-pressed", String(opened));
+      toggle.textContent = opened ? "إعادة المنظور" : "غيّر زاوية المشهد";
+    });
+
+    if (!reduced() && window.matchMedia?.("(pointer: fine)").matches) {
+      hero.addEventListener("pointermove", event => {
+        const rect = hero.getBoundingClientRect();
+        const x = (event.clientX - rect.left) / rect.width - .5;
+        const y = (event.clientY - rect.top) / rect.height - .5;
+        scene.style.setProperty("--world-tilt-x", (y * -5).toFixed(2) + "deg");
+        scene.style.setProperty("--world-tilt-y", (x * 7).toFixed(2) + "deg");
+      });
+      hero.addEventListener("pointerleave", () => {
+        scene.style.setProperty("--world-tilt-x", "0deg");
+        scene.style.setProperty("--world-tilt-y", "0deg");
+      });
+    }
   }
 
   // App shell re-renders #view, so observe the stable #app container.
