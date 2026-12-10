@@ -323,7 +323,7 @@ async function api(path,opt={}){
  }
  const h={"content-type":"application/json",...(S.token?{authorization:"Bearer "+S.token}:{}),...(requestOptions.headers||{})};
  if(["POST","PUT","PATCH","DELETE"].includes(method)){const csrf=readCsrfCookie();if(csrf)h["x-csrf-token"]=csrf}
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ const timeoutMs=base==="/student-cards/bulk"?60000:12000;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
  try{
   const r=await fetch("/api"+path,{...requestOptions,credentials:"same-origin",headers:h,signal:controller.signal});
   const raw=await r.text();let d;
