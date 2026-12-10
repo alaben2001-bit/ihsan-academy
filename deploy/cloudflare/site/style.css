@@ -5137,3 +5137,83 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
     min-height: 48px !important;
   }
 }
+
+
+/* 2026-12-11 — student hub balance: two equal shortcuts, no orphaned full row. */
+@media (max-width: 620px) {
+  .app-authenticated .content-area .student-hub {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    margin: 8px 0 14px !important;
+  }
+  .app-authenticated .content-area .student-hub > [data-student-target=".student-create-details"] {
+    display: none !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card {
+    grid-column: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 122px !important;
+    padding: 13px !important;
+    text-align: right !important;
+    border-radius: 16px !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card strong {
+    display: block !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card small {
+    display: block !important;
+    max-width: none !important;
+    font-size: 10.5px !important;
+    line-height: 1.65 !important;
+    white-space: normal !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card .hub-card-icon {
+    flex: 0 0 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .app-authenticated .roster-account-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .app-authenticated .roster-account-stats > .stat {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    min-height: 112px !important;
+    padding: 11px 8px !important;
+    text-align: center !important;
+  }
+  .app-authenticated .roster-account-stats > .stat small {
+    min-height: 2.8em !important;
+    width: 100% !important;
+    font-size: 11px !important;
+    line-height: 1.55 !important;
+    text-wrap: balance !important;
+  }
+  .app-authenticated .roster-account-stats > .stat strong {
+    margin-top: 7px !important;
+    font-size: clamp(20px, 5.5vw, 25px) !important;
+    line-height: 1.2 !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) .roster-filters {
+    scroll-margin-bottom: 150px !important;
+  }
+}
