@@ -4,7 +4,7 @@
 # اختياري: IHSAN_GITHUB_TOKEN لدفع الفرع الحالي إلى GitHub.
 # الترتيب الصارم: فحص نظافة الشجرة -> npm run check -> نسخة D1 احتياطية -> هجرات -> نشر -> تحقق.
 set -eu
-REPO=/root/workspace/ihsan-academy
+REPO=${IHSAN_REPO:-/root/workspace/ihsan-academy}
 CF=$REPO/deploy/cloudflare
 cd "$CF"
 
