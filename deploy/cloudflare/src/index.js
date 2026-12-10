@@ -5560,17 +5560,17 @@ export default {
           const ensured=await ensureStudentCard(env,{id:row.id,name:row.name,group_id:groupId},user.id);
           // بطاقة الطباعة لا تعرض أرصدة النقاط؛ لا نحسبها هنا حتى لا نكرر
           // استعلامات دفتر النقاط لكل طالب ونؤخر تحميل الفوج بأكمله.
-          cards.push({student,card:cardPublic(ensured.card),links:cardLinks(ensured.card,url.origin),needs_repair:Boolean(ensured.needs_repair||ensured.duplicate),warning:ensured.needs_repair?"توجد سجلات بطاقة قديمة لهذا الطالب؛ عُرضت البطاقة الصحيحة دون حذف أو دمج أي سجل.":(ensured.duplicate?"توجد سجلات بطاقة مكررة؛ عُرضت البطاقة الصحيحة دون تعديل أي سجل.":null)});
+          return {student,card:cardPublic(ensured.card),links:cardLinks(ensured.card,url.origin),needs_repair:Boolean(ensured.needs_repair||ensured.duplicate),warning:ensured.needs_repair?"توجد سجلات بطاقة قديمة لهذا الطالب؛ عُرضت البطاقة الصحيحة دون حذف أو دمج أي سجل.":(ensured.duplicate?"توجد سجلات بطاقة مكررة؛ عُرضت البطاقة الصحيحة دون تعديل أي سجل.":null)};
         }catch(error){
           failed++;
           console.error("Ihsan student card bulk item failed",{student_id:row.id,message:String(error?.message||error)});
           const reason=error?.message==="student_card_identity_mismatch"?"بطاقة هذا الطالب تحتاج مراجعة: سجلات متعارضة. لم نُنشئ بطاقة أو رمزًا جديدًا.":"تعذر تحميل بطاقة هذا الطالب مؤقتًا.";
-          cards.push({student,card:null,links:{},error:reason,needs_repair:true});
+          return {student,card:null,links:{},error:reason,needs_repair:true};
         }
       };
       const cardRows=rows.results||[];
       for(let start=0;start<cardRows.length;start+=8){
-        await Promise.all(cardRows.slice(start,start+8).map(processCardRow));
+        cards.push(...await Promise.all(cardRows.slice(start,start+8).map(processCardRow)));
       }
       await log(env,user.id,"student_cards_bulk",{group_id:groupId,count:cards.length,failed});
       return json({group:{id:group.id,name:group.name},count:cards.length,failed,cards,next_offset:(rows.results||[]).length===limit?offset+(rows.results||[]).length:null,has_more:(rows.results||[]).length===limit});
