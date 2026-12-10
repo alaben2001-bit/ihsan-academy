@@ -2465,7 +2465,7 @@ async function staffCardsPage(v){
     const items=datasets.slice(offset,offset+CARDS_PER_PAGE).map(row=>{
      const id=esc(row.student?.id||""),name=esc(row.student?.name||"الطالب");
      if(row.error)return '<section class="student-card-print-item is-card-error" data-card-item="'+id+'"><div class="notice error"><strong>'+name+'</strong><br>'+esc(row.error)+'</div></section>';
-     return '<section class="student-card-print-item" data-card-item="'+id+'">'+staffStudentPassMarkup(row)+'<div class="student-card-print-actions"><button class="btn secondary" type="button" data-card-print-one="'+id+'">طباعة هذه البطاقة</button<button class="btn secondary" type="button" data-card-reissue="'+id+'">إعادة إصدار الرموز</button><button class="btn danger" type="button" data-card-revoke="'+id+'">إلغاء الرموز</button>'+(row.warning?'<p class="muted small">'+esc(row.warning)+'</p>':'')+'</div></section>';
+     return '<section class="student-card-print-item" data-card-item="'+id+'">'+staffStudentPassMarkup(row)+'<div class="student-card-print-actions"><button class="btn secondary" type="button" data-card-print-one="'+id+'">طباعة هذه البطاقة</button><button class="btn secondary" type="button" data-card-reissue="'+id+'">إعادة إصدار الرموز</button><button class="btn danger" type="button" data-card-revoke="'+id+'">إلغاء الرموز</button>'+(row.warning?'<p class="muted small">'+esc(row.warning)+'</p>':'')+'</div></section>';
     });
 
     pages.push('<section class="cards-print-page"><div class="cards-sheet-grid">'+items.join("")+'</div><span class="cards-print-page-number">صفحة '+(Math.floor(offset/CARDS_PER_PAGE)+1)+' من '+pageCount+'</span></section>');
