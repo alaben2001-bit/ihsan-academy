@@ -706,11 +706,11 @@ function items(){
  const staff=["admin","director","teacher","supervisor"].includes(S.user.role);
  if(S.user.role==="admin"){
   const full=adminFocusIsFull();
-  const daily=[["home","الرئيسية"],["students","الطلاب"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","الأفواج وحسابات المعلمين"],["cards","بطاقات الطلاب"],["quran","الحفظ والمراجعة"],["teams","الفرق"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["notifications","التنبيهات"],["messages","الرسائل"]];
+  const daily=[["home","الرئيسية"],["students","الطلاب"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","الأفواج وحسابات المعلمين"],["cards","بطاقات الطلاب"],["visit-card","بطاقة الزيارة"],["quran","الحفظ والمراجعة"],["teams","الفرق"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["notifications","التنبيهات"],["messages","الرسائل"]];
   if(!full)return daily;
-  return [["home","الرئيسية"],["students","الطلاب"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","الأفواج"],["cards","بطاقات الطلاب"],["quran","الحفظ والمراجعة"],["teams","الفرق"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"],["system-check","فحص النظام"],["hierarchy","التسلسل الإداري"],["roadmap","خريطة الإنجاز"],["teachers","المعلمون"],["audit","سجل العمليات"],["backup","النسخ الاحتياطي"],["reports","التقارير"]];
+  return [["home","الرئيسية"],["students","الطلاب"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","الأفواج"],["cards","بطاقات الطلاب"],["visit-card","بطاقة الزيارة"],["quran","الحفظ والمراجعة"],["teams","الفرق"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"],["system-check","فحص النظام"],["hierarchy","التسلسل الإداري"],["roadmap","خريطة الإنجاز"],["teachers","المعلمون"],["audit","سجل العمليات"],["backup","النسخ الاحتياطي"],["reports","التقارير"]];
  }
- if(S.user.role==="director")return [["home","الرئيسية"],["students","طلاب المدرسة"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","الأفواج والمعلمون والفرق"],["cards","بطاقات الطلاب"],["roster-bulk","إضافة أسماء الطلبة"],["quran","الحفظ والمراجعة"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["reports","التقارير"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"]];
+ if(S.user.role==="director")return [["home","الرئيسية"],["students","طلاب المدرسة"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","الأفواج والمعلمون والفرق"],["cards","بطاقات الطلاب"],["visit-card","بطاقة الزيارة"],["roster-bulk","إضافة أسماء الطلبة"],["quran","الحفظ والمراجعة"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["reports","التقارير"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"]];
  if(S.user.role==="supervisor")return [["home","الرئيسية"],["students","طلاب فريقي"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["teams","فرقي الطلابية"],["cards","بطاقات الطلاب"],["quran","متابعة الحفظ والمراجعة"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["reports","التقارير"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"]];
  if(S.user.role==="teacher")return [["home","الرئيسية"],["students","طلبتي"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","أفواجي"],["teams","فرقي الطلابية"],["cards","بطاقات الطلاب"],["roster-bulk","إضافة أسماء الطلبة"],["quran","متابعة الحفظ والمراجعة"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["reports","التقارير"],["sheikh-check","فحص واجهة الشيخ"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"]];
  if(S.user.role==="visitor")return [["home","الرئيسية"]];
@@ -1255,9 +1255,80 @@ const allowedTabs=items().map(x=>x[0]);
 if(S.tab==="scan"&&["admin","teacher","director","supervisor"].includes(S.user?.role)&&!allowedTabs.includes("scan"))allowedTabs.push("scan");
 if(!allowedTabs.includes(S.tab))S.tab=S.user?.role==="student"&&allowedTabs.includes("world")?"world":(allowedTabs[0]||"home");
 if(isIhsanDeferredSection(S.tab)){const section=items().find(x=>x[0]===S.tab);v.innerHTML=head(section?.[1]||"هذا القسم","") + '<div class="notice">هذا القسم قيد الإنتاج، وسيُفعّل في مرحلة لاحقة. لم تُحذف بياناته أو إعداداته.</div>';return}
-v.innerHTML='<div class="loading" role="status" aria-label="تحميل البيانات"><span class="loading-spinner" aria-hidden="true"></span></div>';try{if(S.tab==="system-check"&&S.user.role==="admin")return systemCheckPage(v);if(S.tab==="join-requests"&&["admin","teacher","director"].includes(S.user.role))return await joinRequestsPage(v);if(S.tab==="sheikh-check"&&S.user.role==="teacher")return sheikhCheckPage(v);if(S.tab==="world")return await worldPage(v);if(S.tab==="card")return await cardPage(v);if(S.tab==="cards")return await staffCardsPage(v);if(S.tab==="scan"&&["admin","teacher","director","supervisor"].includes(S.user.role))return await scanPage(v);if(S.tab==="guide")return await guidePage(v);if(S.tab==="home" && S.user.role==="student" && !S.user.group_id) return pendingStudentHome(v);
+v.innerHTML='<div class="loading" role="status" aria-label="تحميل البيانات"><span class="loading-spinner" aria-hidden="true"></span></div>';try{if(S.tab==="system-check"&&S.user.role==="admin")return systemCheckPage(v);if(S.tab==="join-requests"&&["admin","teacher","director"].includes(S.user.role))return await joinRequestsPage(v);if(S.tab==="sheikh-check"&&S.user.role==="teacher")return sheikhCheckPage(v);if(S.tab==="world")return await worldPage(v);if(S.tab==="card")return await cardPage(v);if(S.tab==="cards")return await staffCardsPage(v);if(S.tab==="visit-card"&&["admin","director"].includes(S.user.role))return visitCardPage(v);if(S.tab==="scan"&&["admin","teacher","director","supervisor"].includes(S.user.role))return await scanPage(v);if(S.tab==="guide")return await guidePage(v);if(S.tab==="home" && S.user.role==="student" && !S.user.group_id) return pendingStudentHome(v);
  if(S.tab==="home")return await home(v);if(S.tab==="teams")return await teamsPage(v);if(S.tab==="groups")return groups(v);if(S.tab==="tasks")return await tasksPage(v);if(S.tab==="hadith")return await contentPage(v);if(S.tab==="competitions")return await competitionsPage(v);if(S.tab==="points")return await pointsPage(v);if(S.tab==="teachers")return teachers(v);if(S.tab==="students")return students(v);if(S.tab==="attendance")return attendance(v);if(S.tab==="assignments")return await assignmentsPage(v);if(S.tab==="gradebook")return await gradebookPage(v);if(S.tab==="messages")return await messagesPage(v);if(S.tab==="reports")return reportsPage(v);if(S.tab==="leaderboard")return leaderboardPage(v);if(S.tab==="profile")return studentProfile(v,S.user.student_id);if(S.tab==="quran")return quran(v);if(S.tab==="effort")return effortPage(v);if(S.tab==="effort-ranking")return effortRankingPage(v);if(S.tab==="roster-bulk")return bulkRosterPage(v);if(S.tab==="quran-achievement")return quranAchievementPage(v);if(S.tab==="roadmap")return roadmapPage(v);if(S.tab==="hierarchy")return hierarchyPage(v);if(S.tab==="tests")return testsPage(v);
  if(S.tab==="notifications")return notificationsPage(v);if(S.tab==="audit"&&S.user.role==="admin")return auditPage(v);if(S.tab==="backup"&&S.user.role==="admin")return backupPage(v);v.innerHTML=head("القسم غير متاح","هذا القسم لم يعد متاحًا. اختر قسمًا من القائمة.")+'<button class="btn" id="back-home">العودة إلى الرئيسية</button>';$("#back-home").onclick=()=>go("home");return}catch(e){v.innerHTML='<div class="panel"><h2>تعذّر تحميل البيانات</h2><p class="notice error">'+esc(e.message)+'</p><button class="btn" id="retry">إعادة المحاولة</button></div>';$("#retry").onclick=page}}
+
+function visitCardPage(v){
+ if(!["admin","director"].includes(S.user?.role)){v.innerHTML=head("بطاقة الزيارة","هذه الصفحة مخصصة لإدارة الأكاديمية.");return}
+ const defaults={
+  message:"نرعى رحلة أبنائنا مع القرآن الكريم، ونبني بالعلم والتربية شخصيةً نافعةً لنفسها ومجتمعها.",
+  invitation:"خطوةٌ في العلم… وأثرٌ يبقى في الإنسان",
+  contact:"",
+  phone:"",
+  location:""
+ };
+ let saved={};
+ try{saved=JSON.parse(localStorage.getItem("ihsan_visit_card_design")||"{}")||{}}catch{}
+ const data={...defaults,...saved};
+ const field=(id,label,value,placeholder="")=>'<label class="field">'+label+'<input id="'+id+'" type="text" maxlength="180" value="'+esc(value||"")+'" placeholder="'+esc(placeholder)+'"></label>';
+ const qr=qrSvg(TAYSIR_URL,112);
+ const preview=(side)=>'<article class="visit-card-preview visit-card-'+side+'" aria-label="'+(side==="front"?"الوجه الأمامي":"الوجه الخلفي")+'">'+
+  (side==="front"?
+   '<div class="visit-front-top"><img src="/icon.svg" alt=""><span>أكاديمية الإحسان في بناء الإنسان</span></div><div class="visit-front-rule"></div><div class="visit-front-tag">منارات العلم وبساتين الإحسان</div><p class="visit-front-message" data-visit-preview="message"></p><div class="visit-front-bottom" data-visit-preview="invitation"></div><span class="visit-front-corner" aria-hidden="true"></span>':
+   '<div class="visit-back-copy"><span class="visit-back-eyebrow">تعرّف على الأكاديمية</span><strong>العلم، القرآن، وبناء الإنسان</strong><p>للطالب: ابدأ رحلتك مع القرآن والعلم. ولوليّ الأمر: امنح ابنك بيئةً تعينه على النمو. وللمحسن: كن شريكًا في تعليمٍ يُثمر وأثرٍ يمتد.</p><div class="visit-back-details" data-visit-preview="details"></div><small>بوابة التيسير · التعريف برسالة الأكاديمية</small><b dir="ltr">a-taysir.pages.dev</b></div><div class="visit-back-qr">'+(qr||'<span>QR</span>')+'<small>امسح الرمز للتعرّف علينا</small></div>')+'</article>';
+ v.innerHTML=head("بطاقة الزيارة","بطاقة تعريفية مستقلة عن بطاقة الطالب؛ تعرّف بالأكاديمية وتوجّه الزائر إلى بوابة التيسير.")+
+  '<section class="visit-card-workspace"><div class="card visit-card-editor"><div class="section-head"><div><h3>محتوى البطاقة</h3><p>بيانات اختيارية؛ لا نضع رقمًا أو عنوانًا غير معتمد.</p></div></div>'+
+  field("visit-message","عبارة تعريفية",data.message)+field("visit-invitation","دعوة قصيرة",data.invitation)+
+  '<div class="visit-card-editor-divider">بيانات التواصل — اختيارية</div>'+
+  field("visit-contact","اسم جهة التواصل",data.contact,"مثال: إدارة الأكاديمية")+
+  field("visit-phone","رقم الهاتف",data.phone,"أدخل الرقم المعتمد عند توفره")+
+  field("visit-location","الموقع أو عنوان المدرسة",data.location,"العنوان المختصر")+
+  '<div class="student-actions"><button class="btn" id="visit-card-save" type="button">حفظ التصميم على هذا الجهاز</button><button class="btn secondary" id="visit-card-print" type="button">طباعة البطاقة</button><button class="btn secondary" id="visit-card-reset" type="button">استعادة النص الأصلي</button></div>'+
+  '<p class="muted small">مقاس البطاقة 9.5 × 5.8 سم. تُطبع عشرة وجوه أمامية في ورقة 20 × 30 سم، وعشرة أوجه خلفية في ورقة مماثلة. اختر الحجم الفعلي 100%، ثم اطبع الوجهين مع قلب الحافة الطويلة؛ ويقود QR إلى بوابة التيسير.</p></div>'+
+  '<div class="visit-card-previews"><div><span class="eyebrow">الوجه الأمامي</span>'+preview("front")+'</div><div><span class="eyebrow">الوجه الخلفي</span>'+preview("back")+'</div></div></section>';
+ const read=()=>({
+  message:$("#visit-message")?.value.trim()||"",
+  invitation:$("#visit-invitation")?.value.trim()||"",
+  contact:$("#visit-contact")?.value.trim()||"",
+  phone:$("#visit-phone")?.value.trim()||"",
+  location:$("#visit-location")?.value.trim()||""
+ });
+ const paint=()=>{
+  const d=read();
+  v.querySelector('[data-visit-preview="message"]').textContent=d.message;
+  v.querySelector('[data-visit-preview="invitation"]').textContent=d.invitation;
+  const details=[d.contact,d.phone,d.location].filter(Boolean);
+  v.querySelector('[data-visit-preview="details"]').innerHTML=details.map(x=>'<span>'+esc(x)+'</span>').join("");
+ };
+ ["visit-message","visit-invitation","visit-contact","visit-phone","visit-location"].forEach(id=>$("#"+id)?.addEventListener("input",paint));
+ paint();
+ $("#visit-card-save")?.addEventListener("click",()=>{
+  try{localStorage.setItem("ihsan_visit_card_design",JSON.stringify(read()));toast("حُفظ تصميم بطاقة الزيارة على هذا الجهاز.");}
+  catch{toast("تعذر حفظ التصميم على هذا الجهاز.",true)}
+ });
+ $("#visit-card-reset")?.addEventListener("click",()=>{
+  Object.entries(defaults).forEach(([key,value])=>{const id={message:"visit-message",invitation:"visit-invitation",contact:"visit-contact",phone:"visit-phone",location:"visit-location"}[key];const input=$("#"+id);if(input)input.value=value;});
+  paint();try{localStorage.removeItem("ihsan_visit_card_design")}catch{}toast("استُعيد النص الأصلي.");
+ });
+ $("#visit-card-print")?.addEventListener("click",()=>printVisitCard(read()));
+}
+function printVisitCard(data){
+ const qr=qrSvg(TAYSIR_URL,180),logo="https://a-ihsan.pages.dev/icon.svg";
+ const escPrint=value=>esc(String(value||""));
+ const front='<article class="vc vc-front"><div class="vc-brand"><img src="'+logo+'" alt=""><strong>أكاديمية الإحسان في بناء الإنسان</strong></div><div class="vc-line"></div><div class="vc-tag">منارات العلم وبساتين الإحسان</div><p>'+escPrint(data.message)+'</p><footer>'+escPrint(data.invitation)+'</footer></article>';
+ const details=[data.contact,data.phone,data.location].filter(Boolean).map(x=>'<span>'+escPrint(x)+'</span>').join("");
+ const back='<article class="vc vc-back"><div class="vc-back-copy"><small>تعرّف على الأكاديمية</small><strong>العلم، القرآن، وبناء الإنسان</strong><p>للطالب: ابدأ رحلتك مع القرآن والعلم. ولوليّ الأمر: امنح ابنك بيئةً تعينه على النمو. وللمحسن: كن شريكًا في تعليمٍ يُثمر وأثرٍ يمتد.</p><div class="vc-details">'+details+'</div><b dir="ltr">a-taysir.pages.dev</b></div><div class="vc-qr">'+(qr||"")+'<small>امسح الرمز للتعرّف علينا</small></div></article>';
+ const cells=markup=>Array.from({length:10},()=>markup).join("");
+ const css='@page{size:200mm 300mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#12231c;font-family:Arial,sans-serif;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.sheet{width:200mm;height:300mm;margin:0;display:grid;grid-template-columns:repeat(2,95mm);grid-template-rows:repeat(5,58mm);gap:1mm 4mm;justify-content:center;align-content:center;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}.vc{position:relative;isolation:isolate;overflow:hidden;width:95mm;height:58mm;border-radius:2.2mm;padding:4.5mm;display:flex;flex-direction:column;justify-content:space-between}.vc-front{color:#f8f5eb;background:linear-gradient(130deg,#052f25,#0a4d3e 62%,#06271f);border:.35mm solid #c7a45b}.vc-front:after{content:"";position:absolute;z-index:-1;inset:0;background:repeating-linear-gradient(135deg,transparent 0 8mm,rgba(221,190,125,.08) 8mm 8.3mm)}.vc-brand{display:flex;align-items:center;gap:2.5mm;font-size:10pt;font-weight:800}.vc-brand img{width:10mm;height:10mm;object-fit:contain}.vc-line{height:.35mm;background:#d1b16d;width:100%}.vc-tag{color:#e8cc8c;font-size:8pt;font-weight:700}.vc-front p{margin:0;font-size:9pt;line-height:1.65;max-width:78mm}.vc-front footer{font-size:8pt;color:#f2dba7;font-weight:700}.vc-back{flex-direction:row;align-items:center;gap:3mm;color:#18382d;background:#f8f5eb;border:.35mm solid #c7a45b}.vc-back-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:1.2mm}.vc-back-copy small{color:#9b7938;font-size:7pt}.vc-back-copy strong{font-size:10pt}.vc-back-copy p{margin:0;font-size:7.3pt;line-height:1.5}.vc-details{display:flex;flex-direction:column;gap:.5mm;font-size:7pt}.vc-back-copy b{font-size:7pt;color:#0a4d3e}.vc-qr{width:25mm;display:flex;flex-direction:column;align-items:center;gap:1mm}.vc-qr svg{width:23mm;height:23mm}.vc-qr small{font-size:6pt;text-align:center}.sheet.back{direction:ltr}.sheet.back .vc-back{direction:rtl}';
+ const html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><base href="'+window.location.origin+'/"><title>بطاقة زيارة أكاديمية الإحسان</title><style>'+css+'</style></head><body><main class="sheet front">'+cells(front)+'</main><main class="sheet back">'+cells(back)+'</main></body></html>';
+ const frame=document.createElement("iframe");frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;frame.style.cssText="position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none";document.body.append(frame);
+ const doc=frame.contentDocument,win=frame.contentWindow;doc.open();doc.write(html);doc.close();
+ const cleanup=()=>frame.remove();win.onafterprint=cleanup;
+ Promise.all([...doc.images].map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve}))).then(()=>doc.fonts?.ready||null).then(()=>setTimeout(()=>{try{win.focus();win.print()}catch{cleanup()}},120)).catch(()=>setTimeout(()=>{try{win.focus();win.print()}catch{cleanup()}},120));
+ setTimeout(cleanup,120000);
+}
+
 function pointsStatusLabel(status){const labels={pending:"قيد المراجعة",approved:"معتمد",rejected:"مرفوض",fulfilled:"منفذ",cancelled:"ملغى"};return labels[status]||status}
 function pointsDate(value){const text=String(value||"");return text?esc(text.replace("T"," ").slice(0,16)):"—"}
 function storeItemImage(item){
