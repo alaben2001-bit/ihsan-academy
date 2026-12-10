@@ -68,7 +68,7 @@ check("bulk layout uses a 20 × 30 cm sheet with 5 mm safe margins", app.include
 check("bulk grid reserves five complete rows of 95 × 58 mm cards", app.includes("grid-template-rows:repeat(5,58mm)!important") && app.includes("width:190mm!important;height:290mm!important"));
 
 check("duplicate card records are resolved deterministically without deletion", server.includes("const chosen = entries.find(item => item.canonical) || entries[0]") && server.includes("duplicate: entries.length > 1"));
-check("one failing card cannot abort the rest of the bulk response", server.includes("Ihsan student card bulk item failed") && /cards\.push\(\{student,card:null/.test(server) && /failed\+\+/.test(server));
+check("one failing card cannot abort the rest of the bulk response", server.includes("Ihsan student card bulk item failed") && /return \{student,card:null/.test(server) && /failed\+\+/.test(server));
 check("client isolates group failures and de-duplicates cards across groups", /loadErrors\.push\(group\.name/.test(staffPage) && /seen\.has\(id\)/.test(staffPage));
 check("client never drops a card because a later group failed", /if\(!datasets\.length&&loadErrors\.length\)throw/.test(staffPage));
 
