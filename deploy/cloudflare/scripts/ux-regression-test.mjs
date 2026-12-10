@@ -50,3 +50,14 @@ assert.match(app,/id="scan-daily-effort"/,"scanned student profile must expose o
 assert.match(app,/data-scan-effort-task=/,"scanned student profile must allow individual daily task statuses");
 assert.match(app,/api\("\/effort",\{method:"POST"/,"scanned student profile must save the selected daily tasks");
 assert.match(css,/\.scan-daily-effort-grid\{display:grid/,"scanned student daily tasks must use a responsive organized grid");
+
+// 3D world regression guards.
+
+const motionCss=readFileSync(new URL("../site/academy-motion.css",import.meta.url),"utf8");
+const motionJs=readFileSync(new URL("../site/academy-motion.js",import.meta.url),"utf8");
+assert.match(motionJs,/function mountAcademyWorld\(\)/,"the 3D academy world must be mounted by the motion layer");
+assert.match(motionJs,/daily-nourishment-grid/,"the 3D world must be restricted to the daily dashboard");
+assert.match(motionJs,/prefers-reduced-motion/,"the motion layer must respect reduced-motion preferences");
+assert.match(motionCss,/\.ihsan-world-hero/,"the academy world must have a dedicated visual layer");
+assert.match(motionCss,/transform-style:\s*preserve-3d/,"the academy scene must use CSS 3D transforms");
+assert.match(motionCss,/@media \(max-width: 680px\)/,"the academy world must have a mobile layout");
