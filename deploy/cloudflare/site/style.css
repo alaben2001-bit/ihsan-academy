@@ -4993,3 +4993,89 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
 
 /* Keep the last student-card controls clear of the fixed mobile navigation. */
 @media(max-width:760px){.app-authenticated .content-area{padding-bottom:calc(116px + env(safe-area-inset-bottom))!important}}
+
+
+/* 2026-12-10 — compact, balanced student hub on mobile.
+   Keep the primary create-account control below the shortcuts; do not duplicate it. */
+@media (max-width: 620px) {
+  .app-authenticated #view:has(.student-hub) > .section-head {
+    margin-bottom: 8px !important;
+  }
+  .app-authenticated .student-hub {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin: 8px 0 14px !important;
+  }
+  .app-authenticated .student-hub [data-student-target=".student-create-details"] {
+    display: none !important;
+  }
+  .app-authenticated .student-hub .hub-card {
+    min-width: 0 !important;
+    min-height: 88px !important;
+    justify-content: center !important;
+    padding: 12px !important;
+    gap: 5px !important;
+    border-radius: 15px !important;
+  }
+  .app-authenticated .student-hub .hub-card strong {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .student-hub .hub-card small {
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .student-hub .hub-card-icon {
+    width: 29px !important;
+    height: 29px !important;
+    font-size: 18px !important;
+  }
+  .app-authenticated #view:has(.student-hub) > .card:has(.student-create-details) {
+    margin-top: 0 !important;
+    margin-bottom: 12px !important;
+    padding: 10px !important;
+  }
+  .app-authenticated .student-create-details > summary {
+    width: 100% !important;
+    min-height: 48px !important;
+    border-radius: 13px !important;
+  }
+  .app-authenticated .roster-account-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+  .app-authenticated .roster-account-stats .stat {
+    min-width: 0 !important;
+    padding: 9px 6px !important;
+    text-align: center !important;
+  }
+  .app-authenticated .roster-account-stats .stat small {
+    display: block !important;
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .roster-account-stats .stat strong {
+    font-size: clamp(18px, 5vw, 22px) !important;
+    line-height: 1.3 !important;
+  }
+  .app-authenticated .roster-filters {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+    margin-top: 12px !important;
+  }
+  .app-authenticated .roster-filters .field,
+  .app-authenticated .roster-filters input,
+  .app-authenticated .roster-filters select {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) {
+    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (min-width: 621px) {
+  .app-authenticated .student-hub [data-student-target=".student-create-details"] {
+    display: flex;
+  }
+}
