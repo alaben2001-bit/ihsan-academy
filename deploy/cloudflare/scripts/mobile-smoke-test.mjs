@@ -34,8 +34,8 @@ check("served app.js exposes admin focus in the sheet", app.includes('id="identi
 check("admin tools stay visible without interface switching", app.includes("function adminFocusIsFull(){return true") && !app.includes('safeStore.get("ihsan_admin_focus")!=="daily"'));
 check("hub states the signed-in identity", app.includes('class="module-user-line"'));
 check("group creation updates local state", app.includes("S.groups=[...S.groups,{...created"));
-check("second platform is preview-only", app.includes("const IHSAN_PREVIEW_ONLY=true") && app.includes("function openIhsanTeaser()"));
-check("direct second-platform access is blocked", app.includes('if(S.mode==="ihsan"){S.mode="hub";moduleChooser(false);return}'));
+check("second platform opens the full curriculum", app.includes("function ihsanCurriculumPage(v)") && app.includes("openIhsanCurriculum"));
+check("curriculum keeps the pending-approval status", app.includes('const IHSAN_CURRICULUM_STATUS="قيد الاعتماد"') && app.includes("الاعتماد النهائي معلّق"));
 check("teacher deactivation is exposed", app.includes("data-delete-teacher=") && app.includes("تعطيل الحساب"));
 check("global chief appointment is exposed", app.includes('id="chief-appoint-form"') && app.includes("data-chief-revoke="));
 check("duas and adhkar tabs are exposed", app.includes('duas:"الأدعية المأثورة",adhkar:"الأذكار"'));
@@ -43,7 +43,7 @@ check("duas and adhkar tabs are exposed", app.includes('duas:"الأدعية ا�
 const css = await (await fetch(BASE + "/style.css?v=" + expectedVersion)).text();
 check("mobile CSS keeps the identity visible", /\.workspace-user\{display:flex;margin-inline-start:auto/.test(css));
 check("identity sheet has dedicated styling", css.includes(".identity-sheet{"));
-check("second platform teaser has styling", css.includes(".ihsan-teaser{"));
+check("curriculum sciences have expandable styling", css.includes(".ihsan-science{") && css.includes(".ihsan-status{"));
 check("mobile CSS no longer hides workspace-user", !/\.workspace-heading>p,\.workspace-search,\.workspace-user\{display:none\}/.test(css));
 
 const sw = await (await fetch(BASE + "/service-worker.js")).text();

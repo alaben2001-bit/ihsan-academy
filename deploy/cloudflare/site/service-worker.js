@@ -1,5 +1,5 @@
-const CACHE = "ihsan-academy-pwa-v194-20261209-05";
-const ASSET_VERSION = "20261209-05";
+const CACHE = "ihsan-academy-pwa-v194-20261210-01";
+const ASSET_VERSION = "20261210-01";
 
 const SHELL = [
   "/",

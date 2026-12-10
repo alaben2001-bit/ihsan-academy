@@ -26,10 +26,10 @@ assert.match(identityBoot,/var id = "emerald-night"/,"identity boot must default
 assert.match(identityBoot,/stored === "ruby-night" && !intentionallySaved/,"old automatic ruby defaults must migrate without overriding an explicit choice");
 assert.match(identityApp,/ihsan_identity_choice_saved/,"manual identity selections must be remembered as intentional");
 assert.match(identityApp,/var order = \["emerald-night", "emerald-day", "ruby-night", "ruby-day"\]/,"emerald identities must be presented first");
-assert.match(index,/identity-boot\.js\?v=20261209-05/,"updated identity boot script must bypass stale browser cache");
-assert.match(index,/identity-app\.js\?v=20261209-05/,"updated identity app script must bypass stale browser cache");
-assert.match(index,/app\.js\?v=20261209-05/,"updated card print script must bypass stale browser cache");
-assert.match(index,/academy-editorial\.css\?v=20261209-05/,"updated academy editorial CSS must bypass stale browser cache");
+assert.match(index,/identity-boot\.js\?v=20261210-01/,"updated identity boot script must bypass stale browser cache");
+assert.match(index,/identity-app\.js\?v=20261210-01/,"updated identity app script must bypass stale browser cache");
+assert.match(index,/app\.js\?v=20261210-01/,"updated card print script must bypass stale browser cache");
+assert.match(index,/academy-editorial\.css\?v=20261210-01/,"updated academy editorial CSS must bypass stale browser cache");
 assert.match(app,/ط1 · فردية[\s\S]*ط2 · جماعية/,"manual follow-up must expose clearly numbered individual and group modes");
 assert.match(app,/async function effortIndividualPage/,"individual student follow-up workflow must exist");
 assert.match(app,/async function effortGroupPage/,"group daily follow-up workflow must exist");

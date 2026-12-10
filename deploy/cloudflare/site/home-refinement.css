@@ -8,8 +8,19 @@
   .topbar{gap:10px;padding:10px 16px;min-height:64px}
   .topbar .brand{flex:1 1 auto;min-width:0;color:var(--id-ink)!important}
   .brand-copy{min-width:0}
-  .brand-copy strong{color:var(--id-ink)!important;font-size:15px;line-height:1.45;overflow-wrap:break-word}
+  .brand-copy strong{color:var(--id-ink)!important;font-size:15px;line-height:1.45;overflow-wrap:break-word;white-space:normal;text-overflow:clip}
+  /* Install button: full label on wide screens, short label in the compact phone actions row */
+  .install-label-short{display:none}
   .brand-tagline{color:var(--id-muted)!important;font-size:11px;line-height:1.5;white-space:normal;letter-spacing:0}
+  /* Login header keeps a cream brand color from style.css; on the light day surface that vanishes. Follow the active identity ink instead (light on night, dark on day). */
+  body:has(.auth-layout) .brand-copy strong{color:var(--id-ink)!important}
+  body:has(.auth-layout) .brand-tagline{color:var(--id-muted)!important}
+  /* style.css forces cream text on the login panel, but the day identity makes its surface light; follow the active ink (inputs/buttons keep their own dark-chip styling) */
+  body:has(.auth-layout) .auth-layout>.panel,
+  body:has(.auth-layout) .auth-layout>.panel h2,
+  body:has(.auth-layout) .auth-layout .field,
+  body:has(.auth-layout) .auth-layout label{color:var(--id-ink)!important}
+  body:has(.auth-layout) .auth-layout .muted{color:var(--id-muted)!important}
   .brand-mark{flex:0 0 auto}
   #top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
   #top-actions .btn{white-space:nowrap;min-height:42px;padding:9px 14px;font-size:13px}
@@ -32,12 +43,19 @@
   body:has(.module-grid) .module-welcome::after,
   body:has(.module-grid) .module-card::before,
   body:has(.module-grid) .module-card::after{display:none!important;animation:none!important}
-  body:has(.module-grid) .module-welcome .eyebrow{letter-spacing:0}
-  body:has(.module-grid) .module-welcome h1{font-size:clamp(25px,3.2vw,36px)!important;line-height:1.4!important;margin:8px 0 4px!important}
-  body:has(.module-grid) .module-user-line{margin-top:10px}
+  /* Calm hero: no forced tall box, tight rhythm, sheikh line wraps instead of truncating */
+  body:has(.module-grid) .module-welcome{display:flex;flex-direction:column;justify-content:flex-start;min-height:0!important;gap:0}
+  body:has(.module-grid) .module-welcome .eyebrow{letter-spacing:0;font-size:11px;line-height:1.7;margin:0}
+  body:has(.module-grid) .module-welcome h1{font-size:clamp(25px,3.2vw,36px)!important;line-height:1.4!important;margin:6px 0 2px!important}
+  body:has(.module-grid) .module-user-line{margin:10px 0 0;padding:8px 10px;gap:8px;max-width:none}
+  body:has(.module-grid) .module-user-avatar{width:32px!important;height:32px!important;flex-basis:32px!important;font-size:14px}
+  body:has(.module-grid) .module-user-copy strong{font-size:12.5px;line-height:1.55;overflow-wrap:anywhere}
+  body:has(.module-grid) .module-user-copy small{font-size:10.5px;line-height:1.5;overflow-wrap:anywhere}
   body:has(.module-grid) .module-user-copy strong,
-  body:has(.module-grid) .module-user-copy small{overflow-wrap:anywhere}
-  body:has(.module-grid) .ihsan-entry-reminder{margin-top:12px;padding:10px 14px}
+  body:has(.module-grid) .module-user-copy small{white-space:normal!important;text-overflow:clip!important}
+  body:has(.module-grid) .ihsan-entry-reminder{margin-top:10px!important;padding:9px 12px!important;gap:3px!important}
+  body:has(.module-grid) .ihsan-entry-reminder>span{font-size:11px}
+  body:has(.module-grid) .ihsan-entry-reminder>strong{font-size:12.5px!important;line-height:1.7!important}
   body:has(.module-grid) .module-grid{
     grid-template-columns:repeat(2,minmax(0,1fr))!important;
     gap:16px!important;
@@ -59,8 +77,10 @@
   body:has(.module-grid) .module-card .module-desc{
     color:var(--id-muted)!important;
     font-size:14px!important;line-height:1.7!important;
-    overflow-wrap:break-word;
+    overflow-wrap:break-word;flex:0 1 auto!important;
   }
+  /* Link text already carries the arrow; the legacy ::after would duplicate it */
+  body:has(.module-grid) .module-card .module-link::after{content:none!important}
   body:has(.module-grid) .module-card .module-link{
     display:flex;align-items:center;justify-content:center;
     width:100%;box-sizing:border-box;
@@ -86,25 +106,50 @@
     .topbar>.btn{min-height:40px;padding:8px 10px;font-size:12px}
 
     body:has(.module-grid) #app.shell{width:calc(100% - 24px)!important;margin:12px auto 28px!important}
-    body:has(.module-grid) .module-welcome{padding:20px!important;margin-bottom:12px!important}
-    body:has(.module-grid) .module-welcome h1{font-size:26px!important}
+    body:has(.module-grid) .module-welcome{padding:18px!important;margin-bottom:12px!important}
+    body:has(.module-grid) .module-welcome h1{font-size:24px!important}
     body:has(.module-grid) .module-grid{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
-    body:has(.module-grid) .module-card{padding:20px!important}
-    body:has(.module-grid) .module-card .module-art{width:48px;height:48px;flex-basis:48px}
+    /* Compact phone destination cards: icon beside title/description, full-width entry button below */
+    body:has(.module-grid) .module-card{
+      display:grid!important;grid-template-columns:48px minmax(0,1fr);
+      grid-template-areas:"art label" "art desc" "cta cta";
+      column-gap:12px;row-gap:3px;align-items:center;padding:16px!important;
+    }
+    body:has(.module-grid) .module-card .module-art{grid-area:art;margin:0!important;width:48px;height:48px;flex-basis:48px}
     body:has(.module-grid) .module-card .module-art svg{width:27px;height:27px}
-    body:has(.module-grid) .module-card .module-label{font-size:22px!important}
-    body:has(.module-grid) .module-card .module-link{min-height:52px;font-size:15px!important}
+    body:has(.module-grid) .module-card .module-label{grid-area:label;font-size:21px!important}
+    body:has(.module-grid) .module-card .module-desc{grid-area:desc;margin:0!important}
+    body:has(.module-grid) .module-card .module-link{grid-area:cta;margin-top:10px!important;min-height:50px;font-size:15px!important}
   }
-  @media(max-width:640px){
-    /* Secondary header actions that duplicate the footer/navigation or the
-       workspace More drawer stay off small phones; primary actions remain. */
-    .topbar>.btn{display:none}
-    #settings-open{display:none}
-    #academy-about-open{display:none}
+  /* Phone header: brand row (logo + academy name + rules button), then one
+     equal-width actions row. Every action stays visible and tappable; nothing
+     is squeezed into the brand name or pushed off-screen. The hub header is
+     not sticky on phones (it scrolls away); the login header keeps its sticky
+     identity bar styling from style.css. */
+  @media(max-width:700px){
+    .topbar{flex-wrap:wrap;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top));row-gap:8px}
+    body:has(.auth-layout) .topbar{padding-top:calc(8px + env(safe-area-inset-top))!important;padding-bottom:8px!important;min-height:0!important}
+    body:has(.module-grid) .topbar{position:relative}
+    .topbar .brand{flex:1 1 auto;min-width:148px}
+    .topbar>.btn{order:2;flex:0 0 auto}
+    #top-actions{order:3;flex:1 1 100%;min-width:0}
+    #top-actions .btn{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* Legacy style.css pins #install-app to a tiny fixed chip with !important; restore equal cell width */
+    #top-actions #install-app{flex:1 1 0!important;min-height:40px!important;font-size:12px!important;display:inline-flex;align-items:center;justify-content:center}
+    .install-label-full{display:none}
+    .install-label-short{display:inline}
+    .brand-copy strong{font-size:14.5px;line-height:1.4;text-wrap:balance}
+  }
+  /* Login welcome card: compact on phones instead of a tall empty panel */
+  @media(max-width:760px){
+    body:has(.auth-layout) .auth-layout{margin:12px auto!important}
+    body:has(.auth-layout) .auth-layout>.welcome{min-height:0!important;height:auto!important;padding:20px!important;gap:12px!important;justify-content:flex-start!important}
+    body:has(.auth-layout) .auth-layout>.welcome h1{font-size:22px!important;line-height:1.45!important;margin:8px 0 4px!important}
   }
   @media(max-width:380px){
-    .brand-copy strong{font-size:12.5px}
-    #top-actions .btn{padding:8px 9px}
+    .brand-copy strong{font-size:13.5px}
+    #top-actions .btn{padding:8px 6px;font-size:11.5px}
+    .topbar>.btn{padding:8px 8px;font-size:11.5px}
   }
   @media(prefers-reduced-motion:reduce){
     body:has(.module-grid) .module-card{transition:none!important}

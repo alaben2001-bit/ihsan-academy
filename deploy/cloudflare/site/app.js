@@ -389,7 +389,7 @@ function renderTopActions(){
  const entryView=!S.user||S.mode==="hub";
  let actions=!S.user?'<button class="btn secondary academy-about-trigger" id="academy-about-open" type="button" aria-label="التعريف بالأكاديمية ورؤيتها">عن الأكاديمية</button> ':"";
  if(S.user)actions+='<button class="btn secondary" id="settings-open" type="button" aria-label="إعدادات الأكاديمية">الإعدادات</button> ';
- if(entryView)actions+='<button class="btn secondary install-app-button" id="install-app" type="button" '+(installed?'disabled aria-label="التطبيق مثبت بالفعل"':'aria-label="تثبيت أكاديمية الإحسان على الهاتف"')+'>'+(installed?'التطبيق مثبت':'تثبيت الأكاديمية')+'</button>';
+ if(entryView)actions+='<button class="btn secondary install-app-button" id="install-app" type="button" '+(installed?'disabled aria-label="التطبيق مثبت بالفعل"':'aria-label="تثبيت أكاديمية الإحسان على الهاتف"')+'>'+(installed?'التطبيق مثبت':'<span class="install-label-full">تثبيت الأكاديمية</span><span class="install-label-short">تثبيت</span>')+'</button>';
  if(S.user)actions+=' <button class="btn secondary" id="logout" type="button">خروج</button>';
  const topActions=$("#top-actions");if(topActions)topActions.innerHTML=actions;
  $("#academy-about-open")?.addEventListener("click",showAcademyAbout);$("#settings-open")?.addEventListener("click",showSettings);$("#switch-module-top")?.addEventListener("click",()=>moduleChooser());$("#logout")?.addEventListener("click",logout);
@@ -572,7 +572,7 @@ const authBenefits=[
 
 const scanNotice=(()=>{try{const text=safeStore.getSession("ihsan_scan_notice");if(text)safeStore.removeSession("ihsan_scan_notice");return String(text||"")}catch{return ""}})();
 const authTabs=setup?'':'<div class="auth-tabs" role="tablist" aria-label="تسجيل الدخول أو إنشاء حساب"><button type="button" class="auth-tab is-active" id="tab-login" role="tab" aria-selected="true">تسجيل الدخول</button><button type="button" class="auth-tab" id="tab-signup" role="tab" aria-selected="false">إنشاء حساب</button></div>';
-const loginPane='<div id="login-pane" role="tabpanel">'+'<form id="auth-form" class="stack" autocomplete="off">'+(setup?'<label class="field">رمز الإعداد<input name="code" type="password" required autocomplete="off"></label><label class="field">الاسم الكامل<input name="name" required maxlength="120"></label><label class="field">البريد الإلكتروني<input name="email" type="email" required></label><label class="field">كلمة مرور المدير (14 حرفًا على الأقل)<input name="password" type="password" minlength="14" required autocomplete="new-password"></label>':'<label class="field">الاسم الكامل أو اسم الدخول<input name="username" id="login-identity" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off"></label><label class="field">كلمة المرور<span class="password-input-wrap"><input name="password" id="login-password" type="password" required autocomplete="off"><button type="button" class="password-visibility" id="toggle-login-password" aria-label="إظهار كلمة المرور" aria-pressed="false">إظهار</button></span></label><label class="remember-option"><input name="remember" type="checkbox" checked><span>إبقائي مسجل الدخول على هذا الجهاز لمدة 30 يومًا</span></label>')+'<div id="auth-error" class="notice error hidden"></div><button class="btn" type="submit">'+(setup?"إنشاء حساب المدير":"تسجيل الدخول")+'</button></form>'+(!setup?'<button type="button" class="btn secondary" id="forgot-password">نسيت كلمة المرور؟ استردادها عبر Google</button><div class="login-divider"><span>أو</span></div><section class="google-login-section" aria-label="تسجيل الدخول باستخدام Google"><div id="google-signin"></div><p id="google-login-note" class="muted small">جارٍ التحقق من إعدادات الدخول بجوجل…</p></section><p class="muted small auth-taysir-link">زائر أو محسن؟ التعرّف على الأكاديمية والمساهمة في <a href="'+esc(TAYSIR_URL)+'" rel="noopener" target="_blank">بوابة التيسير</a>؛ هذا الفضاء داخلي للطلاب والشيوخ المسجلين.</p>':'')+'</div>';
+const loginPane='<div id="login-pane" role="tabpanel">'+'<form id="auth-form" class="stack" autocomplete="off">'+(setup?'<label class="field">رمز الإعداد<input name="code" type="password" required autocomplete="off"></label><label class="field">الاسم الكامل<input name="name" required maxlength="120"></label><label class="field">البريد الإلكتروني<input name="email" type="email" required></label><label class="field">كلمة مرور المدير (14 حرفًا على الأقل)<input name="password" type="password" minlength="14" required autocomplete="new-password"></label>':'<label class="field">الاسم الكامل أو اسم الدخول<input name="username" id="login-identity" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off"></label><label class="field">كلمة المرور<span class="password-input-wrap"><input name="password" id="login-password" type="password" required autocomplete="off"><button type="button" class="password-visibility" id="toggle-login-password" aria-label="إظهار كلمة المرور" aria-pressed="false">إظهار</button></span></label><label class="remember-option"><input name="remember" type="checkbox" checked><span>إبقائي مسجل الدخول على هذا الجهاز لمدة 30 يومًا</span></label>')+'<div id="auth-error" class="notice error hidden"></div><button class="btn" type="submit">'+(setup?"إنشاء حساب المدير":"تسجيل الدخول")+'</button></form>'+(!setup?'<button type="button" class="btn secondary" id="forgot-password">نسيت كلمة المرور؟ استردادها عبر Google</button><div class="login-divider"><span>أو</span></div><section class="google-login-section" aria-label="تسجيل الدخول باستخدام Google"><div id="google-signin"></div><p id="google-login-note" class="muted small">جارٍ التحقق من إعدادات الدخول بجوجل…</p></section><div class="auth-ihsan-entry"><button type="button" class="btn secondary" id="auth-open-ihsan">استعراض منهج الإحسان</button><span class="ihsan-status"><span class="ihsan-status-dot" aria-hidden="true"></span>'+esc(IHSAN_CURRICULUM_STATUS)+'</span></div><p class="muted small auth-taysir-link">زائر أو محسن؟ التعرّف على الأكاديمية والمساهمة في <a href="'+esc(TAYSIR_URL)+'" rel="noopener" target="_blank">بوابة التيسير</a>؛ هذا الفضاء داخلي للطلاب والشيوخ المسجلين.</p>':'')+'</div>';
 const signupPane=setup?'':'<div id="signup-pane" role="tabpanel" hidden><form id="signup-form" class="stack" autocomplete="off">'
  +'<div class="signup-kind" role="radiogroup" aria-label="نوع الحساب">'
  +'<label class="signup-kind-option"><input type="radio" name="kind" value="student" checked><span class="signup-kind-card"><strong>طالب</strong><small>أنشئ حسابك ثم اطلب الانضمام إلى المدرسة؛ يبقى طلبك قيد الاعتماد حتى يوافق الشيخ أو الإدارة</small></span></label>'
@@ -617,6 +617,7 @@ if(!setup){
  }
   rotateKnowledgeVerses();
  $("#about-open-welcome")?.addEventListener("click",showAcademyAbout);
+ $("#auth-open-ihsan")?.addEventListener("click",()=>{try{history.pushState({ihsanMode:"public-ihsan"},"",location.pathname+"#ihsan")}catch{}renderPublicIhsanCurriculum()});
  if(!setup){if(!$("#signup-pane")?.hidden)initGoogleSignup();else initGoogleSignIn();$("#forgot-password")?.addEventListener("click",showGooglePasswordRecovery);}
 }
 function isOfflineNetworkError(error){
@@ -656,7 +657,8 @@ async function boot(){
     try{const r=await api("/cards/resolve",{method:"POST",body:JSON.stringify({kind:"login",card_id:pending.cardId,secret:pending.secret})});safeStore.setSession("ihsan_scan_notice","بطاقة "+String(r.student?.name||"الطالب")+" — أدخل كلمة المرور للمتابعة.")}catch{}
     clearPendingScan();
    }
-   auth(st.needs_admin&&st.setup_enabled)
+   if(/#ihsan\b/.test(location.hash||"")&&!(st.needs_admin&&st.setup_enabled))renderPublicIhsanCurriculum();
+   else auth(st.needs_admin&&st.setup_enabled);
   }
  }catch(error){
   if(isOfflineNetworkError(error)&&startOfflineFromCache())return;
@@ -699,7 +701,7 @@ async function load(){
 }
 function adminFocusIsFull(){return true /* no admin/daily interface switching */}
 function items(){
- if(S.mode==="ihsan"){const curriculum=[["all","نظرة عامة"],["allah","معرفة الله"],["prophet","الرسول ﷺ"],["quranpath","القرآن الكريم"],["hifzprogram","الحال المرتحل"],["sunnah","السنة والمتون"],["adab","الأدب والعمل"]];if(S.user.role==="teacher")curriculum.push(["groups","أفواجي"]);return curriculum;}
+ if(S.mode==="ihsan")return [["curriculum","المنهج الكامل"],["paths","المسارات الكبرى"],["sharia","العلوم الشرعية"],["helpers","العلوم المساعدة"],["life","بناء الحياة والغاية"],["hifzprogram","الحال المرتحل"]];
  const staff=["admin","director","teacher","supervisor"].includes(S.user.role);
  if(S.user.role==="admin"){
   const full=adminFocusIsFull();
@@ -721,15 +723,155 @@ function honorificDisplayName(name,role){const clean=String(name||"").replace(/^
 const ROLE_LABELS={admin:"فضيلة الشيخ · مدير الأكاديمية",director:"فضيلة الشيخ · مدير المدرسة",teacher:"فضيلة الشيخ",supervisor:"المشرف الأول / كبير المشرفين",student:"الطالب",visitor:"زائر / محسن"};
 // بوابة التيسير العامة (خارج الأكاديمية) — حدّث الرابط إذا نُشرت التيسير على نطاق آخر.
 const TAYSIR_URL="https://a-taysir.pages.dev";
-const IHSAN_PREVIEW_ONLY=true;
-const IHSAN_PREVIEW_SECTIONS=[
- {id:"allah",title:"معرفة الله تعالى"},
- {id:"prophet",title:"صحبة الرسول ﷺ"},
- {id:"quranpath",title:"القرآن الكريم"},
- {id:"hifzprogram",title:"الحال المرتحل"},
- {id:"sunnah",title:"السنة والمتون"},
- {id:"adab",title:"الأدب والعمل"}
-];
+const IHSAN_CURRICULUM_STATUS="قيد الاعتماد";
+const IHSAN_CURRICULUM_TAGLINE="رحلة علمية لبناء الإنسان: معرفة، وإيمان، وعلم، وعمل، وتزكية";
+const IHSAN_CURRICULUM={
+ status:IHSAN_CURRICULUM_STATUS,
+ tagline:IHSAN_CURRICULUM_TAGLINE,
+ intro:"خريطة علمية متدرجة لبناء الإنسان على الوحي والعلم والأدب والعمل. تُعرض هنا للاطلاع والتدارس، وتبقى مراجعتها العلمية مفتوحة.",
+ paths:[
+  {title:"مسار معرفة الله تعالى",count:"3",icon:"allah"},
+  {title:"مسار معرفة الرسول ﷺ",count:"2",icon:"prophet"},
+  {title:"مسار القرآن الكريم",count:"2",icon:"quranpath"},
+  {title:"مسار الحديث الشريف",count:"1",icon:"sunnah"},
+  {title:"باقي العلم الشرعي",count:"",icon:"all"}
+ ],
+ rule:{
+  title:"القاعدة المنهجية",
+  text:"لا تجعل حفظ المتون غاية مستقلة؛ فالمتن يُحفظ لضبط العلم، والشرح يُقرأ لفهمه، والدليل يُعرف للتحقق منه، والعمل يُطلب ليثمر العلم خشيةً وعبادةً وخلقًا."
+ },
+ parts:[
+  {
+   id:"sharia",tab:"sharia",nav:"العلوم الشرعية",eyebrow:"القسم الأول",title:"العلوم الشرعية الأساسية",
+   intro:"سبعة علوم أساسية يقوم عليها بناء العلم الشرعي، ويُضبط بها الفهم والعمل.",
+   sciences:[
+    {
+     id:"quran",title:"أولًا: علوم القرآن",
+     groups:[
+      {title:"تشمل",topics:["التفسير","أسباب النزول","القراءات","التجويد","رسم وضبط المصحف"]},
+      {title:"للحفظ والضبط",books:[{name:"تحفة الأطفال",author:"الجمزوري"}]},
+      {title:"للتجويد",books:[{name:"المقدمة الجزرية",author:"ابن الجزري"}]},
+      {title:"في علوم القرآن",books:[{name:"منظومة الزمزمي في علوم القرآن"}]},
+      {title:"التفسير",books:[{name:"تفسير مختصر"},{name:"تفسير السعدي"}]}
+     ]
+    },
+    {
+     id:"hadith",title:"ثانيًا: علوم الحديث والسنة",
+     groups:[
+      {title:"المتون والكتب",books:[
+       {name:"عمدة الأحكام",author:"عبد الغني المقدسي"},
+       {name:"الأربعون النووية",author:"النووي"},
+       {name:"بلوغ المرام",author:"ابن حجر العسقلاني"},
+       {name:"البيقونية",author:"عمر بن محمد البيقوني"}
+      ]},
+      {title:"دواوين السنة المشهورة",books:[
+       {name:"صحيح البخاري"},
+       {name:"صحيح مسلم"},
+       {name:"السنن الأربع"},
+       {name:"موطأ الإمام مالك"}
+      ]},
+      {title:"ومن علومه",topics:["مصطلح الحديث"]}
+     ]
+    },
+    {
+     id:"aqeedah",title:"ثالثًا: العقيدة والتوحيد",
+     groups:[
+      {title:"تشمل",topics:["توحيد الله تعالى","أسماء الله وصفاته","الإيمان بالملائكة والكتب والرسل واليوم الآخر والقدر","دراسة نواقض الإيمان ونواقصه","ضوابط الحكم على الأقوال والأفعال"]},
+      {title:"المستوى المختصر",books:[
+       {name:"الأصول الثلاثة",author:"محمد بن عبد الوهاب"},
+       {name:"القواعد الأربع",author:"محمد بن عبد الوهاب"},
+       {name:"نواقض الإسلام",author:"محمد بن عبد الوهاب"}
+      ]},
+      {title:"المستوى المتوسط",books:[{name:"كتاب التوحيد",author:"محمد بن عبد الوهاب"}]},
+      {title:"في الإيمان وأعمال القلوب",books:[
+       {name:"كتاب الإيمان",author:"ابن تيمية"},
+       {name:"مدارج السالكين",author:"ابن القيم"}
+      ]}
+     ]
+    },
+    {
+     id:"fiqh",title:"رابعًا: الفقه وقواعده",
+     groups:[
+      {title:"الكتب والمتون",books:[
+       {name:"رسالة ابن أبي زيد القيرواني"},
+       {name:"مختصر الأخضري في العبادات",note:"المستوى المتوسط"},
+       {name:"منظومة القواعد الفقهية",author:"عبد الرحمن السعدي"}
+      ]}
+     ]
+    },
+    {
+     id:"seerah",title:"خامسًا: السيرة النبوية والتاريخ الإسلامي",
+     groups:[
+      {title:"للمبتدئ",books:[
+       {name:"الأرجوزة الميئية لابن أبي العز"},
+       {name:"الرحيق المختوم",author:"صفي الرحمن المباركفوري"}
+      ]},
+      {title:"دلائل النبوة",books:[{name:"دلائل النبوة",author:"البيهقي"}]},
+      {title:"الشمائل",books:[{name:"الشمائل المحمدية",author:"الترمذي"}]},
+      {title:"السيرة والفقه",books:[{name:"زاد المعاد",author:"ابن القيم"}]},
+      {title:"دروس ومجالس علمية",books:[{name:"المبتدأ والخبر",author:"سعيد الكملي",note:"على اليوتيوب"}]}
+     ]
+    },
+    {
+     id:"arabic",title:"سادسًا: علوم العربية",
+     groups:[
+      {title:"المتن",books:[{name:"الآجرومية",author:"ابن آجروم"}]}
+     ]
+    },
+    {
+     id:"tazkiyah",title:"سابعًا: التزكية والآداب والأخلاق",
+     groups:[
+      {title:"المحتوى",topics:["الأذكار والأدعية والرقية"],books:[{name:"الداء والدواء",author:"ابن القيم"}]}
+     ]
+    }
+   ]
+  },
+  {
+   id:"helpers",tab:"helpers",nav:"العلوم المساعدة",eyebrow:"القسم الثاني",title:"الفنون والعلوم المساعدة",
+   intro:"علوم تُعين على الدعوة والتربية، وتضبط البحث والاستدلال، وتُعرّف بالأديان والفرق بالعلم والعدل.",
+   sciences:[
+    {
+     id:"dawah",title:"أولًا: علوم الدعوة والتربية",
+     groups:[
+      {title:"تشمل",topics:["أصول الدعوة","الحكمة في التعليم","فقه الأولويات","فقه المصطلحات","تربية المتعلمين"]}
+     ]
+    },
+    {
+     id:"faraid",title:"ثانيًا: الفرائض",
+     groups:[
+      {title:"تشمل",topics:["أحكام المواريث وقسمة التركات"],books:[{name:"الرحبية"}]}
+     ]
+    },
+    {
+     id:"methodology",title:"ثالثًا: القواعد والمناهج العلمية",
+     groups:[
+      {title:"تشمل",topics:["البحث والتحقيق","التوثيق","فهم كلام العلماء","معرفة مراتب الأدلة"]}
+     ]
+    },
+    {
+     id:"sects",title:"رابعًا: الفرق والأديان والمذاهب",
+     groups:[
+      {title:"",text:"دراستها بالعلم والعدل، مع معرفة أصول الاعتقاد الصحيح."}
+     ]
+    }
+   ]
+  }
+ ],
+ life:{
+  id:"life",tab:"life",nav:"بناء الحياة والغاية",eyebrow:"القسم الثالث",title:"بناء الحياة والغاية",
+  intro:"غاية المنهج أن يثمر علمًا يعمر الحياة، ويستحضر الآخرة، ويصل العبد بربه في شؤون دنياه.",
+  dunya:{
+   title:"الدنيا",
+   text:"فقه الحياة، وإعمار الأرض، وحسن القيام بالمسؤوليات، وإتقان العمل، وتحقيق العبودية لله تعالى في شؤون الحياة.",
+   topics:["فقه الحياة","إعمار الأرض","حسن القيام بالمسؤوليات","إتقان العمل","تحقيق العبودية لله تعالى في شؤون الحياة"]
+  },
+  akhirah:{
+   title:"الآخرة",
+   text:"استحضار الغاية والمصير، والاستعداد للقاء الله تعالى، وتزكية النفس، والعمل الصالح، وطلب النجاة والفوز برضوان الله.",
+   topics:["استحضار الغاية والمصير","الاستعداد للقاء الله تعالى","تزكية النفس","العمل الصالح","طلب النجاة والفوز برضوان الله"]
+  }
+ }
+};
 const NAV_ICON_PATHS={
  home:'<path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',
  groups:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -868,8 +1010,13 @@ function start(){
  }
  const isVisitor=S.user?.role==="visitor";
  const isPendingStudent=S.user?.role==="student"&&!S.user?.group_id;
+ if(savedMode==="ihsan"){
+  S.mode="ihsan";
+  const wanted=savedTab||"curriculum";
+  S.tab=items().some(item=>item[0]===wanted)?wanted:"curriculum";
+  shell();page();return;
+ }
  if(isVisitor||isPendingStudent){S.mode="school";S.tab="home";safeStore.setSession("ihsan_last_mode","school");safeStore.setSession("ihsan_last_tab","home");load().then(async()=>{shell();await page()});return}
- if(savedMode==="ihsan"){safeStore.setSession("ihsan_last_mode","hub");safeStore.removeSession("ihsan_last_tab");S.tab="home";S.mode="hub";moduleChooser(false);return}
  if(savedMode==="school"){
   S.mode=savedMode;
   const wanted=savedTab||(S.user?.role==="student"?"world":"home");
@@ -936,23 +1083,71 @@ function moduleChooser(push=true){
  S.mode="hub";if(push){try{history.pushState({ihsanMode:"hub"},"",location.pathname+"#home")}catch{}}
  renderTopActions();
  const hubName=honorificDisplayName(S.user.name,S.user.role),hubRole=ROLE_LABELS[S.user.role]||"عضو الأكاديمية",hubInitial=esc((S.user.name||"إ").trim().slice(0,1)),entryReminder=ihsanIntentionReminder();
- app.innerHTML='<section class="module-welcome"><span class="eyebrow">أَكَادِيمِيَّةُ الإِحْسَانِ فِي بِنَاءِ الإِنْسَان</span><h1>'+(S.user.role==="student"?"تجوّل في بساتين الإحسان":"منارات العلم وبساتين الإحسان")+'</h1><div class="module-user-line"><span class="module-user-avatar" aria-hidden="true">'+hubInitial+'</span><span class="module-user-copy"><strong>'+esc(hubName)+'</strong><small>'+esc(hubRole)+'</small></span></div><div class="ihsan-entry-reminder"><span>'+esc(entryReminder.title)+'</span><strong>'+esc(entryReminder.text)+'</strong></div></section><div class="module-grid"><button class="module-card school-module" id="open-school"><span class="module-art school-art" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M7 27 32 9l25 18v28H7z"/><path d="M17 55V34h30v21M26 55V41h12v14M17 27h30M23 20h18"/></svg></span><span class="module-label">المدرسة القرآنية</span><span class="module-desc">قرآن · طلاب · أفواج · متابعة</span><span class="module-link">دخول المدرسة ←</span></button><button class="module-card ihsan-module" id="open-ihsan"><span class="module-art ihsan-art" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 7 38 22 54 27 38 33 32 49 26 33 10 27 26 22z"/><path d="M48 40 51 47 58 50 51 53 48 60 45 53 38 50 45 47zM15 7l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></span><span class="module-label">منهج الإحسان</span><span class="module-desc">وحي · علم · أدب · عمل</span><span class="module-link">استعراض العناوين · قريبًا ←</span></button></div><div class="module-about-action"><button type="button" class="btn secondary" id="about-open-hub">الهيكل التنظيمي</button></div><p class="module-foot">﴿ وَقُلْ رَبِّ زِدْنِي عِلْمًا ﴾</p>';
- $("#about-open-hub")?.addEventListener("click",showAcademyAbout);$("#open-school").onclick=openSchoolModule;$("#open-ihsan").onclick=openIhsanTeaser;
+ app.innerHTML='<section class="module-welcome"><span class="eyebrow">أَكَادِيمِيَّةُ الإِحْسَانِ فِي بِنَاءِ الإِنْسَان</span><h1>'+(S.user.role==="student"?"تجوّل في بساتين الإحسان":"منارات العلم وبساتين الإحسان")+'</h1><div class="module-user-line"><span class="module-user-avatar" aria-hidden="true">'+hubInitial+'</span><span class="module-user-copy"><strong>'+esc(hubName)+'</strong><small>'+esc(hubRole)+'</small></span></div><div class="ihsan-entry-reminder"><span>'+esc(entryReminder.title)+'</span><strong>'+esc(entryReminder.text)+'</strong></div></section><div class="module-grid"><button class="module-card school-module" id="open-school"><span class="module-art school-art" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M7 27 32 9l25 18v28H7z"/><path d="M17 55V34h30v21M26 55V41h12v14M17 27h30M23 20h18"/></svg></span><span class="module-label">المدرسة القرآنية</span><span class="module-desc">قرآن · طلاب · أفواج · متابعة</span><span class="module-link">دخول المدرسة ←</span></button><button class="module-card ihsan-module" id="open-ihsan"><span class="module-art ihsan-art" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 7 38 22 54 27 38 33 32 49 26 33 10 27 26 22z"/><path d="M48 40 51 47 58 50 51 53 48 60 45 53 38 50 45 47zM15 7l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></span><span class="module-label">منهج الإحسان</span><span class="module-desc">معرفة · إيمان · علم · عمل · تزكية</span><span class="module-link">استعراض المنهج · قيد الاعتماد ←</span></button></div><div class="module-about-action"><button type="button" class="btn secondary" id="about-open-hub">الهيكل التنظيمي</button></div><p class="module-foot">﴿ وَقُلْ رَبِّ زِدْنِي عِلْمًا ﴾</p>';
+ $("#about-open-hub")?.addEventListener("click",showAcademyAbout);$("#open-school").onclick=openSchoolModule;$("#open-ihsan").onclick=()=>openIhsanCurriculum();
 }
 function openSchoolModule(){return animateModuleChange(async()=>{const tab=S.user?.role==="student"?"world":"home";safeStore.setSession("ihsan_last_mode","school");safeStore.setSession("ihsan_last_tab",tab);try{history.pushState({ihsanMode:"school",ihsanTab:tab},"",location.pathname+"#school")}catch{}S.mode="school";S.tab=tab;await load();shell();await page()})}
-function openIhsanTeaser(){
- if(!IHSAN_PREVIEW_ONLY)return;
- const existing=$("#ihsan-teaser");if(existing)existing.remove();
- const dialog=document.createElement("dialog");
- dialog.id="ihsan-teaser";dialog.dir="rtl";dialog.className="ihsan-teaser";
- dialog.innerHTML='<div class="ihsan-teaser-head"><span class="eyebrow">الوحدة الثانية · قريبًا</span><h2>منهج الإحسان</h2><p>ستُفتح هذه الوحدة بعد اعتماد محتواها ومراجعته من أهل العلم. نعرض الآن عناوين الأقسام فقط، دون محتوى أو بيانات.</p></div><ul class="ihsan-teaser-sections">'+IHSAN_PREVIEW_SECTIONS.map((s,i)=>'<li><span class="ihsan-teaser-num" aria-hidden="true">'+String(i+1).padStart(2,"0")+'</span><strong>'+esc(s.title)+'</strong><small>بانتظار الإطلاق</small></li>').join("")+'</ul><p class="ihsan-teaser-note">لا يتوفر الآن تسجيل أو بيانات أو نقاط لهذه الوحدة. المدرسة القرآنية هي المساحة الفعّالة حاليًا.</p><div class="ihsan-teaser-actions"><button type="button" class="btn" id="teaser-school">الدخول إلى المدرسة القرآنية</button><button type="button" class="btn secondary" id="teaser-close">إغلاق</button></div>';
- document.body.append(dialog);
- const close=()=>{try{if(dialog.open)dialog.close()}catch{}dialog.remove()};
- $("#teaser-close")?.addEventListener("click",close);
- $("#teaser-school")?.addEventListener("click",()=>{close();openSchoolModule()});
- dialog.addEventListener("click",e=>{if(e.target===dialog)close()});
- if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
- $("#teaser-close")?.focus();
+function ihsanBookMarkup(book){
+ const note=book.note?'<span class="ihsan-book-note">'+esc(book.note)+'</span>':"";
+ return '<li class="ihsan-book"><span class="ihsan-book-icon" aria-hidden="true">'+navIcon("quran")+'</span><span class="ihsan-book-copy"><strong>'+esc(book.name)+'</strong>'+(book.author?'<small>'+esc(book.author)+'</small>':"")+'</span>'+note+'</li>';
+}
+function ihsanGroupMarkup(group){
+ const heading=group.title?'<h4 class="ihsan-group-title">'+esc(group.title)+'</h4>':"";
+ const text=group.text?'<p class="ihsan-group-text">'+esc(group.text)+'</p>':"";
+ const topics=group.topics&&group.topics.length?'<ul class="ihsan-topics" aria-label="'+esc(group.title||"الموضوعات")+'">'+group.topics.map(topic=>'<li>'+esc(topic)+'</li>').join("")+'</ul>':"";
+ const books=group.books&&group.books.length?'<ul class="ihsan-books" aria-label="'+esc(group.title||"الكتب والمتون")+'">'+group.books.map(ihsanBookMarkup).join("")+'</ul>':"";
+ return '<section class="ihsan-group">'+heading+text+topics+books+'</section>';
+}
+function ihsanScienceMarkup(science){
+ const topicCount=(science.groups||[]).reduce((total,group)=>total+((group.topics&&group.topics.length)||0),0);
+ const bookCount=(science.groups||[]).reduce((total,group)=>total+((group.books&&group.books.length)||0),0);
+ const meta=[topicCount?topicCount+" موضوع":"",bookCount?bookCount+" كتاب ومتن":""].filter(Boolean).join(" · ");
+ return '<details class="ihsan-science" id="ihsan-science-'+esc(science.id)+'"><summary><span class="ihsan-science-mark" aria-hidden="true">'+navIcon("quranpath")+'</span><span class="ihsan-science-title"><strong>'+esc(science.title)+'</strong>'+(meta?'<small>'+esc(meta)+'</small>':"")+'</span><span class="ihsan-science-chevron" aria-hidden="true">⌄</span></summary><div class="ihsan-science-body">'+(science.groups||[]).map(ihsanGroupMarkup).join("")+'</div></details>';
+}
+function ihsanPartMarkup(part,index){
+ return '<section class="ihsan-cur-part" id="ihsan-'+esc(part.id)+'"><header class="ihsan-part-head"><span class="ihsan-part-index" aria-hidden="true">'+String(index+1).padStart(2,"0")+'</span><div class="ihsan-part-copy"><span class="eyebrow">'+esc(part.eyebrow)+'</span><h2>'+esc(part.title)+'</h2>'+(part.intro?'<p>'+esc(part.intro)+'</p>':"")+'</div></header><div class="ihsan-sciences">'+part.sciences.map(ihsanScienceMarkup).join("")+'</div></section>';
+}
+function ihsanLifeMarkup(life){
+ const card=item=>'<article class="ihsan-life-card"><span class="ihsan-life-kicker">'+esc(item.title)+'</span><p>'+esc(item.text)+'</p><ul class="ihsan-topics">'+item.topics.map(topic=>'<li>'+esc(topic)+'</li>').join("")+'</ul></article>';
+ return '<section class="ihsan-cur-part" id="ihsan-life"><header class="ihsan-part-head"><span class="ihsan-part-index" aria-hidden="true">03</span><div class="ihsan-part-copy"><span class="eyebrow">'+esc(life.eyebrow)+'</span><h2>'+esc(life.title)+'</h2><p>'+esc(life.intro)+'</p></div></header><div class="ihsan-life-grid">'+card(life.dunya)+card(life.akhirah)+'</div></section>';
+}
+function ihsanCurriculumMarkup(publicView){
+ const toc=[{id:"ihsan-paths",label:"المسارات الكبرى"},{id:"ihsan-rule",label:"القاعدة المنهجية"}].concat(IHSAN_CURRICULUM.parts.map(part=>({id:"ihsan-"+part.id,label:part.nav}))).concat([{id:"ihsan-life",label:"بناء الحياة والغاية"}]);
+ return '<article class="ihsan-curriculum" dir="rtl"><header class="ihsan-cur-hero"><div class="ihsan-cur-hero-main"><span class="eyebrow">منهج الإحسان · بناء الإنسان</span><h1>موقع الإحسان في بناء الإنسان</h1><p class="ihsan-cur-tagline">«'+esc(IHSAN_CURRICULUM.tagline)+'»</p><div class="ihsan-cur-statusline"><span class="ihsan-status"><span class="ihsan-status-dot" aria-hidden="true"></span>'+esc(IHSAN_CURRICULUM.status)+'</span><span>عرض للاطلاع والتدارس</span></div><p class="ihsan-cur-intro">'+esc(IHSAN_CURRICULUM.intro)+'</p></div><aside class="ihsan-cur-note"><strong>حالة المنهج</strong><p>هذا المحتوى معروض للاطلاع والتدارس، ولا يُعد اعتمادًا علميًا نهائيًا. الاعتماد النهائي معلّق حتى تتم مراجعة المحتوى والموافقة عليه من أهل العلم.</p></aside></header><nav class="ihsan-cur-toc" aria-label="فهرس منهج الإحسان"><strong>فهرس المنهج</strong><div class="ihsan-cur-toc-links">'+toc.map((item,index)=>'<button type="button" data-ihsan-jump="'+esc(item.id)+'"><span aria-hidden="true">'+String(index+1).padStart(2,"0")+'</span>'+esc(item.label)+'</button>').join("")+'</div></nav><section class="ihsan-cur-part ihsan-paths" id="ihsan-paths"><header class="ihsan-part-head"><span class="ihsan-part-index" aria-hidden="true">01</span><div class="ihsan-part-copy"><span class="eyebrow">خريطة الرحلة</span><h2>المسارات الكبرى لبناء الإنسان</h2><p>خمسة مسارات تُرتّب طلب العلم، وتجعل لكل مرحلة مقصدها.</p></div></header><ol class="ihsan-path-list">'+IHSAN_CURRICULUM.paths.map(path=>'<li><span class="ihsan-path-icon" aria-hidden="true">'+navIcon(path.icon)+'</span><span class="ihsan-path-copy"><strong>'+esc(path.title)+'</strong></span>'+(path.count?'<span class="ihsan-path-count" aria-label="'+esc(path.count)+'">'+esc(path.count)+'</span>':"")+'</li>').join("")+'</ol></section><section class="ihsan-cur-part ihsan-rule-block" id="ihsan-rule"><div class="ihsan-rule"><span class="eyebrow">ضابط البناء</span><h2>'+esc(IHSAN_CURRICULUM.rule.title)+'</h2><p>'+esc(IHSAN_CURRICULUM.rule.text)+'</p></div></section>'+IHSAN_CURRICULUM.parts.map(ihsanPartMarkup).join("")+ihsanLifeMarkup(IHSAN_CURRICULUM.life)+'<footer class="ihsan-cur-foot"><span class="ihsan-status"><span class="ihsan-status-dot" aria-hidden="true"></span>'+esc(IHSAN_CURRICULUM.status)+'</span><p>الاعتماد النهائي معلّق حتى مراجعة المحتوى والموافقة عليه؛ وما عُرض هنا لا يُعد اعتمادًا علميًا نهائيًا.</p>'+(publicView?"":'<button type="button" class="btn secondary" id="ihsan-cur-back">العودة إلى المسارات</button>')+'</footer></article>';
+}
+function wireIhsanCurriculum(root){
+ root.querySelectorAll("[data-ihsan-jump]").forEach(button=>{button.onclick=()=>{const target=document.getElementById(button.dataset.ihsanJump);if(!target)return;target.scrollIntoView({behavior:"smooth",block:"start"});const first=target.querySelector("summary,button");if(first&&typeof first.focus==="function")first.focus({preventScroll:true})}});
+ const details=[...root.querySelectorAll("details.ihsan-science")];
+ root.querySelector("[data-ihsan-expand]")?.addEventListener("click",()=>details.forEach(item=>{item.open=true}));
+ root.querySelector("[data-ihsan-collapse]")?.addEventListener("click",()=>details.forEach(item=>{item.open=false}));
+ root.querySelector("#ihsan-cur-back")?.addEventListener("click",()=>moduleChooser());
+}
+async function ihsanCurriculumPage(v){
+ if(S.tab==="hifzprogram")return curriculumPage(v);
+ v.innerHTML='<div class="ihsan-cur-page"><div class="ihsan-cur-toolbar"><button type="button" class="btn secondary" id="ihsan-cur-back">العودة إلى المسارات</button><div class="ihsan-cur-tools" role="group" aria-label="التحكم في عرض الأقسام"><button type="button" class="btn secondary" data-ihsan-expand>فتح كل العلوم</button><button type="button" class="btn secondary" data-ihsan-collapse>طيّ الكل</button></div></div>'+ihsanCurriculumMarkup(false)+'</div>';
+ wireIhsanCurriculum(v);
+ const target={paths:"ihsan-paths",sharia:"ihsan-sharia",helpers:"ihsan-helpers",life:"ihsan-life"}[S.tab];
+ requestAnimationFrame(()=>{if(target)document.getElementById(target)?.scrollIntoView({behavior:"smooth",block:"start"});else window.scrollTo({top:0,behavior:"auto"})});
+}
+function openIhsanCurriculum(tab="curriculum",push=true){
+ return animateModuleChange(async()=>{
+  S.mode="ihsan";S.tab=tab;
+  safeStore.setSession("ihsan_last_mode","ihsan");safeStore.setSession("ihsan_last_tab",tab);
+  if(push){try{history.pushState({ihsanMode:"ihsan",ihsanTab:tab},"",location.pathname+"#ihsan")}catch{}}
+  shell();await page();
+ });
+}
+function renderPublicIhsanCurriculum(){
+ document.body.classList.remove("app-authenticated");
+ app.innerHTML='<div class="public-ihsan-shell"><div class="ihsan-cur-toolbar"><button type="button" class="btn secondary" id="public-ihsan-back">العودة إلى تسجيل الدخول</button><span class="ihsan-public-hint">يمكنك قراءة المنهج كاملًا قبل إنشاء حساب.</span></div>'+ihsanCurriculumMarkup(true)+'</div>';
+ wireIhsanCurriculum(app);
+ $("#public-ihsan-back")?.addEventListener("click",closePublicIhsanCurriculum);
+ window.scrollTo({top:0,behavior:"auto"});
+}
+function closePublicIhsanCurriculum(){
+ try{history.pushState({ihsanMode:"auth"},"",location.pathname+"#login")}catch{}
+ document.body.classList.remove("app-authenticated");
+ auth(false);
 }
 
 
@@ -1122,7 +1317,7 @@ function shell(){
  const banner="";
  const options=items().map(x=>'<option value="'+esc(x[1])+'"></option>').join("");
  const showModuleSwitch=!(S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id));
- app.innerHTML='<div class="layout app-shell"><nav class="sidebar" aria-label="القائمة الرئيسية"><div class="sidebar-brand"><img class="sidebar-brand-logo" src="/icon.svg" alt="" width="48" height="48"><span class="sidebar-brand-copy"><strong>أكاديمية الإحسان</strong><small>في بناء الإنسان</small></span></div><div class="sidebar-navigation">'+navMarkup()+'</div><button class="nav-btn mobile-settings" id="mobile-settings" type="button" aria-label="إعدادات الأكاديمية"><span class="nav-icon-wrap" aria-hidden="true">⚙</span><span class="nav-label">الإعدادات</span></button><button class="nav-btn mobile-logout" id="mobile-logout" type="button" aria-label="تسجيل الخروج"><span class="nav-icon-wrap" aria-hidden="true">↪</span><span class="nav-label">خروج</span></button><div class="sidebar-bottom">' +(showModuleSwitch?'<button class="module-switch" id="switch-module" type="button"><span aria-hidden="true">↔</span> '+(S.mode==="school"?"منهج الإحسان (قريبًا)":"الذهاب إلى المدرسة القرآنية")+'</button>':"")+'</div></nav><section class="workspace"><header class="workspace-head"><div class="workspace-heading"><div class="breadcrumbs"><strong id="workspace-title">'+esc(currentTitle)+'</strong></div><p>'+esc(role)+'</p></div><label class="workspace-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="nav-search" type="search" autocomplete="off" placeholder="ابحث عن طالب أو صفحة…" aria-label="بحث شامل في الأكاديمية" aria-controls="global-search-results" aria-expanded="false" role="combobox"><kbd class="search-kbd" aria-hidden="true">Ctrl K</kbd></label><datalist id="nav-search-options">'+options+'</datalist><div id="global-search-results" class="global-search-results" role="listbox" aria-label="نتائج البحث" hidden></div><div class="workspace-wallet" id="workspace-wallet" aria-live="polite"></div><button class="workspace-user" id="identity-open" type="button" aria-haspopup="dialog" aria-label="حسابي: '+esc(displayUserName)+' — '+esc(role)+'"><span class="workspace-status" aria-hidden="true"></span><span class="workspace-user-copy"><strong>'+esc(displayUserName)+'</strong><small>'+esc(role)+'</small></span><span class="workspace-user-caret" aria-hidden="true">⌄</span></button></header><div class="content-area">'+banner+'<section id="view" class="content"><div class="loading">جار التحميل…</div></section></div>'+mobilePrimaryMarkup()+'</section></div>'+mobileMoreMarkup();
+ app.innerHTML='<div class="layout app-shell"><nav class="sidebar" aria-label="القائمة الرئيسية"><div class="sidebar-brand"><img class="sidebar-brand-logo" src="/icon.svg" alt="" width="48" height="48"><span class="sidebar-brand-copy"><strong>أكاديمية الإحسان</strong><small>في بناء الإنسان</small></span></div><div class="sidebar-navigation">'+navMarkup()+'</div><button class="nav-btn mobile-settings" id="mobile-settings" type="button" aria-label="إعدادات الأكاديمية"><span class="nav-icon-wrap" aria-hidden="true">⚙</span><span class="nav-label">الإعدادات</span></button><button class="nav-btn mobile-logout" id="mobile-logout" type="button" aria-label="تسجيل الخروج"><span class="nav-icon-wrap" aria-hidden="true">↪</span><span class="nav-label">خروج</span></button><div class="sidebar-bottom">' +(showModuleSwitch?'<button class="module-switch" id="switch-module" type="button"><span aria-hidden="true">↔</span> '+(S.mode==="school"?"منهج الإحسان":"الذهاب إلى المدرسة القرآنية")+'</button>':"")+'</div></nav><section class="workspace"><header class="workspace-head"><div class="workspace-heading"><div class="breadcrumbs"><strong id="workspace-title">'+esc(currentTitle)+'</strong></div><p>'+esc(role)+'</p></div><label class="workspace-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="nav-search" type="search" autocomplete="off" placeholder="ابحث عن طالب أو صفحة…" aria-label="بحث شامل في الأكاديمية" aria-controls="global-search-results" aria-expanded="false" role="combobox"><kbd class="search-kbd" aria-hidden="true">Ctrl K</kbd></label><datalist id="nav-search-options">'+options+'</datalist><div id="global-search-results" class="global-search-results" role="listbox" aria-label="نتائج البحث" hidden></div><div class="workspace-wallet" id="workspace-wallet" aria-live="polite"></div><button class="workspace-user" id="identity-open" type="button" aria-haspopup="dialog" aria-label="حسابي: '+esc(displayUserName)+' — '+esc(role)+'"><span class="workspace-status" aria-hidden="true"></span><span class="workspace-user-copy"><strong>'+esc(displayUserName)+'</strong><small>'+esc(role)+'</small></span><span class="workspace-user-caret" aria-hidden="true">⌄</span></button></header><div class="content-area">'+banner+'<section id="view" class="content"><div class="loading">جار التحميل…</div></section></div>'+mobilePrimaryMarkup()+'</section></div>'+mobileMoreMarkup();
  const actionBar=$("#top-actions"),innerHeader=document.querySelector(".workspace-head");if(actionBar&&innerHeader)innerHeader.appendChild(actionBar);
  document.querySelectorAll(".nav-btn[data-tab]").forEach(b=>b.onclick=()=>{closeMobileMore();go(b.dataset.tab)});document.querySelectorAll(".mobile-primary-item[data-tab]").forEach(b=>b.onclick=()=>go(b.dataset.tab));$("#mobile-settings")?.addEventListener("click",showSettings);$("#mobile-logout")?.addEventListener("click",logout);
   const moreDialog=$("#mobile-more-dialog"),moreOpenBtn=$("#mobile-more-open"),moreSearchInput=$("#mobile-more-search");
@@ -1166,14 +1361,8 @@ function shell(){
 }
 
 function switchModule(){
- if(S.mode!=="school"){openIhsanTeaser();return}
- animateModuleChange(async()=>{
-  S.mode="school";S.tab="home";
-  safeStore.setSession("ihsan_last_mode","school");safeStore.setSession("ihsan_last_tab","home");
-  try{history.pushState({ihsanMode:"school",ihsanTab:"home"},"",location.pathname+"#school")}catch{}
-  await load();
-  shell();await page();
- });
+ if(S.mode==="ihsan"){openSchoolModule();return}
+ openIhsanCurriculum();
 }
 
 function toggleAdminFocus(){
@@ -1190,7 +1379,7 @@ function identitySheet(){
  const showSwitch=!(S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id));
  const dialog=document.createElement("dialog");
  dialog.id="identity-sheet";dialog.dir="rtl";dialog.className="identity-sheet";
- dialog.innerHTML='<div class="identity-sheet-head"><span class="identity-sheet-avatar" aria-hidden="true">'+initial+'</span><div><strong>'+esc(name)+'</strong><small>'+esc(role)+'</small></div><button type="button" class="settings-close" id="identity-sheet-close" aria-label="إغلاق">×</button></div><div class="identity-sheet-body"><p class="identity-sheet-note">هذه هويتك داخل الأكاديمية. تظهر لك الأقسام حسب دورك وصلاحياتك.</p><div class="identity-sheet-actions">'+(showSwitch?'<button type="button" class="btn secondary" id="identity-switch-module">'+(S.mode==="school"?"منهج الإحسان (قريبًا)":"الانتقال إلى المدرسة القرآنية")+'</button>':"")+(isAdmin?'<button type="button" class="btn secondary" id="identity-admin-focus">كل أدوات الإدارة في مكان واحد</button>':"")+'<button type="button" class="btn secondary" id="identity-settings">الإعدادات</button><button type="button" class="btn danger" id="identity-logout">تسجيل الخروج</button></div><p class="identity-sheet-role">'+(isAdmin?"صلاحيتك الحالية: إدارة الأكاديمية. تظهر الأدوات حسب صلاحيتك في قائمة واحدة دون تبديل واجهة.":"صلاحيتك الحالية: "+esc(role)+".")+'</p></div>';
+ dialog.innerHTML='<div class="identity-sheet-head"><span class="identity-sheet-avatar" aria-hidden="true">'+initial+'</span><div><strong>'+esc(name)+'</strong><small>'+esc(role)+'</small></div><button type="button" class="settings-close" id="identity-sheet-close" aria-label="إغلاق">×</button></div><div class="identity-sheet-body"><p class="identity-sheet-note">هذه هويتك داخل الأكاديمية. تظهر لك الأقسام حسب دورك وصلاحياتك.</p><div class="identity-sheet-actions">'+(showSwitch?'<button type="button" class="btn secondary" id="identity-switch-module">'+(S.mode==="school"?"منهج الإحسان":"الانتقال إلى المدرسة القرآنية")+'</button>':"")+(isAdmin?'<button type="button" class="btn secondary" id="identity-admin-focus">كل أدوات الإدارة في مكان واحد</button>':"")+'<button type="button" class="btn secondary" id="identity-settings">الإعدادات</button><button type="button" class="btn danger" id="identity-logout">تسجيل الخروج</button></div><p class="identity-sheet-role">'+(isAdmin?"صلاحيتك الحالية: إدارة الأكاديمية. تظهر الأدوات حسب صلاحيتك في قائمة واحدة دون تبديل واجهة.":"صلاحيتك الحالية: "+esc(role)+".")+'</p></div>';
  document.body.append(dialog);
  const close=()=>{try{if(dialog.open)dialog.close()}catch{}dialog.remove()};
  $("#identity-sheet-close")?.addEventListener("click",close);
@@ -1279,9 +1468,9 @@ function scrollMemory(){try{return JSON.parse(safeStore.getSession("ihsan_scroll
 function rememberScroll(tab){try{const memory=scrollMemory();memory[tab]=window.scrollY;const keys=Object.keys(memory);if(keys.length>30)delete memory[keys[0]];safeStore.setSession("ihsan_scroll_memory",JSON.stringify(memory))}catch{}}
 function restoreScroll(tab){try{const y=Number(scrollMemory()[tab]||0);if(y>0)requestAnimationFrame(()=>window.scrollTo({top:y,behavior:"auto"}))}catch{}}
 function go(id){rememberScroll(S.tab);safeStore.setSession("ihsan_last_mode",S.mode);safeStore.setSession("ihsan_last_tab",id);try{history.pushState({ihsanMode:S.mode,ihsanTab:id},"",location.pathname+"#"+encodeURIComponent(id))}catch{}S.tab=id;shell();Promise.resolve(page()).finally(()=>restoreScroll(id))}
-window.addEventListener("popstate",async e=>{if(!S.user)return;const st=e.state||{};if(st.ihsanMode==="hub"){S.mode="hub";moduleChooser(false);return;}if(st.ihsanMode==="ihsan"){S.mode="hub";moduleChooser(false);openIhsanTeaser();return;}if(st.ihsanMode==="school"){S.mode="school";S.tab=st.ihsanTab||"home";await load();shell();await page();if(st.ihsanSubView==="student-profile")await studentProfile($("#view"),st.studentId);else if(st.ihsanSubView==="group"){const select=$("#student-group-filter");if(select){select.value=st.groupId;select.dispatchEvent(new Event("change",{bubbles:true}))}}return;}S.mode="hub";moduleChooser(false);});
+window.addEventListener("popstate",async e=>{const st=e.state||{};if(!S.user){if(st.ihsanMode==="public-ihsan"){renderPublicIhsanCurriculum();return}if(st.ihsanMode==="auth"){auth(false);return}return}if(st.ihsanMode==="hub"){S.mode="hub";moduleChooser(false);return;}if(st.ihsanMode==="ihsan"){S.mode="ihsan";const wanted=st.ihsanTab||"curriculum";S.tab=items().some(item=>item[0]===wanted)?wanted:"curriculum";shell();await page();return;}if(st.ihsanMode==="school"){S.mode="school";S.tab=st.ihsanTab||"home";await load();shell();await page();if(st.ihsanSubView==="student-profile")await studentProfile($("#view"),st.studentId);else if(st.ihsanSubView==="group"){const select=$("#student-group-filter");if(select){select.value=st.groupId;select.dispatchEvent(new Event("change",{bubbles:true}))}}return;}S.mode="hub";moduleChooser(false);});
 async function page(){const v=$("#view");try{window.IhsanScanner&&window.IhsanScanner.stop()}catch{}
-if(S.mode==="ihsan"){S.mode="hub";moduleChooser(false);return}
+if(S.mode==="ihsan"){const allowed=items().map(item=>item[0]);if(!allowed.includes(S.tab))S.tab="curriculum";return ihsanCurriculumPage(v)}
 if((S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id))&&S.tab!=="home")S.tab="home";
 const allowedTabs=items().map(x=>x[0]);
 // scan ليس قسمًا للتصفح: يُفتح بعد مسح بطاقة ويحتاج سياق الطالب، لذلك يبقى خارج items() والتنقل.
@@ -3363,10 +3552,12 @@ async function wireJoinForms(v,onDone){
 async function visitorHome(v){
  const section=await joinSectionHtml({showTeacher:true});
  let html=head("مرحبًا بك في أكاديمية الإحسان","حساب زائر/محسن: تستطيع التعرف على الأكاديمية والمساهمة في دعمها، ولا تملك الوصول إلى بيانات الطلاب أو الأفواج.")
- +'<section class="card"><h3>عن الأكاديمية</h3><p>مساحة علمية قرآنية تجمع حفظ القرآن ومراجعته وفهمه، وتعلّم الحديث والسيرة والآداب، وصحبة الصالحين؛ تُدار اليوم عبر «مدرسة الرحمان القرآنية»، ولدَيها فوجان ولله الحمد.</p><div class="student-actions"><a class="btn secondary" href="'+esc(TAYSIR_URL)+'" rel="noopener" target="_blank">بوابة التيسير — التعريف العام بالأكاديمية</a></div></section>'
+ +'<section class="card ihsan-visitor-invite"><span class="eyebrow">منهج الإحسان</span><h3>موقع الإحسان في بناء الإنسان</h3><p class="ihsan-visitor-tagline">«'+esc(IHSAN_CURRICULUM_TAGLINE)+'»</p><div class="ihsan-cur-statusline"><span class="ihsan-status"><span class="ihsan-status-dot" aria-hidden="true"></span>'+esc(IHSAN_CURRICULUM_STATUS)+'</span><span>عرض للاطلاع والتدارس</span></div><p class="muted small">يمكنك تصفح المسارات والعلوم والكتب كاملة؛ ولا يُعد هذا الاطلاع اعتمادًا علميًا نهائيًا.</p><button class="btn" type="button" id="visitor-open-ihsan">استعراض المنهج</button></section>'
+ +'<section class="card"><h3>عن الأكاديمية</h3><p>مساحة علمية قرآنية تجمع حفظ القرآن ومراجعته وفهمه، وتعلّم الحديث والسيرة والآداب، وصحبة الصالحين؛ تُدار اليوم عبر «مدرسة الرحمان القرآنية»، ولَدَيها فوجان ولله الحمد.</p><div class="student-actions"><a class="btn secondary" href="'+esc(TAYSIR_URL)+'" rel="noopener" target="_blank">بوابة التيسير — التعريف العام بالأكاديمية</a></div></section>'
  +'<section class="card"><h3>كيف تساهم في دعم الأكاديمية؟</h3><ul class="visitor-ways"><li><strong>دعم مالي أو عيني:</strong> المصاحف، الجوائز، كفالة طالب علم أو حلقة — بالاتفاق مع إدارة المدرسة.</li><li><strong>تطوع بوقتك وعلمك:</strong> دروس، تعليم تجويد، تصحيح لوحات، إدارة فعاليات.</li><li><strong>نشر الخير:</strong> تعريف الناس ببرامج المدرسة عبر بوابة التيسير وموادها.</li></ul><p class="muted small">للمساهمة الفعلية يُفضَّل التواصل مع إدارة المدرسة من خلال الإدارة، أو إنشاء حساب وطلب دورك المناسب من الزر أدناه.</p></section>'
  +section.html;
  v.innerHTML=html;
+ $("#visitor-open-ihsan")?.addEventListener("click",()=>openIhsanCurriculum());
  await wireJoinForms(v,()=>visitorHome(v));
 }
 async function pendingStudentHome(v){
@@ -3631,7 +3822,7 @@ html+='<section class="daily-nourishment-grid"><article class="card daily-nouris
 const quickIds=["admin"].includes(S.user.role)?["attendance","quran","effort"]:["teacher","supervisor"].includes(S.user.role)?["attendance","quran","tests"]:[];
 const quickItems=items().filter(x=>quickIds.includes(x[0]));
 if(quickItems.length)html+='<section class="card quick-actions-card"><div class="section-head"><div><h3>خطوات سريعة</h3><p>انتقل مباشرةً إلى أكثر المهام استخدامًا.</p></div></div><div class="quick-actions">'+quickItems.map(x=>'<button class="quick-action" type="button" data-go="'+x[0]+'"><span class="quick-action-icon">'+navIcon(x[0])+'</span><span class="quick-action-copy"><strong>'+esc(x[1])+'</strong><small>فتح القسم</small></span><span class="quick-action-arrow" aria-hidden="true">←</span></button>').join("")+'</div></section>';
-v.innerHTML=html;v.querySelectorAll("[data-go]").forEach(b=>{b.onclick=()=>{const next=b.dataset.go;if(S.user.role==="admin"&&next==="groups"&&safeStore.get("ihsan_admin_focus")!=="full")safeStore.set("ihsan_admin_focus","full");go(next)}});v.querySelectorAll("[data-open-ihsan]").forEach(b=>b.onclick=()=>openIhsanTeaser());v.querySelectorAll("[data-claim-challenge]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api("/gamification/claim",{method:"POST",body:JSON.stringify({challenge_id:b.dataset.claimChallenge})});toast("تم تسجيل إنجازك ومكافأتك اليومية");await page()}catch(e){toast(e.message,true);b.disabled=false}});wireTodayBoard(v)}
+v.innerHTML=html;v.querySelectorAll("[data-go]").forEach(b=>{b.onclick=()=>{const next=b.dataset.go;if(S.user.role==="admin"&&next==="groups"&&safeStore.get("ihsan_admin_focus")!=="full")safeStore.set("ihsan_admin_focus","full");go(next)}});v.querySelectorAll("[data-open-ihsan]").forEach(b=>b.onclick=()=>openIhsanCurriculum());v.querySelectorAll("[data-claim-challenge]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api("/gamification/claim",{method:"POST",body:JSON.stringify({challenge_id:b.dataset.claimChallenge})});toast("تم تسجيل إنجازك ومكافأتك اليومية");await page()}catch(e){toast(e.message,true);b.disabled=false}});wireTodayBoard(v)}
 async function groups(v){
 if(S.user.role==="teacher"){
  const ownGroups=S.groups.filter(g=>g.teacher_id===S.user.id);
