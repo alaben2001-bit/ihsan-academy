@@ -5079,3 +5079,61 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
     display: flex;
   }
 }
+
+
+/* 2026-12-10 hotfix: enforce student shortcuts and mobile safe-area layout.
+   The stylesheet URL is versioned in index.html to bypass stale mobile caches. */
+@media (max-width: 620px) {
+  .app-authenticated .content-area .student-hub {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    margin: 8px 0 14px !important;
+  }
+  .app-authenticated .content-area .student-hub > [data-student-target=".student-create-details"] {
+    display: none !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card {
+    min-width: 0 !important;
+    min-height: 96px !important;
+    padding: 12px !important;
+    justify-content: center !important;
+    gap: 5px !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card strong {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card small {
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card-icon {
+    width: 29px !important;
+    height: 29px !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card:last-child {
+    grid-column: 1 / -1 !important;
+    min-height: 70px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 12px !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card:last-child small {
+    max-width: 46% !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) {
+    padding-bottom: calc(210px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(210px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) > .card:has(.student-create-details) {
+    margin: 0 0 12px !important;
+    padding: 10px !important;
+  }
+  .app-authenticated .student-create-details > summary {
+    width: 100% !important;
+    min-height: 48px !important;
+  }
+}
