@@ -4974,7 +4974,7 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
 .visit-card-editor-divider{padding-top:10px;border-top:1px solid var(--line);font-size:12px;font-weight:800;color:var(--muted)}
 .visit-card-previews{display:grid;gap:16px;min-width:0}
 .visit-card-previews>div{display:grid;gap:8px}
-.visit-card-preview{position:relative;isolation:isolate;display:flex;overflow:hidden;aspect-ratio:9/5;width:100%;max-width:560px;min-height:180px;padding:clamp(15px,3vw,24px);border:1px solid #c7a45b;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.visit-card-preview{position:relative;isolation:isolate;display:flex;overflow:hidden;aspect-ratio:95/58;width:100%;max-width:560px;min-height:180px;padding:clamp(15px,3vw,24px);border:1px solid #c7a45b;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
 .visit-card-front{flex-direction:column;justify-content:space-between;color:#f8f5eb;background:linear-gradient(130deg,#052f25,#0a4d3e 62%,#06271f)}
 .visit-card-front:after{content:"";position:absolute;z-index:-1;inset:0;opacity:.7;background:repeating-linear-gradient(135deg,transparent 0 28px,rgba(221,190,125,.07) 28px 30px)}
 .visit-front-top{display:flex;align-items:center;gap:10px;font-size:clamp(11px,1.4vw,15px);font-weight:800}
