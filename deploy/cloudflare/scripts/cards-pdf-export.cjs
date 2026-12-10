@@ -208,11 +208,23 @@ async function main() {
     if (!printHtml) throw new Error(`تعذر بناء مستند الطباعة للعدد ${count}`);
 
     const printPage = await context.newPage();
+    // PDF rendering must not wait forever for third-party font/CDN requests.
+    // All academy styles and assets are served locally by the preview server.
+    await printPage.route("**/*", (route) => {
+      const requestUrl = new URL(route.request().url());
+      if (requestUrl.hostname === "127.0.0.1" || requestUrl.hostname === "localhost") {
+        return route.continue();
+      }
+      return route.abort();
+    });
     await printPage.setContent(
       printHtml.replace("<head>", `<head><base href="http://127.0.0.1:${port}/">`),
-      { waitUntil: "load" }
+      { waitUntil: "domcontentloaded", timeout: 30000 }
     );
-    await printPage.evaluate(() => (document.fonts ? document.fonts.ready : null));
+    await Promise.race([
+      printPage.evaluate(() => (document.fonts ? document.fonts.ready : null)),
+      new Promise((resolve) => setTimeout(resolve, 5000))
+    ]);
     await printPage.emulateMedia({ media: "print" });
 
     const pageCount = await printPage.locator(".cards-print-page").count();
