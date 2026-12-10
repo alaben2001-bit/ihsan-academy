@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
- * cards-pdf-export.cjs — يتحقق من تخطيط الطباعة الفعلي (10 بطاقات CR80 في صفحة A4
- * عمودية 2×4)، ويصدر لكل عدد بطاقات: ملف PDF حقيقيًا وصورة معاينة لكل صفحة.
+ * cards-pdf-export.cjs — يتحقق من تخطيط الطباعة الفعلي: 10 بطاقات في صفحة 20×30 سم
+ * عمودية 2×5، ويصدر لكل عدد بطاقات: ملف PDF حقيقيًا وصورة معاينة لكل صفحة.
  *
  * التشغيل:
  *   cd deploy/cloudflare
@@ -307,6 +307,8 @@ ${results
 }
 
 main().catch((error) => {
-  console.error("FAILED:", error.message);
-  process.exitCode = 1;
+  console.error("FAILED:", error && error.stack ? error.stack : error);
+  // لا تترك خادم المعاينة المحلي مفتوحًا عند فشل Playwright؛ وإلا يبقى
+  // GitHub Actions عالقًا رغم ظهور الخطأ. أنهِ العملية بعد طباعة السبب.
+  process.exit(1);
 });
