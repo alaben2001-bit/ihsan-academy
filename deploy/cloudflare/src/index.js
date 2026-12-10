@@ -5558,9 +5558,10 @@ export default {
         const student={id:row.id,name:row.name,group_id:groupId,group_name:group.name,school_name:schoolName};
         try{
           const ensured=await ensureStudentCard(env,{id:row.id,name:row.name,group_id:groupId},user.id);
-          // بطاقة الطباعة لا تعرض أرصدة النقاط؛ لا نحسبها هنا حتى لا نكرر
-          // استعلامات دفتر النقاط لكل طالب ونؤخر تحميل الفوج بأكمله.
-          return {student,card:cardPublic(ensured.card),links:cardLinks(ensured.card,url.origin),needs_repair:Boolean(ensured.needs_repair||ensured.duplicate),warning:ensured.needs_repair?"توجد سجلات بطاقة قديمة لهذا الطالب؛ عُرضت البطاقة الصحيحة دون حذف أو دمج أي سجل.":(ensured.duplicate?"توجد سجلات بطاقة مكررة؛ عُرضت البطاقة الصحيحة دون تعديل أي سجل.":null)};
+          let totals=null,totalsError=null;
+          try{totals=await pointsTotals(env,row.id);}
+          catch(error){totalsError="تعذر حساب رصيد النقاط مؤقتًا";console.error("Ihsan student card totals failed",{student_id:row.id,message:String(error?.message||error)});}
+          return {student,card:cardPublic(ensured.card),links:cardLinks(ensured.card,url.origin),totals,totals_error:totalsError,needs_repair:Boolean(ensured.needs_repair||ensured.duplicate),warning:ensured.needs_repair?"توجد سجلات بطاقة قديمة لهذا الطالب؛ عُرضت البطاقة الصحيحة دون حذف أو دمج أي سجل.":(ensured.duplicate?"توجد سجلات بطاقة مكررة؛ عُرضت البطاقة الصحيحة دون تعديل أي سجل.":null)};
         }catch(error){
           failed++;
           console.error("Ihsan student card bulk item failed",{student_id:row.id,message:String(error?.message||error)});
