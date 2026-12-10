@@ -112,3 +112,146 @@
 
   .ui-zoom-overlay { animation: none !important; }
 }
+
+
+/* عالم الإحسان: مشهد معماري ثلاثي الأبعاد خفيف، يعمل دون مكتبات خارجية. */
+@media screen {
+  .ihsan-world-hero {
+    --world-ink: var(--id-ink, #eaf2e9);
+    --world-muted: var(--id-muted, #a9b9ad);
+    --world-line: var(--id-line, rgba(184, 211, 190, .2));
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, .92fr) minmax(280px, 1.08fr);
+    align-items: center;
+    gap: clamp(12px, 3vw, 34px);
+    min-height: 250px;
+    margin: 0 0 18px;
+    padding: clamp(18px, 3vw, 30px);
+    overflow: hidden;
+    isolation: isolate;
+    perspective: 1100px;
+    border: 1px solid var(--world-line);
+    border-radius: 22px;
+    color: var(--world-ink);
+    background:
+      radial-gradient(ellipse at 72% 45%, rgba(190, 157, 83, .15), transparent 42%),
+      radial-gradient(ellipse at 15% 110%, rgba(30, 112, 78, .28), transparent 48%),
+      linear-gradient(125deg, rgba(8, 35, 26, .98), rgba(12, 48, 36, .92));
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .17), inset 0 1px rgba(255,255,255,.06);
+  }
+  .ihsan-world-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: .18;
+    pointer-events: none;
+    background-image: linear-gradient(rgba(220,239,222,.18) 1px, transparent 1px), linear-gradient(90deg, rgba(220,239,222,.18) 1px, transparent 1px);
+    background-size: 34px 34px;
+    mask-image: linear-gradient(115deg, transparent 8%, #000 70%);
+  }
+  .ihsan-world-copy { position: relative; z-index: 2; max-width: 470px; }
+  .ihsan-world-kicker { display: inline-flex; align-items: center; gap: 8px; color: #dfc27f; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+  .ihsan-world-kicker::before { content: ""; width: 22px; height: 1px; background: currentColor; }
+  .ihsan-world-copy h2 { margin: 12px 0 8px; color: #f5f0e4; font-size: clamp(21px, 2.8vw, 31px); line-height: 1.5; font-weight: 700; }
+  .ihsan-world-copy p { max-width: 420px; margin: 0; color: #bdcec2; font-size: 13px; line-height: 2; }
+  .ihsan-world-toggle {
+    min-height: 40px; margin-top: 17px; padding: 8px 14px;
+    border: 1px solid rgba(221,190,119,.55); border-radius: 11px;
+    color: #f2e4c2; background: rgba(7,28,21,.52);
+    font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    transition: background .2s ease, transform .2s ease, border-color .2s ease;
+  }
+  .ihsan-world-toggle:hover { background: rgba(190,157,83,.16); border-color: #dfc27f; }
+  .ihsan-world-toggle:focus-visible { outline: 3px solid #dfc27f; outline-offset: 3px; }
+  .ihsan-world-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 210px; perspective: 900px; }
+  .ihsan-world-scene {
+    position: relative; width: min(100%, 390px); height: 218px;
+    transform-style: preserve-3d;
+    transform: rotateX(calc(54deg + var(--world-tilt-x, 0deg))) rotateZ(calc(-28deg + var(--world-tilt-y, 0deg)));
+    transition: transform .55s cubic-bezier(.2,.7,.2,1);
+    animation: ihsanWorldFloat 8s ease-in-out infinite;
+  }
+  .ihsan-world-ground {
+    position: absolute; left: 12%; top: 13%; width: 76%; height: 76%;
+    border: 1px solid rgba(220,190,119,.7); border-radius: 13px;
+    background: linear-gradient(135deg, rgba(35,91,65,.88), rgba(7,31,23,.96));
+    box-shadow: 0 22px 0 #071b14, 0 23px 0 rgba(205,171,99,.62), 0 42px 50px rgba(0,0,0,.32), inset 0 0 36px rgba(210,183,117,.08);
+    transform: translateZ(0);
+  }
+  .ihsan-world-ground::before {
+    content: ""; position: absolute; inset: 12px; border: 1px solid rgba(220,190,119,.2); border-radius: 8px;
+    background: repeating-linear-gradient(0deg, transparent 0 21px, rgba(220,239,222,.08) 22px), repeating-linear-gradient(90deg, transparent 0 21px, rgba(220,239,222,.08) 22px);
+  }
+  .ihsan-world-hall {
+    position: absolute; left: 34%; top: 17%; width: 32%; height: 53%;
+    border: 1px solid rgba(226,199,136,.85); border-bottom: 0;
+    border-radius: 48% 48% 2px 2px;
+    background: linear-gradient(90deg, #173f30, #2d684b 48%, #123326);
+    box-shadow: 0 0 24px rgba(218,187,112,.16), inset 0 0 20px rgba(226,199,136,.12);
+    transform: translateZ(36px);
+  }
+  .ihsan-world-hall::before {
+    content: ""; position: absolute; left: -13%; top: -13%; width: 126%; height: 17%;
+    border: 1px solid rgba(226,199,136,.9); border-radius: 50%;
+    background: linear-gradient(90deg, #765e35, #d4b36c, #80683d);
+    transform: translateZ(12px);
+    box-shadow: 0 5px 12px rgba(0,0,0,.24);
+  }
+  .ihsan-world-hall::after {
+    content: ""; position: absolute; left: 34%; bottom: 0; width: 32%; height: 52%;
+    border: 1px solid #d7bd7d; border-bottom: 0; border-radius: 26px 26px 0 0;
+    background: linear-gradient(90deg, #674c28, #b18e4d, #49351e);
+    box-shadow: inset 0 0 0 4px rgba(255,231,177,.12);
+  }
+  .ihsan-world-column {
+    position: absolute; top: 32%; width: 9px; height: 60px; z-index: 2;
+    border: 1px solid rgba(248,222,161,.85); border-radius: 3px;
+    background: linear-gradient(90deg, #80643a, #ead08d, #80643a);
+    box-shadow: 0 0 13px rgba(223,194,127,.2);
+    transform: translateZ(40px);
+  }
+  .ihsan-world-column.one { left: 25%; }
+  .ihsan-world-column.two { right: 25%; }
+  .ihsan-world-step {
+    position: absolute; left: 38%; bottom: 6%; width: 24%; height: 22px; z-index: 3;
+    border: 1px solid rgba(238,211,151,.8);
+    background: linear-gradient(90deg, #6e5730, #c7a661, #6e5730);
+    box-shadow: 0 7px 0 #342c1d, 0 8px 0 #b09051;
+    transform: translateZ(24px);
+  }
+  .ihsan-world-orbit {
+    position: absolute; left: 22%; top: 8%; width: 56%; height: 78%;
+    border: 1px solid rgba(228,199,132,.48); border-radius: 50%;
+    transform: translateZ(68px) rotateX(72deg) rotateZ(24deg);
+    box-shadow: 0 0 22px rgba(228,199,132,.13);
+  }
+  .ihsan-world-orbit::after {
+    content: ""; position: absolute; width: 9px; height: 9px; top: 8%; right: 14%;
+    border-radius: 50%; background: #f0d28e; box-shadow: 0 0 16px #f0d28e;
+  }
+  .ihsan-world-hero.is-open .ihsan-world-scene { transform: rotateX(43deg) rotateZ(-10deg) translateY(-5px) scale(1.04); }
+  @keyframes ihsanWorldFloat { 0%,100% { translate: 0 0; } 50% { translate: 0 -7px; } }
+
+  html[data-appearance="light"] .ihsan-world-hero {
+    --world-ink: #17392c; --world-muted: #526e5e; --world-line: rgba(38,86,62,.2);
+    background: radial-gradient(ellipse at 72% 45%, rgba(190,157,83,.18), transparent 42%), linear-gradient(125deg,#edf4eb,#dcebe0);
+    box-shadow: 0 14px 36px rgba(25,65,43,.12), inset 0 1px #fff;
+  }
+  html[data-appearance="light"] .ihsan-world-copy h2 { color: #153b2b; }
+  html[data-appearance="light"] .ihsan-world-copy p { color: #526e5e; }
+  html[data-appearance="light"] .ihsan-world-toggle { color: #294b37; background: rgba(255,255,255,.65); }
+}
+@media (max-width: 680px) {
+  .ihsan-world-hero { grid-template-columns: 1fr; gap: 2px; padding: 18px; min-height: 0; }
+  .ihsan-world-copy h2 { font-size: 22px; }
+  .ihsan-world-copy p { font-size: 12px; }
+  .ihsan-world-toggle { margin-top: 12px; }
+  .ihsan-world-stage { min-height: 174px; margin-top: 4px; }
+  .ihsan-world-scene { width: min(100%, 330px); height: 172px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ihsan-world-scene { animation: none !important; transition: none !important; transform: rotateX(54deg) rotateZ(-28deg) !important; }
+  .ihsan-world-toggle { transition: none !important; }
+}
