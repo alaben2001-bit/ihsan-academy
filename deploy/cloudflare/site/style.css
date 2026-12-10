@@ -4964,3 +4964,35 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
   max-width:none!important;aspect-ratio:95/58!important
  }
 }
+
+
+/* Printable academy visit card — independent from student identity cards. */
+.visit-card-workspace{display:grid;grid-template-columns:minmax(270px,.9fr) minmax(0,1.1fr);gap:18px;align-items:start}
+.visit-card-editor{display:grid;gap:12px;padding:18px}
+.visit-card-editor .field{display:grid;gap:6px;color:var(--ink);font-size:13px;font-weight:700}
+.visit-card-editor .field input{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink);font:inherit}
+.visit-card-editor-divider{padding-top:10px;border-top:1px solid var(--line);font-size:12px;font-weight:800;color:var(--muted)}
+.visit-card-previews{display:grid;gap:16px;min-width:0}
+.visit-card-previews>div{display:grid;gap:8px}
+.visit-card-preview{position:relative;isolation:isolate;display:flex;overflow:hidden;aspect-ratio:9/5;width:100%;max-width:560px;min-height:180px;padding:clamp(15px,3vw,24px);border:1px solid #c7a45b;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.visit-card-front{flex-direction:column;justify-content:space-between;color:#f8f5eb;background:linear-gradient(130deg,#052f25,#0a4d3e 62%,#06271f)}
+.visit-card-front:after{content:"";position:absolute;z-index:-1;inset:0;opacity:.7;background:repeating-linear-gradient(135deg,transparent 0 28px,rgba(221,190,125,.07) 28px 30px)}
+.visit-front-top{display:flex;align-items:center;gap:10px;font-size:clamp(11px,1.4vw,15px);font-weight:800}
+.visit-front-top img{width:34px;height:34px;object-fit:contain}
+.visit-front-rule{height:1px;background:#d1b16d}
+.visit-front-tag{color:#e8cc8c;font-size:12px;font-weight:800}
+.visit-front-message{margin:0;max-width:90%;font-size:clamp(12px,1.6vw,17px);line-height:1.7}
+.visit-front-bottom{font-size:12px;color:#f2dba7;font-weight:800}
+.visit-card-back{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;color:#18382d;background:#f8f5eb}
+.visit-back-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.visit-back-eyebrow{color:#9b7938;font-size:11px;font-weight:800}
+.visit-back-copy strong{font-size:clamp(13px,1.6vw,17px)}
+.visit-back-copy p{margin:0;font-size:12px;line-height:1.6}
+.visit-back-details{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700}
+.visit-back-copy>small{font-size:10px;color:#6e715e}
+.visit-back-copy>b{font-size:11px;color:#0a4d3e}
+.visit-back-qr{display:flex;flex:0 0 25%;flex-direction:column;align-items:center;gap:5px}
+.visit-back-qr svg{width:min(100%,112px);height:auto;background:#fff;border-radius:4px}
+.visit-back-qr small{font-size:9px;text-align:center}
+@media(max-width:900px){.visit-card-workspace{grid-template-columns:1fr}.visit-card-previews{grid-template-columns:1fr 1fr;align-items:start}}
+@media(max-width:560px){.visit-card-previews{grid-template-columns:1fr}.visit-card-preview{min-height:170px}.visit-card-editor{padding:14px}}
