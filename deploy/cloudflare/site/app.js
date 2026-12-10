@@ -2430,7 +2430,7 @@ async function staffCardsPage(v){
  if(!S.cardsGroupId||!groups.some(g=>g.id===S.cardsGroupId))S.cardsGroupId=groups[0].id;
  const allValue="__all_managed_groups__",CARDS_PER_PAGE=10;
  v.innerHTML=head("بطاقات الطلاب","معاينة البطاقات والطباعة بالمقاس الحقيقي CR80.")+
-  '<div class="card cards-toolbar"><div class="student-actions"><button class="btn secondary" type="button" id="cards-all">جميع الأفواج</button><button class="btn secondary" type="button" id="cards-print">حفظ PDF / طباعة النطاق</button><span class="muted small" id="cards-count"></span></div><label class="field">نطاق البطاقات<select id="cards-group"><option value="'+allValue+'">جميع الطلاب ضمن صلاحيتي</option>'+groups.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===S.cardsGroupId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><p class="muted small">تُعرض بطاقات الطلاب الفعلية ضمن نطاق صلاحيتك فقط. مقاس الصفحة 20 × 30 سم، وفي كل صفحة 10 بطاقات (عمودان × خمسة صفوف). من نافذة الطباعة اختر «حفظ بصيغة PDF».</p></div>'+
+  '<div class="card cards-toolbar"><div class="student-actions"><button class="btn secondary" type="button" id="cards-all">جميع الأفواج</button><button class="btn secondary" type="button" id="cards-print">حفظ PDF / طباعة النطاق</button><span class="muted small" id="cards-count"></span></div><label class="field">نطاق البطاقات<select id="cards-group"><option value="'+allValue+'">كل الأفواج ضمن صلاحيتي</option>'+groups.map(g=>'<option value="'+esc(g.id)+'"'+(g.id===S.cardsGroupId?" selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label><p class="muted small">تُعرض بطاقات الطلاب الفعلية ضمن نطاق صلاحيتك فقط. اختر فوجًا محددًا أو «كل الأفواج». مقاس الصفحة 20 × 30 سم، وفي كل صفحة 10 بطاقات (عمودان × خمسة صفوف). امسح QR الأول بكاميرا الهاتف لفتح منصة الإحسان ومتابعة الإجراء بعد تسجيل الدخول. من نافذة الطباعة اختر «حفظ بصيغة PDF».</p></div>'+
   '<div id="cards-sheet" class="cards-sheet"><div class="loading">جار تجهيز معاينة البطاقات…</div></div>';
  const loadCards=async()=>{
   const host=$("#cards-sheet");if(!host)return;host.innerHTML='<div class="loading">جار تجهيز معاينة البطاقات…</div>';
@@ -2465,7 +2465,7 @@ async function staffCardsPage(v){
     const items=datasets.slice(offset,offset+CARDS_PER_PAGE).map(row=>{
      const id=esc(row.student?.id||""),name=esc(row.student?.name||"الطالب");
      if(row.error)return '<section class="student-card-print-item is-card-error" data-card-item="'+id+'"><div class="notice error"><strong>'+name+'</strong><br>'+esc(row.error)+'</div></section>';
-     return '<section class="student-card-print-item" data-card-item="'+id+'">'+staffStudentPassMarkup(row)+'<div class="student-card-print-actions"><button class="btn secondary" type="button" data-card-print-one="'+id+'">طباعة هذه البطاقة</button><button class="btn secondary" type="button" data-card-qr-tools="'+id+'">رموز الشيخ</button><button class="btn secondary" type="button" data-card-reissue="'+id+'">إعادة إصدار الرموز</button><button class="btn danger" type="button" data-card-revoke="'+id+'">إلغاء الرموز</button>'+(row.warning?'<p class="muted small">'+esc(row.warning)+'</p>':'')+'<div class="staff-card-qr-tools hidden" data-card-qr-panel="'+id+'"><div><strong>QR الملف الشخصي</strong>'+qrSvg(row.links?.profile||"",112)+'</div><div><strong>QR إضافة النقاط</strong>'+qrSvg(row.links?.add_points||"",112)+'</div><small>المسح يتطلب دخول الشيخ وصلاحيته على الفوج.</small></div></div></section>';
+     return '<section class="student-card-print-item" data-card-item="'+id+'">'+staffStudentPassMarkup(row)+'<div class="student-card-print-actions"><button class="btn secondary" type="button" data-card-print-one="'+id+'">طباعة هذه البطاقة</button<button class="btn secondary" type="button" data-card-reissue="'+id+'">إعادة إصدار الرموز</button><button class="btn danger" type="button" data-card-revoke="'+id+'">إلغاء الرموز</button>'+(row.warning?'<p class="muted small">'+esc(row.warning)+'</p>':'')+'</div></section>';
     });
 
     pages.push('<section class="cards-print-page"><div class="cards-sheet-grid">'+items.join("")+'</div><span class="cards-print-page-number">صفحة '+(Math.floor(offset/CARDS_PER_PAGE)+1)+' من '+pageCount+'</span></section>');
@@ -2478,10 +2478,6 @@ async function staffCardsPage(v){
     btn.disabled=true;
     try{await api("/student-cards/"+encodeURIComponent(btn.dataset.cardReissue)+"/reissue",{method:"POST",body:JSON.stringify({})});toast("أُصدرت رموز جديدة، والرموز السابقة لم تعد صالحة");await loadCards()}
     catch(error){btn.disabled=false;toast(error.message,true)}
-   });
-   host.querySelectorAll("[data-card-qr-tools]").forEach(btn=>btn.onclick=()=>{
-    const panel=[...host.querySelectorAll("[data-card-qr-panel]")].find(item=>item.dataset.cardQrPanel===btn.dataset.cardQrTools);
-    panel?.classList.toggle("hidden");
    });
    host.querySelectorAll("[data-card-revoke]").forEach(btn=>btn.onclick=async()=>{
     const reason=String(window.prompt("سبب إلغاء رموز البطاقة (3 أحرف على الأقل):")||"").trim();
