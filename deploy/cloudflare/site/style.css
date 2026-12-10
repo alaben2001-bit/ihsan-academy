@@ -4990,3 +4990,6 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
  html body[data-print="cards"] #cards-print-root .student-card-print-item{width:95mm!important;height:58mm!important;min-height:58mm!important;max-height:58mm!important}
  html body[data-print="cards"] #cards-print-root .student-card-print-item .student-pass{width:95mm!important;height:58mm!important;min-height:58mm!important;max-height:58mm!important;aspect-ratio:95/58!important}
 }
+
+/* Keep the last student-card controls clear of the fixed mobile navigation. */
+@media(max-width:760px){.app-authenticated .content-area{padding-bottom:calc(116px + env(safe-area-inset-bottom))!important}}
