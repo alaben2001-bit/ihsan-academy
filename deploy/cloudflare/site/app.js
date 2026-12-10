@@ -1285,7 +1285,7 @@ function visitCardPage(v){
   field("visit-phone","رقم الهاتف",data.phone,"أدخل الرقم المعتمد عند توفره")+
   field("visit-location","الموقع أو عنوان المدرسة",data.location,"العنوان المختصر")+
   '<div class="student-actions"><button class="btn" id="visit-card-save" type="button">حفظ التصميم على هذا الجهاز</button><button class="btn secondary" id="visit-card-print" type="button">طباعة البطاقة</button><button class="btn secondary" id="visit-card-reset" type="button">استعادة النص الأصلي</button></div>'+
-  '<p class="muted small">مقاس البطاقة 9 × 5 سم. الطباعة تنشئ ورقتين A4: عشر نسخ للوجه الأمامي وعشر نسخ للوجه الخلفي، مع رمز QR لبوابة التيسير.</p></div>'+
+  '<p class="muted small">مقاس البطاقة 9 × 5 سم. الطباعة تنشئ ورقتين A4: عشر نسخ لكل وجه. للطباعة على الوجهين اختر القلب على الحافة الطويلة والحجم الفعلي 100%؛ ويقود QR إلى بوابة التيسير.</p></div>'+
   '<div class="visit-card-previews"><div><span class="eyebrow">الوجه الأمامي</span>'+preview("front")+'</div><div><span class="eyebrow">الوجه الخلفي</span>'+preview("back")+'</div></div></section>';
  const read=()=>({
   message:$("#visit-message")?.value.trim()||"",
