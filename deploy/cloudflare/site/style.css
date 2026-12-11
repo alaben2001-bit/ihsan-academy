@@ -4364,27 +4364,15 @@ body:has(.auth-layout) .brand .brand-structure{font-size:10px!important;color:#b
 @media(max-width:640px){.academy-back-to-top{inset-inline-end:14px;bottom:calc(14px + env(safe-area-inset-bottom));width:42px;height:42px}.ihsan-visual-inline{width:calc(100% - 24px);margin:18px auto}.ihsan-visual-inline img{max-height:100px}}
 
 
-/* PVC card refinement: official emblem, school footer and complete 2x5 A4 sheets. */
+/* PVC identity refinement — separate from physical print dimensions. */
 .pass-brand{gap:8px}
-.pass-brand-logo{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:contain;border-radius:9px;border:1px solid rgba(232,196,119,.55);background:#174b3b;padding:2px}
+.pass-brand-logo{display:block;width:7mm;height:7mm;flex:0 0 7mm;object-fit:contain;border-radius:1.5mm;border:1px solid rgba(232,196,119,.55);background:#174b3b;padding:.4mm}
 .pass-brand-mark{display:none!important}
-.pass-school-name{max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:#f1dcae}
+.pass-school-name{max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;color:#f1dcae;font-size:5.5pt;line-height:1.15}
 .student-pass{background:radial-gradient(520px 260px at 8% 0%,rgba(54,139,101,.35),transparent 62%),radial-gradient(420px 240px at 100% 100%,rgba(212,173,99,.2),transparent 66%),linear-gradient(135deg,#0b4a37,#092d24 58%,#061a15)}
 @media print{
-  @page cards-a4{size:A4 portrait;margin:0}
-  body[data-print="cards"] .cards-print-page{page:cards-a4!important;box-sizing:border-box!important;width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;padding:10mm!important;overflow:hidden!important}
-  body[data-print="cards"] .cards-sheet-grid{box-sizing:border-box!important;width:190mm!important;height:273mm!important;min-height:273mm!important;max-height:273mm!important;grid-template-columns:repeat(2,85.6mm)!important;grid-template-rows:repeat(5,54mm)!important;grid-auto-rows:54mm!important;gap:.7mm 6mm!important;justify-content:center!important;align-content:start!important;overflow:visible!important}
-  body[data-print="cards"] .pass-brand-logo{width:7mm!important;height:7mm!important;flex:0 0 7mm!important;padding:.4mm!important;border-radius:1.5mm!important}
-  body[data-print="cards"] .pass-brand{font-size:7pt!important}
-  body[data-print="cards"] .pass-school-name{max-width:58%!important;font-size:5.5pt!important;line-height:1.15!important}
-  body[data-print="cards"] .pass-brand-mark{display:none!important}
-}
-
-/* V81 — keep all ten cards when a browser ignores the named A4 page rule. */
-@page{size:A4 portrait;margin:0}
-@media print{
-  body[data-print="cards"] .cards-print-page{overflow:visible!important}
-  body[data-print="cards"] .cards-sheet-grid{overflow:visible!important}
+ body[data-print="cards"] .cards-print-page{overflow:visible!important}
+ body[data-print="cards"] .cards-sheet-grid{overflow:visible!important}
 }
 
 /* ==========================================================
@@ -4604,9 +4592,7 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
  .global-search-results{position:fixed;top:64px;inset-inline:10px auto;width:auto;max-height:60vh}
 }
 
-/* Card PDF: remove the browser's default body margin and keep 1mm of
-   slack under each 297mm A4 sheet so it can never spill onto a second page.
-   The sheet keeps its own 10mm internal safe margin. */
+/* Card PDF: exact 200 × 300 mm sheet with ten 95 × 58 mm cards. */
 @media print{
  html,body[data-print="cards"],body[data-print="card"],body[data-print="card-one"]{margin:0!important;padding:0!important}
  body[data-print="cards"] .topbar,
@@ -4622,8 +4608,8 @@ html[data-identity] .toast{backdrop-filter:blur(10px)}
  body[data-print="cards"] #view,
  body[data-print="cards"] .cards-sheet,
  body[data-print="cards"] #cards-sheet{margin:0!important;padding:0!important;border:0!important}
- body[data-print="cards"] .cards-print-page{height:296mm!important;min-height:296mm!important;max-height:296mm!important}
- body[data-print="cards"] .cards-sheet-grid{height:273mm!important;min-height:273mm!important;max-height:273mm!important}
+ body[data-print="cards"] .cards-print-page{width:200mm!important;height:300mm!important;min-height:300mm!important;max-height:300mm!important}
+ body[data-print="cards"] .cards-sheet-grid{width:190mm!important;height:290mm!important;min-height:290mm!important;max-height:290mm!important;grid-template-columns:repeat(2,95mm)!important;grid-template-rows:repeat(5,58mm)!important}
 }
 
 /* ==========================================================
@@ -5487,3 +5473,269 @@ html.ihsan-reduced-motion button[aria-busy="true"]:before{animation:none!importa
 .mobile-primary-item{text-decoration:none}
 .manual-followup-switch{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:560px){.manual-followup-switch{grid-template-columns:1fr}}
+
+/* Printable academy visit card — independent from student identity cards. */
+.visit-card-workspace{display:grid;grid-template-columns:minmax(270px,.9fr) minmax(0,1.1fr);gap:18px;align-items:start}
+.visit-card-editor{display:grid;gap:12px;padding:18px}
+.visit-card-editor .field{display:grid;gap:6px;color:var(--ink);font-size:13px;font-weight:700}
+.visit-card-editor .field input{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink);font:inherit}
+.visit-card-editor-divider{padding-top:10px;border-top:1px solid var(--line);font-size:12px;font-weight:800;color:var(--muted)}
+.visit-card-previews{display:grid;gap:16px;min-width:0}
+.visit-card-previews>div{display:grid;gap:8px}
+.visit-card-preview{position:relative;isolation:isolate;display:flex;overflow:hidden;aspect-ratio:95/58;width:100%;max-width:560px;min-height:180px;padding:clamp(15px,3vw,24px);border:1px solid #c7a45b;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.visit-card-front{flex-direction:column;justify-content:space-between;color:#f8f5eb;background:linear-gradient(130deg,#052f25,#0a4d3e 62%,#06271f)}
+.visit-card-front:after{content:"";position:absolute;z-index:-1;inset:0;opacity:.7;background:repeating-linear-gradient(135deg,transparent 0 28px,rgba(221,190,125,.07) 28px 30px)}
+.visit-front-top{display:flex;align-items:center;gap:10px;font-size:clamp(11px,1.4vw,15px);font-weight:800}
+.visit-front-top img{width:34px;height:34px;object-fit:contain}
+.visit-front-rule{height:1px;background:#d1b16d}
+.visit-front-tag{color:#e8cc8c;font-size:12px;font-weight:800}
+.visit-front-message{margin:0;max-width:90%;font-size:clamp(12px,1.6vw,17px);line-height:1.7}
+.visit-front-bottom{font-size:12px;color:#f2dba7;font-weight:800}
+.visit-card-back{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;color:#18382d;background:#f8f5eb}
+.visit-back-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.visit-back-eyebrow{color:#9b7938;font-size:11px;font-weight:800}
+.visit-back-copy strong{font-size:clamp(13px,1.6vw,17px)}
+.visit-back-copy p{margin:0;font-size:12px;line-height:1.6}
+.visit-back-details{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700}
+.visit-back-copy>small{font-size:10px;color:#6e715e}
+.visit-back-copy>b{font-size:11px;color:#0a4d3e}
+.visit-back-qr{display:flex;flex:0 0 25%;flex-direction:column;align-items:center;gap:5px}
+.visit-back-qr svg{width:min(100%,112px);height:auto;background:#fff;border-radius:4px}
+.visit-back-qr small{font-size:9px;text-align:center}
+@media(max-width:900px){.visit-card-workspace{grid-template-columns:1fr}.visit-card-previews{grid-template-columns:1fr 1fr;align-items:start}}
+@media(max-width:560px){.visit-card-previews{grid-template-columns:1fr}.visit-card-preview{min-height:170px}.visit-card-editor{padding:14px}}
+
+/* Final print authority: student bulk cards are never A4. */
+@media print{
+ html body[data-print="cards"] #cards-print-root .cards-print-page{page:auto!important;box-sizing:border-box!important;width:200mm!important;height:300mm!important;min-height:300mm!important;max-height:300mm!important;margin:0!important;padding:5mm!important;break-after:page!important;page-break-after:always!important}
+ html body[data-print="cards"] #cards-print-root .cards-sheet-grid{display:grid!important;box-sizing:border-box!important;width:190mm!important;height:290mm!important;grid-template-columns:repeat(2,95mm)!important;grid-template-rows:repeat(5,58mm)!important;grid-auto-rows:58mm!important;gap:0!important}
+ html body[data-print="cards"] #cards-print-root .student-card-print-item{width:95mm!important;height:58mm!important;min-height:58mm!important;max-height:58mm!important}
+ html body[data-print="cards"] #cards-print-root .student-card-print-item .student-pass{width:95mm!important;height:58mm!important;min-height:58mm!important;max-height:58mm!important;aspect-ratio:95/58!important}
+}
+
+/* Keep the last student-card controls clear of the fixed mobile navigation. */
+@media(max-width:760px){.app-authenticated .content-area{padding-bottom:calc(116px + env(safe-area-inset-bottom))!important}}
+
+
+/* 2026-12-10 — compact, balanced student hub on mobile.
+   Keep the primary create-account control below the shortcuts; do not duplicate it. */
+@media (max-width: 620px) {
+  .app-authenticated #view:has(.student-hub) > .section-head {
+    margin-bottom: 8px !important;
+  }
+  .app-authenticated .student-hub {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    margin: 8px 0 14px !important;
+  }
+  .app-authenticated .student-hub [data-student-target=".student-create-details"] {
+    display: none !important;
+  }
+  .app-authenticated .student-hub .hub-card {
+    min-width: 0 !important;
+    min-height: 88px !important;
+    justify-content: center !important;
+    padding: 12px !important;
+    gap: 5px !important;
+    border-radius: 15px !important;
+  }
+  .app-authenticated .student-hub .hub-card strong {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .student-hub .hub-card small {
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .student-hub .hub-card-icon {
+    width: 29px !important;
+    height: 29px !important;
+    font-size: 18px !important;
+  }
+  .app-authenticated #view:has(.student-hub) > .card:has(.student-create-details) {
+    margin-top: 0 !important;
+    margin-bottom: 12px !important;
+    padding: 10px !important;
+  }
+  .app-authenticated .student-create-details > summary {
+    width: 100% !important;
+    min-height: 48px !important;
+    border-radius: 13px !important;
+  }
+  .app-authenticated .roster-account-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+  .app-authenticated .roster-account-stats .stat {
+    min-width: 0 !important;
+    padding: 9px 6px !important;
+    text-align: center !important;
+  }
+  .app-authenticated .roster-account-stats .stat small {
+    display: block !important;
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .roster-account-stats .stat strong {
+    font-size: clamp(18px, 5vw, 22px) !important;
+    line-height: 1.3 !important;
+  }
+  .app-authenticated .roster-filters {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+    margin-top: 12px !important;
+  }
+  .app-authenticated .roster-filters .field,
+  .app-authenticated .roster-filters input,
+  .app-authenticated .roster-filters select {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) {
+    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (min-width: 621px) {
+  .app-authenticated .student-hub [data-student-target=".student-create-details"] {
+    display: flex;
+  }
+}
+
+
+/* 2026-12-10 hotfix: enforce student shortcuts and mobile safe-area layout.
+   The stylesheet URL is versioned in index.html to bypass stale mobile caches. */
+@media (max-width: 620px) {
+  .app-authenticated .content-area .student-hub {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    margin: 8px 0 14px !important;
+  }
+  .app-authenticated .content-area .student-hub > [data-student-target=".student-create-details"] {
+    display: none !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card {
+    min-width: 0 !important;
+    min-height: 96px !important;
+    padding: 12px !important;
+    justify-content: center !important;
+    gap: 5px !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card strong {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card small {
+    font-size: 10px !important;
+    line-height: 1.45 !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card-icon {
+    width: 29px !important;
+    height: 29px !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card:last-child {
+    grid-column: 1 / -1 !important;
+    min-height: 70px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 12px !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card:last-child small {
+    max-width: 46% !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) {
+    padding-bottom: calc(210px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(210px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) > .card:has(.student-create-details) {
+    margin: 0 0 12px !important;
+    padding: 10px !important;
+  }
+  .app-authenticated .student-create-details > summary {
+    width: 100% !important;
+    min-height: 48px !important;
+  }
+}
+
+
+/* 2026-12-11 — student hub balance: two equal shortcuts, no orphaned full row. */
+@media (max-width: 620px) {
+  .app-authenticated .content-area .student-hub {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    margin: 8px 0 14px !important;
+  }
+  .app-authenticated .content-area .student-hub > [data-student-target=".student-create-details"] {
+    display: none !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card {
+    grid-column: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 122px !important;
+    padding: 13px !important;
+    text-align: right !important;
+    border-radius: 16px !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card strong {
+    display: block !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card small {
+    display: block !important;
+    max-width: none !important;
+    font-size: 10.5px !important;
+    line-height: 1.65 !important;
+    white-space: normal !important;
+  }
+  .app-authenticated .content-area .student-hub > .hub-card .hub-card-icon {
+    flex: 0 0 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+  }
+  .app-authenticated .roster-account-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .app-authenticated .roster-account-stats > .stat {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    min-height: 112px !important;
+    padding: 11px 8px !important;
+    text-align: center !important;
+  }
+  .app-authenticated .roster-account-stats > .stat small {
+    min-height: 2.8em !important;
+    width: 100% !important;
+    font-size: 11px !important;
+    line-height: 1.55 !important;
+    text-wrap: balance !important;
+  }
+  .app-authenticated .roster-account-stats > .stat strong {
+    margin-top: 7px !important;
+    font-size: clamp(20px, 5.5vw, 25px) !important;
+    line-height: 1.2 !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important;
+    scroll-padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .app-authenticated .content-area:has(.student-hub) .roster-filters {
+    scroll-margin-bottom: 150px !important;
+  }
+}

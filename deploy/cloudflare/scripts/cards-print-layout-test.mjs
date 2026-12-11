@@ -23,16 +23,16 @@ check("student card has no balance, store balance, or level badge", !/passBalanc
 check("student card print no longer appends a separate QR sheet", !/cardQrSheet\(links/.test(studentPage));
 check("golden decorative chip remains in student card", /class="pass-chip"/.test(studentPage));
 check("staff cards use the same preserved student-pass design", /class="student-pass student-pass-print"/.test(staffPage));
-check("legacy staff-only QR tools remain separate and server-authorized", /data-card-qr-tools/.test(staffPage) && /QR الملف الشخصي/.test(staffPage) && /QR إضافة النقاط/.test(staffPage) && server.includes("canAccessStudentCard(env,scanner,student)") && server.includes('resolvedKind==="add_points"'));
+check("secondary Sheikh QR tools are absent while server-side scan authorization remains", !/data-card-qr-tools|data-card-qr-panel|QR الملف الشخصي|QR إضافة النقاط/.test(staffPage) && server.includes("canAccessStudentCard(env,scanner,student)") && server.includes('resolvedKind==="add_points"'));
 check("bulk-printed student card uses only the add-points QR", /const qr=qrSvg\(row\.links\?\.add_points\|\|""\,180\)/.test(staffPage) && /رمز إضافة النقاط/.test(staffPage));
 check("printed card contains no balance and no level-one label", !/pass-grid|الرصيد الحالي|رصيد المتجر|نقاط الإنجاز|بطاقة مستوى 1/.test(staffPage));
-check("printed card uses only add-points QR while optional staff tools stay outside print", /const qr=qrSvg\(row\.links\?\.add_points/.test(staffPage) && /QR الملف الشخصي/.test(staffPage));
+check("printed card and staff preview expose only the approved add-points QR", /const qr=qrSvg\(row\.links\?\.add_points/.test(staffPage) && !/QR الملف الشخصي|QR إضافة النقاط|data-card-qr-tools/.test(staffPage));
 check("individual print action exists", /data-card-print-one/.test(staffPage));
 check("all permitted groups option exists", /__all_managed_groups__/.test(staffPage));
 check("group and all-scope printing use the existing authorized bulk endpoint", /api\("\/student-cards\/bulk"/.test(staffPage));
 check("all-scope printing follows every paginated batch", /while\(true\)[^]*?data\.has_more[^]*?data\.next_offset/.test(staffPage));
 check("existing bulk endpoint paginates with bounded limits and offset", /LIMIT \? OFFSET \?/.test(server) && /Math\.min\(200/.test(server));
-check("bulk card API still supplies authoritative totals without printing balances on the card", /pointsTotals\(env,row\.id\)/.test(server) && /cards\.push\(\{student,card:cardPublic/.test(server) && !/pass-grid|الرصيد الحالي|رصيد المتجر|نقاط الإنجاز/.test(staffPage));
+check("bulk card API still supplies authoritative totals without printing balances on the card", /pointsTotals\(env,row\.id\)/.test(server) && /return \{student,card:cardPublic/.test(server) && !/pass-grid|الرصيد الحالي|رصيد المتجر|نقاط الإنجاز/.test(staffPage));
 check("bulk print is split into explicit sheets of ten cards with page numbering", /CARDS_PER_PAGE=10/.test(staffPage) && /cards-print-page-number/.test(staffPage));
 check("each 20 × 30 cm sheet actually renders ten cards", /datasets\.slice\(offset,offset\+CARDS_PER_PAGE\)/.test(staffPage));
 check("page count is derived from the same ten-card batch size", /Math\.ceil\(datasets\.length\/CARDS_PER_PAGE\)/.test(staffPage));
@@ -68,7 +68,7 @@ check("bulk layout uses a 20 × 30 cm sheet with 5 mm safe margins", app.include
 check("bulk grid reserves five complete rows of 95 × 58 mm cards", app.includes("grid-template-rows:repeat(5,58mm)!important") && app.includes("width:190mm!important;height:290mm!important"));
 
 check("duplicate card records are resolved deterministically without deletion", server.includes("const chosen = entries.find(item => item.canonical) || entries[0]") && server.includes("duplicate: entries.length > 1"));
-check("one failing card cannot abort the rest of the bulk response", server.includes("Ihsan student card bulk item failed") && /cards\.push\(\{student,card:null/.test(server) && /failed\+\+/.test(server));
+check("one failing card cannot abort the rest of the bulk response", server.includes("Ihsan student card bulk item failed") && /return \{student,card:null/.test(server) && /failed\+\+/.test(server));
 check("client isolates group failures and de-duplicates cards across groups", /loadErrors\.push\(group\.name/.test(staffPage) && /seen\.has\(id\)/.test(staffPage));
 check("client never drops a card because a later group failed", /if\(!datasets\.length&&loadErrors\.length\)throw/.test(staffPage));
 

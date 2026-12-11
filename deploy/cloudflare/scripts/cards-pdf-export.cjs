@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
- * cards-pdf-export.cjs — يتحقق من تخطيط الطباعة الفعلي (10 بطاقات CR80 في صفحة A4
- * عمودية 2×4)، ويصدر لكل عدد بطاقات: ملف PDF حقيقيًا وصورة معاينة لكل صفحة.
+ * cards-pdf-export.cjs — يتحقق من تخطيط الطباعة الفعلي: 10 بطاقات في صفحة 20×30 سم
+ * عمودية 2×5، ويصدر لكل عدد بطاقات: ملف PDF حقيقيًا وصورة معاينة لكل صفحة.
  *
  * التشغيل:
  *   cd deploy/cloudflare
@@ -112,7 +112,9 @@ async function main() {
     throw new Error("لم يُعثر على playwright. اضبط NODE_PATH لمجلد node_modules الذي يضم playwright. التفاصيل: " + error.message);
   }
 
+  console.log("[cards-pdf] Starting local preview server");
   const { server, port } = await serveStatic(publicDir);
+  console.log("[cards-pdf] Launching Chromium");
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROME_PATH || undefined,
@@ -176,13 +178,16 @@ async function main() {
     return json(request.method() === "GET" ? [] : { ok: true });
   });
 
-  await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: "domcontentloaded" });
+  console.log("[cards-pdf] Opening academy preview");
+  await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: "domcontentloaded", timeout: 30000 });
+  console.log("[cards-pdf] Waiting for cards controls");
   await page.waitForSelector("#cards-group", { timeout: 20000 });
 
   await fsp.mkdir(outDir, { recursive: true });
   const results = [];
 
   for (const count of counts) {
+    console.log(`[cards-pdf] Rendering boundary sample: ${count} cards`);
     currentCount = count;
     await page.evaluate(() => {
       const select = document.querySelector("#cards-group");
@@ -203,11 +208,23 @@ async function main() {
     if (!printHtml) throw new Error(`تعذر بناء مستند الطباعة للعدد ${count}`);
 
     const printPage = await context.newPage();
+    // PDF rendering must not wait forever for third-party font/CDN requests.
+    // All academy styles and assets are served locally by the preview server.
+    await printPage.route("**/*", (route) => {
+      const requestUrl = new URL(route.request().url());
+      if (requestUrl.hostname === "127.0.0.1" || requestUrl.hostname === "localhost") {
+        return route.continue();
+      }
+      return route.abort();
+    });
     await printPage.setContent(
       printHtml.replace("<head>", `<head><base href="http://127.0.0.1:${port}/">`),
-      { waitUntil: "load" }
+      { waitUntil: "domcontentloaded", timeout: 30000 }
     );
-    await printPage.evaluate(() => (document.fonts ? document.fonts.ready : null));
+    await Promise.race([
+      printPage.evaluate(() => (document.fonts ? document.fonts.ready : null)),
+      new Promise((resolve) => setTimeout(resolve, 5000))
+    ]);
     await printPage.emulateMedia({ media: "print" });
 
     const pageCount = await printPage.locator(".cards-print-page").count();
@@ -307,6 +324,8 @@ ${results
 }
 
 main().catch((error) => {
-  console.error("FAILED:", error.message);
-  process.exitCode = 1;
+  console.error("FAILED:", error && error.stack ? error.stack : error);
+  // لا تترك خادم المعاينة المحلي مفتوحًا عند فشل Playwright؛ وإلا يبقى
+  // GitHub Actions عالقًا رغم ظهور الخطأ. أنهِ العملية بعد طباعة السبب.
+  process.exit(1);
 });

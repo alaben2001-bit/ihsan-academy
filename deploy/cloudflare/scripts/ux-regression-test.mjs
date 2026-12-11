@@ -29,10 +29,10 @@ assert.match(identityBoot,/var id = "emerald-night"/,"identity boot must default
 assert.match(identityBoot,/stored === "ruby-night" && !intentionallySaved/,"old automatic ruby defaults must migrate without overriding an explicit choice");
 assert.match(identityApp,/ihsan_identity_choice_saved/,"manual identity selections must be remembered as intentional");
 assert.match(identityApp,/var order = \["emerald-night", "emerald-day", "ruby-night", "ruby-day"\]/,"emerald identities must be presented first");
-assert.match(index,/identity-boot\.js\?v=20261210-02/,"updated identity boot script must bypass stale browser cache");
-assert.match(index,/identity-app\.js\?v=20261210-02/,"updated identity app script must bypass stale browser cache");
-assert.match(index,/app\.js\?v=20261210-02/,"updated card print script must bypass stale browser cache");
-assert.match(index,/academy-editorial\.css\?v=20261210-02/,"updated academy editorial CSS must bypass stale browser cache");
+assert.match(index,/identity-boot\.js\?v=20261211-06/,"updated identity boot script must bypass stale browser cache");
+assert.match(index,/identity-app\.js\?v=20261211-06/,"updated identity app script must bypass stale browser cache");
+assert.match(index,/app\.js\?v=20261211-06/,"updated card print script must bypass stale browser cache");
+assert.match(index,/academy-editorial\.css\?v=20261211-06/,"updated academy editorial CSS must bypass stale browser cache");
 assert.match(app,/ط1 · فردية[\s\S]*ط2 · جماعية/,"manual follow-up must expose clearly numbered individual and group modes");
 assert.match(app,/async function effortIndividualPage/,"individual student follow-up workflow must exist");
 assert.match(app,/async function effortGroupPage/,"group daily follow-up workflow must exist");
@@ -91,3 +91,14 @@ assert.match(app,/api\("\/store\/redemptions\?status=pending"\)/,"store approval
 assert.match(app,/assignedGroups\(\)\.slice\(\)\.sort\(\(a,b\)=>compareStudentNames\(a\.name,b\.name\)\);\n const savedGroup=safeStore\.getSession\("ihsan_today_group"\)/,"the today group selector must be limited to the role's assigned groups");
 assert.equal((app.match(/طلبات انضمام معلقة/g)||[]).length,1,"pending join requests must be summarized once, without repetition");
 console.log("Today board checks passed.");
+
+
+// 3D world regression guards.
+const motionCss=readFileSync(new URL("../site/academy-motion.css",import.meta.url),"utf8");
+const motionJs=readFileSync(new URL("../site/academy-motion.js",import.meta.url),"utf8");
+assert.match(motionJs,/function mountAcademyWorld\(\)/,"the 3D academy world must be mounted by the motion layer");
+assert.match(motionJs,/daily-nourishment-grid/,"the 3D world must be restricted to the daily dashboard");
+assert.match(motionJs,/prefers-reduced-motion/,"the motion layer must respect reduced-motion preferences");
+assert.match(motionCss,/\.ihsan-world-hero/,"the academy world must have a dedicated visual layer");
+assert.match(motionCss,/transform-style:\s*preserve-3d/,"the academy scene must use CSS 3D transforms");
+assert.match(motionCss,/@media \(max-width: 680px\)/,"the academy world must have a mobile layout");
