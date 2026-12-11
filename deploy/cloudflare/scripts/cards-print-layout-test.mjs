@@ -62,7 +62,7 @@ check("bulk print prevents page splitting inside a sheet or card", css.includes(
 check("staff card uses academy emblem instead of a letter mark", staffPage.includes('class="pass-brand-logo" src="/icon.svg"') && !staffPage.includes("pass-brand-mark"));
 check("staff card keeps neutral بطاقة طالب title", staffPage.includes("بطاقة طالب") && !staffPage.includes("بطاقة مستوى 1"));
 check("staff card removes هوية الطالب label", !staffPage.includes("هوية الطالب"));
-check("staff card footer prints school name", staffPage.includes("student.school_name||student.group_name"));
+check("staff card footer prints the group without a school dependency", !staffPage.includes("pass-school-name") && staffPage.includes("student.group_name"));
 check("bulk API returns official school name", server.includes('const school=group.school_id?await env.DB.prepare("SELECT name FROM quran_schools WHERE id=?")') && server.includes("school_name:schoolName"));
 check("bulk layout uses a 20 × 30 cm sheet with 5 mm safe margins", app.includes("padding:5mm!important") && app.includes("width:200mm!important;height:300mm!important"));
 check("bulk grid reserves five complete rows of 95 × 58 mm cards", app.includes("grid-template-rows:repeat(5,58mm)!important") && app.includes("width:190mm!important;height:290mm!important"));

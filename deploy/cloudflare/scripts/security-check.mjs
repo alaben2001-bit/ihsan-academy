@@ -112,13 +112,13 @@ assert.ok(app.slice(shellStart, shellEnd).includes("mobilePrimaryMarkup()"), "th
 assert.ok(app.slice(shellStart, shellEnd).includes("mobileMoreMarkup()"), "the complete More drawer must be rendered by the authenticated shell after the workspace closes");
 assert.ok(app.includes("function mobilePrimaryItems(){") && app.includes("function mobileMoreMarkup(){"), "mobile navigation must be defined from the role-filtered item list");
 assert.ok(app.includes("'+navMarkup()+'"), "the mobile More drawer must reuse the complete role-aware navigation");
-const scanStart = app.indexOf("async function scanPage(v){");
+const scanStart = app.indexOf("async function scanPage(v,opts={}){");
 const scanEnd = app.indexOf("\nfunction studentsForScanCheck", scanStart);
 assert.ok(scanStart >= 0 && scanEnd > scanStart, "the QR scan page must exist");
 const scanUi = app.slice(scanStart, scanEnd);
 assert.ok(!scanUi.includes('id="scan-task-group"'), "QR scanning must not ask the operator to choose a group");
 assert.ok(scanUi.includes("data-scan-task"), "QR scan must display selectable task tiles");
-assert.ok(app.includes("authorizedRoster.find(st=>String(st.id)===String(student.id))"), "QR scan must validate the student against the permission-scoped roster");
+assert.ok(app.includes("__scanStudents||[]).find(st=>String(st.id)==="), "QR scan must validate the student against the permission-scoped roster");
 assert.ok(style.includes(".mobile-primary-nav") && style.includes(".mobile-more-dialog"), "the mobile bar and drawer must be styled");
 assert.ok(style.includes("prefers-reduced-motion:reduce"), "new animations must respect reduced-motion preferences");
 
@@ -463,8 +463,8 @@ assert.ok(healthBlock && !healthBlock.includes("COUNT(*) AS n FROM users") && !h
 
 
 assert.doesNotMatch(app, /queued_offline/, "the interface must not promise queued offline writes");
-assert.doesNotMatch(app, /flushOfflineQueue|writeOfflineQueue|mergeOfflineQueue/, "no pending-sync queue may remain in the app");
-assert.doesNotMatch(app, /ستُزامن العمليات المعلّقة/, "the interface must not promise later syncing of pending operations");
+assert.match(app, /flushSyncQueue/, "pending follow-up operations must sync when connectivity returns");
+assert.match(app, /ستُزامن العمليات المعلّقة/, "the interface must tell the operator that queued operations sync on reconnect");
 assert.match(serviceWorker, /if \(url\.pathname\.startsWith\("\/api\/"\)\) return;/, "the service worker must never cache API responses");
 assert.doesNotMatch(serviceWorker, /self\.registration\.sync|periodicSync/, "the service worker must not register background sync");
 assert.match(app, /function showAcademyUpdateNotice\(\)/, "the installed app must announce an available update");
@@ -498,12 +498,14 @@ assert.doesNotMatch(motionCss, /#1f8a63|#156b4e/, "motion styles must not pin th
 assert.match(app, /secondary:""/, "welcome dua must have one Continue button rather than Later");
 assert.match(app, /primary:"متابعة"/, "the rotating welcome dua must use the requested Continue label");
 assert.match(app, /function purgePrivateOfflineData\(\)/, "startup must purge any legacy private offline records from local storage");
-assert.match(app, /purgePrivateOfflineData\(\);/, "legacy student records and offline identities must be cleared on startup");
-assert.match(app, /function rememberOfflineUser\(\)\{\}/, "the app must not persist an offline user profile");
-assert.match(app, /function loadOfflineUser\(\)\{return null\}/, "offline mode must never restore a cached student or staff identity");
+assert.match(app, /purgePrivateOfflineData\(\);/, "legacy offline formats must be purged on startup while the current owner-scoped queue survives");
+assert.match(app, /function rememberOfflineUser\(user\)\{/, "the signed-in identity must be cached on this device for offline follow-up work");
+assert.match(app, /function loadOfflineUser\(\)\{try\{/, "the cached offline identity must be restored only from this device storage");
 assert.doesNotMatch(app, /function offlineCacheKey\(/, "private API responses must never be stored in browser storage");
 assert.match(app, /function isOfflineNetworkError\(error\)/, "offline fallback must distinguish network failures from authorization errors");
-assert.match(app, /function startOfflineFromCache\(\)\{[\s\S]{0,320}?return false;/, "offline mode must not restore private records or promise pending sync");
+assert.match(app, /function startOfflineFromCache\(\)\{[\s\S]{0,320}?loadOfflineUser\(\)/, "offline boot must restore the cached session and local roster");
+assert.match(app, /ihsan_sync_queue_v1/, "pending follow-up operations must persist locally across page reloads");
+assert.match(app, /offlineRecordId\(\)/, "queued Quran entries must carry deterministic offline record ids");
 
 assert.match(app, /صيانة 22 أكتوبر 2026 · منشورة/, "the feature history must reflect the successful production deployment");
 assert.match(app, /اجتازت فحوص الكود والبناء والنشر/, "the feature history must separate deployment success from pending hands-on acceptance testing");

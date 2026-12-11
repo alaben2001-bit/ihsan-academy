@@ -12,12 +12,15 @@ assert.match(app,/event\.key==="Search"/,"mobile keyboard Search key must execut
 assert.match(app,/event\.key==="Enter"/,"Enter must execute the manual student search");
 assert.doesNotMatch(css,/body:has\(\.auth-layout\) \.topbar\{display:none!important\}/,"academy identity header must not be hidden on login");
 assert.match(css,/body:has\(\.auth-layout\) \.topbar\{[\s\S]*position:sticky!important/,"academy identity header must remain fixed at the top on login");
-assert.match(app,/\["effort","المتابعة اليدوية"\]/,"manual follow-up must replace the standalone attendance navigation item");
+assert.match(app,/\["effort","المتابعة"\]/,"manual follow-up navigation item must remain in staff navigation");
 assert.doesNotMatch(app,/\["attendance","الحضور"\]/,"standalone attendance must not remain in staff navigation");
 assert.doesNotMatch(app,/\["effort","تسجيل المتابعة اليومية"\]/,"legacy duplicate daily follow-up navigation item must be removed");
 assert.match(css,/auth-layout \.field input[\s\S]*background:#071a13!important/,"login inputs must use high-contrast dark surfaces");
 assert.match(css,/\.app-authenticated \.content-area\{padding-bottom:calc\(190px/,"mobile workspace must reserve room for bottom navigation");
 assert.doesNotMatch(rules,/۞/,"eight-point star must be removed from the Ihsan rules page");
+assert.match(rules,/<h1>قواعد النقاط والتميّز<\/h1>/,"the Ihsan rules page must keep its title unchanged");
+assert.doesNotMatch(rules,/نتعلّم، ونجتهد، ونتعاون، ونحسن الخُلُق/,"the tagline line below the Ihsan rules title must be removed");
+assert.equal((rules.match(/<h1>/g)||[]).length,1,"the Ihsan rules page must keep exactly one title after the line removal");
 const identityBoot=readFileSync(new URL("../site/identity-boot.js",import.meta.url),"utf8");
 const identityApp=readFileSync(new URL("../site/identity-app.js",import.meta.url),"utf8");
 const index=readFileSync(new URL("../site/index.html",import.meta.url),"utf8");
@@ -26,10 +29,10 @@ assert.match(identityBoot,/var id = "emerald-night"/,"identity boot must default
 assert.match(identityBoot,/stored === "ruby-night" && !intentionallySaved/,"old automatic ruby defaults must migrate without overriding an explicit choice");
 assert.match(identityApp,/ihsan_identity_choice_saved/,"manual identity selections must be remembered as intentional");
 assert.match(identityApp,/var order = \["emerald-night", "emerald-day", "ruby-night", "ruby-day"\]/,"emerald identities must be presented first");
-assert.match(index,/identity-boot\.js\?v=20261210-01/,"updated identity boot script must bypass stale browser cache");
-assert.match(index,/identity-app\.js\?v=20261210-01/,"updated identity app script must bypass stale browser cache");
-assert.match(index,/app\.js\?v=20261210-01/,"updated card print script must bypass stale browser cache");
-assert.match(index,/academy-editorial\.css\?v=20261210-01/,"updated academy editorial CSS must bypass stale browser cache");
+assert.match(index,/identity-boot\.js\?v=20261210-02/,"updated identity boot script must bypass stale browser cache");
+assert.match(index,/identity-app\.js\?v=20261210-02/,"updated identity app script must bypass stale browser cache");
+assert.match(index,/app\.js\?v=20261210-02/,"updated card print script must bypass stale browser cache");
+assert.match(index,/academy-editorial\.css\?v=20261210-02/,"updated academy editorial CSS must bypass stale browser cache");
 assert.match(app,/ط1 · فردية[\s\S]*ط2 · جماعية/,"manual follow-up must expose clearly numbered individual and group modes");
 assert.match(app,/async function effortIndividualPage/,"individual student follow-up workflow must exist");
 assert.match(app,/async function effortGroupPage/,"group daily follow-up workflow must exist");
@@ -48,8 +51,22 @@ assert.match(app,/event\.key==="Search"/,"scan search must respond to the mobile
 assert.match(app,/const submitScanSearch=/,"scan search must expose an explicit submit action");
 assert.match(app,/id="scan-daily-effort"/,"scanned student profile must expose organized daily task controls");
 assert.match(app,/data-scan-effort-task=/,"scanned student profile must allow individual daily task statuses");
-assert.match(app,/api\("\/effort",\{method:"POST"/,"scanned student profile must save the selected daily tasks");
+assert.match(app,/saveFollowUpOp\("\/effort"/,"scanned student profile must save the selected daily tasks through the sync-aware helper");
 assert.match(css,/\.scan-daily-effort-grid\{display:grid/,"scanned student daily tasks must use a responsive organized grid");
+// Offline-first follow-up: local queue, reconnect sync, manual card scan, standalone store link, no school dependence.
+assert.match(app,/ihsan_sync_queue_v1/,"follow-up operations must persist in a local offline queue keyed by unique operation ids");
+assert.match(app,/window\.addEventListener\("online",\(\)=>\{renderSyncStatusBar\(\);if\(S\.user\)flushSyncQueue\("online"\)\}/,"the offline queue must flush automatically when connectivity returns");
+assert.match(app,/offlineRecordId\(\)/,"queued quran progress must carry a deterministic offline record id so retries cannot duplicate");
+assert.match(app,/enqueueSyncOp/,"follow-up saves must enqueue operations when the network is unavailable");
+assert.match(app,/sync-status-bar/,"the shell must show connection and pending-sync status");
+assert.match(app,/v\.__scanManual/,"manual card-scan mode must be separate from automatic awarding");
+assert.match(app,/المسح وحده لا يضيف نقاطًا/,"manual card scan must never award points by scanning alone");
+assert.match(app,/data-effort-mode="scan"/,"manual follow-up must expose a card-scan mode alongside individual and group entry");
+assert.match(app,/https:\/\/a-ihsan-store\.pages\.dev\//,"the mobile primary bar must link the standalone store");
+assert.doesNotMatch(app,/id="student-school-filter"/,"students roster must not depend on a school filter");
+assert.doesNotMatch(app,/<select name="school_id"/,"operational forms must not ask the user to select a school");
+assert.match(app,/renderScanPanelOffline/,"scanned students must open a local panel while offline");
+assert.match(app,/identifyCardOffline/,"offline scans must identify students from the locally cached card index");
 
 // Unified UI states: one language for decisions, feedback, loading and pending work.
 assert.doesNotMatch(app,/(?<![.\w])confirm\(/,"native confirm must be replaced by the unified decision dialog");

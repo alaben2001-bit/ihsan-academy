@@ -216,15 +216,18 @@ function purgePrivateOfflineData(){
  try{
   for(let i=localStorage.length-1;i>=0;i--){
    const key=localStorage.key(i)||"";
-   if(key==="ihsan_offline_user"||key.startsWith("ihsan_offline_pending_v1_")||key.startsWith("ihsan_offline_cache_"))localStorage.removeItem(key);
+   if(key.startsWith("ihsan_offline_pending_v1_")||key.startsWith("ihsan_offline_cache_"))localStorage.removeItem(key);
   }
  }catch{}
 }
 purgePrivateOfflineData();
-// سياسة الخصوصية: لا تُحفظ هوية ولا سجلات طلابية للاستخدام دون اتصال على
-// جهاز قد يكون مشتركًا، ولا توجد مزامنة مؤجلة. Service Worker يحفظ غلاف التطبيق فقط.
-function rememberOfflineUser(){}
-function loadOfflineUser(){return null}
+// وضع عدم الاتصال (اعتماد صاحب الأكاديمية): تُحفظ على جهاز المستخدم فقط هوية جلسته المخزنة مؤقتًا، وقائمة الأفواج/الطلاب المخزنة، وطابور عمليات المتابعة المعلّقة (ihsan_sync_queue_v1) بمعرّف عملية فريد لكل عملية، وتُزامن عند عودة الشبكة دون تكرار. تُمسح ذاكرة القائمة وفهرس البطاقات عند تسجيل الخروج. لا تُحفظ كلمات مرور ولا أسرار بطاقات (تُحفظ بصمات SHA-256 فقط).
+function rememberOfflineUser(user){
+ const u=user||S.user;if(!u||!u.id)return;
+ try{safeStore.set(offlineUserKey(),JSON.stringify({id:u.id,name:u.name||"",role:u.role||"",group_id:u.group_id||null,student_id:u.student_id||null,school_ids:u.school_ids||[],group_ids:u.group_ids||[],must_change_password:false,savedAt:Date.now()}))}catch{}
+}
+function loadOfflineUser(){try{const raw=safeStore.get(offlineUserKey());return raw?JSON.parse(raw):null}catch{return null}}
+function clearOfflineCaches(){safeStore.remove(offlineUserKey());safeStore.remove("ihsan_roster_cache_v1");safeStore.remove("ihsan_card_index_v1")}
 async function api(path,opt={}){
  const method=String(opt.method||"GET").toUpperCase();
  const requestOptions={...opt};
@@ -251,6 +254,204 @@ async function api(path,opt={}){
 }
 
 
+// ---- طابور مزامنة المتابعة دون اتصال (Offline-first) ----
+// كل عملية تُحفظ محليًا بمعرّف فريد (opId) ومفتاح منطقي (logicalKey) يمنع التكرار،
+// وتُرسل مرة واحدة عند عودة الاتصال. الخادم آمن لإعادة الإرسال: الحضور والمتابعة
+// اليومية upsert بمعرّفات حتمية، وسجل القرآن يقبل معرّفًا offline-… حتميًا، واليومي يرفض التكرار المطابق.
+const SYNC_QUEUE_KEY="ihsan_sync_queue_v1";
+let ihsanSyncFlushing=false;
+function syncQueueLoad(){try{const raw=safeStore.get(SYNC_QUEUE_KEY);const list=raw?JSON.parse(raw):[];return Array.isArray(list)?list:[]}catch{return[]}}
+function syncQueueSave(list){try{safeStore.set(SYNC_QUEUE_KEY,JSON.stringify(list))}catch{}}
+function newSyncOpId(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():""+Date.now()+"-"+Math.random().toString(36).slice(2,10)}
+function offlineRecordId(){return "offline-"+newSyncOpId()}
+function enqueueSyncOp(op){
+ const list=syncQueueLoad();
+ const entry={opId:newSyncOpId(),userId:S.user?.id||"",path:op.path,method:op.method||"POST",body:op.body||{},label:op.label||"عملية متابعة",logicalKey:op.logicalKey||"",createdAt:new Date().toISOString(),attempts:0,lastError:""};
+ if(entry.method==="POST"&&entry.path==="/quran/progress"&&!entry.body.id)entry.body={...entry.body,id:op.recordId||offlineRecordId()};
+ const idx=entry.logicalKey?list.findIndex(x=>x.logicalKey===entry.logicalKey&&x.userId===entry.userId):-1;
+ if(idx>=0){
+  const prev=list[idx];
+  if(entry.path==="/attendance"&&prev.path==="/attendance"){
+   const merged={};(prev.body.items||[]).forEach(it=>{merged[it.student_id]=it});(entry.body.items||[]).forEach(it=>{merged[it.student_id]=it});
+   entry.body={...prev.body,...entry.body,items:Object.values(merged)};
+  }
+  if(entry.path==="/quran/progress"&&prev.body&&prev.body.id)entry.body={...entry.body,id:prev.body.id};
+  entry.createdAt=prev.createdAt||entry.createdAt;
+  list[idx]=entry;
+ }else list.push(entry);
+ syncQueueSave(list);renderSyncStatusBar();
+ return entry;
+}
+async function saveFollowUpOp(path,method,body,label,logicalKey){
+ let payload=body;
+ if(method==="POST"&&path==="/quran/progress"&&payload&&!payload.id)payload={...payload,id:offlineRecordId()};
+ try{
+  const result=await api(path,{method,body:JSON.stringify(payload)});
+  renderSyncStatusBar();
+  return {queued:false,result};
+ }catch(error){
+  if(isOfflineNetworkError(error)){
+   const queuedOp=enqueueSyncOp({path,method,body:payload,label,logicalKey});
+   toast("لا يوجد اتصال — حُفظت العملية على هذا الجهاز («"+(label||"متابعة")+"») وستُزامن تلقائيًا عند عودة الشبكة","warning");
+   return {queued:true,op:queuedOp};
+  }
+  throw error;
+ }
+}
+function syncQueueMine(){const uid=S.user?.id||"";return syncQueueLoad().filter(op=>!uid||!op.userId||op.userId===uid)}
+async function flushSyncQueue(reason){
+ if(ihsanSyncFlushing||!S.user||!navigator.onLine)return {synced:0,failed:0};
+ ihsanSyncFlushing=true;
+ let synced=0,failed=0;
+ try{
+  let list=syncQueueLoad();
+  for(const op of [...list]){
+   if(op.userId&&S.user.id&&op.userId!==S.user.id)continue;
+   if(!navigator.onLine)break;
+   try{
+    await api(op.path,{method:op.method||"POST",body:JSON.stringify(op.body||{})});
+    list=list.filter(x=>x.opId!==op.opId);synced++;
+   }catch(error){
+    if(isOfflineNetworkError(error)){
+     op.attempts=(op.attempts||0)+1;op.lastError=error.message;
+     list=list.map(x=>x.opId===op.opId?op:x);
+     syncQueueSave(list);break;
+    }
+    op.attempts=(op.attempts||0)+1;op.lastError=error.message;failed++;
+    list=list.map(x=>x.opId===op.opId?op:x);
+   }
+   syncQueueSave(list);renderSyncStatusBar();
+  }
+  syncQueueSave(list);
+  try{safeStore.set("ihsan_sync_last_at",new Date().toISOString())}catch{}
+  if(synced)toast("تمت مزامنة "+synced+" عملية متابعة معلّقة بنجاح","success");
+  else if(failed)toast("تعذّرت مزامنة "+failed+" عملية؛ افتح شريط المزامنة لمراجعتها","warning");
+  renderSyncStatusBar();
+ }finally{ihsanSyncFlushing=false}
+ return {synced,failed};
+}
+function renderSyncStatusBar(){
+ const bar=document.getElementById("sync-status-bar");if(!bar)return;
+ const mine=syncQueueMine();
+ const failed=mine.filter(op=>op.lastError).length;
+ const online=Boolean(navigator.onLine);
+ const last=safeStore.get("ihsan_sync_last_at");
+ bar.classList.toggle("is-offline",!online);
+ bar.innerHTML='<span class="sync-dot'+(online?" on":" off")+'" aria-hidden="true"></span><span class="sync-status-text">'+(online?"متصل":"غير متصل — تعمل محليًا")+(mine.length?" · "+mine.length+" عملية بانتظار المزامنة":"")+(failed?" · "+failed+" تحتاج مراجعة":"")+(last&&mine.length?" · آخر مزامنة: "+esc(new Date(last).toLocaleTimeString("ar-DZ",{hour:"2-digit",minute:"2-digit"})):"")+'</span>'+(mine.length?'<button type="button" class="btn secondary sm" id="sync-open-panel">مراجعة العمليات</button>'+(online?'<button type="button" class="btn sm" id="sync-now">مزامنة الآن</button>':""):"");
+ bar.querySelector("#sync-open-panel")?.addEventListener("click",openSyncPanel);
+ bar.querySelector("#sync-now")?.addEventListener("click",()=>flushSyncQueue("manual"));
+}
+function openSyncPanel(){
+ const old=document.getElementById("sync-panel-dialog");if(old)old.remove();
+ const mine=syncQueueMine();
+ const dialog=document.createElement("dialog");dialog.id="sync-panel-dialog";dialog.className="sync-panel-dialog";dialog.setAttribute("dir","rtl");
+ const rows=mine.length?mine.map(op=>'<div class="list-row"><div><strong>'+esc(op.label)+'</strong><small>'+esc(op.path)+' · '+esc(new Date(op.createdAt).toLocaleString("ar-DZ"))+(op.attempts?' · محاولات: '+Number(op.attempts):"")+'</small>'+(op.lastError?'<small class="sync-op-error">'+esc(op.lastError)+'</small>':"")+'</div><button type="button" class="btn danger sm" data-sync-del="'+esc(op.opId)+'">حذف</button></div>').join(""):'<div class="empty">لا توجد عمليات معلّقة.</div>';
+ dialog.innerHTML='<div class="sync-panel-head"><h2>عمليات المتابعة المعلّقة</h2><button type="button" class="btn secondary" id="sync-panel-close">إغلاق</button></div><p class="muted small">تُحفظ هذه العمليات على هذا الجهاز فقط، وتُرسل مرة واحدة عند عودة الاتصال بمعرّف عملية فريد يمنع التكرار. حذف عملية يعني إلغاءها نهائيًا من هذا الجهاز قبل إرسالها.</p><div class="list">'+rows+'</div>'+(mine.length?'<button type="button" class="btn" id="sync-panel-flush"'+(navigator.onLine?"":" disabled")+'>مزامنة الآن</button>':"");
+ document.body.appendChild(dialog);
+ const close=()=>{try{if(dialog.open)dialog.close()}catch{}dialog.remove()};
+ dialog.querySelector("#sync-panel-close").onclick=close;
+ dialog.addEventListener("click",e=>{if(e.target===dialog)close()});
+ dialog.querySelector("#sync-panel-flush")?.addEventListener("click",async()=>{await flushSyncQueue("panel");close()});
+ dialog.querySelectorAll("[data-sync-del]").forEach(btn=>btn.onclick=async()=>{
+  if(!(await uiConfirm("حذف هذه العملية المعلّقة نهائيًا من هذا الجهاز؟ لن تُرسل إلى الخادم.",{title:"حذف عملية معلّقة",tone:"danger",confirmLabel:"حذف العملية"})))return;
+  syncQueueSave(syncQueueLoad().filter(x=>x.opId!==btn.dataset.syncDel));renderSyncStatusBar();close();toast("حُذفت العملية المعلّقة");
+ });
+ if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+}
+window.addEventListener("online",()=>{renderSyncStatusBar();if(S.user)flushSyncQueue("online")});
+window.addEventListener("offline",()=>renderSyncStatusBar());
+// ---- ذاكرة محلية للقوائم وفهرس بطاقات QR (للعمل دون اتصال) ----
+function cacheRosterCache(){
+ try{
+  if(!S.user?.id)return;
+  safeStore.set("ihsan_roster_cache_v1",JSON.stringify({userId:S.user.id,savedAt:Date.now(),groups:(S.groups||[]).map(g=>({id:g.id,name:g.name,teacher_id:g.teacher_id||null,school_id:g.school_id||null,active:g.active})),students:(S.students||[]).map(s=>({id:s.id,name:s.name,group_id:s.group_id,user_id:s.user_id||null}))}));
+ }catch{}
+}
+function loadRosterCache(){
+ try{const raw=safeStore.get("ihsan_roster_cache_v1");if(!raw)return null;const data=JSON.parse(raw);if(!data||data.userId!==S.user?.id)return null;return data}catch{return null}
+}
+function hydrateRosterCache(){
+ const data=loadRosterCache();if(!data)return false;
+ if(Array.isArray(data.groups)&&data.groups.length)S.groups=data.groups;
+ if(Array.isArray(data.students)&&data.students.length)S.students=data.students;
+ return true;
+}
+function cachedStudentsForGroup(groupId){
+ const data=loadRosterCache();
+ const src=(data&&data.students)||S.students||[];
+ return src.filter(s=>String(s.group_id)===String(groupId)).slice().sort((a,b)=>compareStudentNames(a.name,b.name));
+}
+function loadCardIndex(){
+ try{const raw=safeStore.get("ihsan_card_index_v1");if(!raw)return null;const data=JSON.parse(raw);if(!data||data.userId!==S.user?.id)return null;return data}catch{return null}
+}
+async function sha256Hex(text){
+ try{
+  if(!(window.crypto&&crypto.subtle))return null;
+  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(text)));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+ }catch{return null}
+}
+async function cacheCardIndexFromRows(rows){
+ try{
+  if(!S.user?.id||!Array.isArray(rows)||!rows.length)return;
+  const existing=loadCardIndex();
+  const byCardId=(existing&&existing.byCardId)||{};
+  let changed=false;
+  for(const row of rows){
+   const student=row&&row.student;if(!student||!student.id||row.error)continue;
+   for(const [kind,link] of Object.entries(row.links||{})){
+    const m=String(link||"").match(/scan=([^#\s"']+)/);if(!m)continue;
+    let decoded=m[1];try{decoded=decodeURIComponent(m[1])}catch{}
+    const parts=decoded.split(".");if(parts.length<3)continue;
+    const scannedKind=parts[0],cardId=parts[1],secret=parts.slice(2).join(".");
+    if(!cardId||!scannedKind)continue;
+    const key=cardId+"#"+scannedKind;
+    const hash=await sha256Hex(secret);
+    const entry={cardId:String(cardId),kind:String(scannedKind),studentId:String(student.id),name:String(student.name||""),groupId:String(student.group_id||""),groupName:String(student.group_name||""),secretHash:hash||(byCardId[key]&&byCardId[key].secretHash)||null};
+    const prev=byCardId[key];
+    if(!prev||prev.studentId!==entry.studentId||prev.secretHash!==entry.secretHash){byCardId[key]=entry;changed=true}
+   }
+  }
+  if(changed)safeStore.set("ihsan_card_index_v1",JSON.stringify({userId:S.user.id,savedAt:Date.now(),byCardId}));
+ }catch{}
+}
+async function refreshCardIndexInBackground(){
+ try{
+  const groups=assignedGroups();if(!groups.length)return;
+  const existing=loadCardIndex();
+  if(existing&&existing.byCardId&&Object.keys(existing.byCardId).length&&(Date.now()-(existing.savedAt||0))<12*3600*1000)return;
+  const rows=[];
+  for(const group of groups){
+   let offset=0;
+   while(true){
+    const data=await api("/student-cards/bulk",{method:"POST",body:JSON.stringify({group_id:group.id,offset,limit:200})});
+    rows.push(...(data.cards||[]));
+    if(!data.has_more)break;
+    const next=Number(data.next_offset);if(!Number.isInteger(next)||next<=offset)break;offset=next;
+   }
+  }
+  await cacheCardIndexFromRows(rows);
+ }catch{}
+}
+function offlineAssignedGroupIds(){
+ const role=S.user?.role||"";
+ const groups=S.groups||[];
+ if(role==="admin")return new Set(groups.map(g=>String(g.id)));
+ if(role==="teacher")return new Set(groups.filter(g=>String(g.teacher_id||"")===String(S.user.id)).map(g=>String(g.id)));
+ if(role==="director"){const ids=new Set((S.user.school_ids||[]).map(String));return new Set(groups.filter(g=>ids.has(String(g.school_id||""))).map(g=>String(g.id)))}
+ if(role==="supervisor")return new Set((S.user.group_ids||[]).map(String));
+ return new Set(groups.map(g=>String(g.id)));
+}
+async function identifyCardOffline(kind,cardId,secret){
+ const index=loadCardIndex();const entry=index&&index.byCardId?index.byCardId[String(cardId)+"#"+String(kind)]:null;
+ if(!entry)return null;
+ if(entry.secretHash){
+  const hash=await sha256Hex(secret);
+  if(!hash||hash!==entry.secretHash)return null;
+ }
+ if(entry.groupId&&!offlineAssignedGroupIds().has(String(entry.groupId)))return null;
+ return entry;
+}
 function playUiSound(kind="click"){
  if(safeStore.get("ihsan_ui_sounds")==="0")return;
  try{
@@ -575,12 +776,12 @@ const authTabs=setup?'':'<div class="auth-tabs" role="tablist" aria-label="تس�
 const loginPane='<div id="login-pane" role="tabpanel">'+'<form id="auth-form" class="stack" autocomplete="off">'+(setup?'<label class="field">رمز الإعداد<input name="code" type="password" required autocomplete="off"></label><label class="field">الاسم الكامل<input name="name" required maxlength="120"></label><label class="field">البريد الإلكتروني<input name="email" type="email" required></label><label class="field">كلمة مرور المدير (14 حرفًا على الأقل)<input name="password" type="password" minlength="14" required autocomplete="new-password"></label>':'<label class="field">الاسم الكامل أو اسم الدخول<input name="username" id="login-identity" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off"></label><label class="field">كلمة المرور<span class="password-input-wrap"><input name="password" id="login-password" type="password" required autocomplete="off"><button type="button" class="password-visibility" id="toggle-login-password" aria-label="إظهار كلمة المرور" aria-pressed="false">إظهار</button></span></label><label class="remember-option"><input name="remember" type="checkbox" checked><span>إبقائي مسجل الدخول على هذا الجهاز لمدة 30 يومًا</span></label>')+'<div id="auth-error" class="notice error hidden"></div><button class="btn" type="submit">'+(setup?"إنشاء حساب المدير":"تسجيل الدخول")+'</button></form>'+(!setup?'<button type="button" class="btn secondary" id="forgot-password">نسيت كلمة المرور؟ استردادها عبر Google</button><div class="login-divider"><span>أو</span></div><section class="google-login-section" aria-label="تسجيل الدخول باستخدام Google"><div id="google-signin"></div><p id="google-login-note" class="muted small">جارٍ التحقق من إعدادات الدخول بجوجل…</p></section><div class="auth-ihsan-entry"><button type="button" class="btn secondary" id="auth-open-ihsan">استعراض منهج الإحسان</button><span class="ihsan-status"><span class="ihsan-status-dot" aria-hidden="true"></span>'+esc(IHSAN_CURRICULUM_STATUS)+'</span></div><p class="muted small auth-taysir-link">زائر أو محسن؟ التعرّف على الأكاديمية والمساهمة في <a href="'+esc(TAYSIR_URL)+'" rel="noopener" target="_blank">بوابة التيسير</a>؛ هذا الفضاء داخلي للطلاب والشيوخ المسجلين.</p>':'')+'</div>';
 const signupPane=setup?'':'<div id="signup-pane" role="tabpanel" hidden><form id="signup-form" class="stack" autocomplete="off">'
  +'<div class="signup-kind" role="radiogroup" aria-label="نوع الحساب">'
- +'<label class="signup-kind-option"><input type="radio" name="kind" value="student" checked><span class="signup-kind-card"><strong>طالب</strong><small>أنشئ حسابك ثم اطلب الانضمام إلى المدرسة؛ يبقى طلبك قيد الاعتماد حتى يوافق الشيخ أو الإدارة</small></span></label>'
+ +'<label class="signup-kind-option"><input type="radio" name="kind" value="student" checked><span class="signup-kind-card"><strong>طالب</strong><small>أنشئ حسابك ثم اطلب الانضمام إلى الأكاديمية؛ يبقى طلبك قيد الاعتماد حتى يوافق الشيخ أو الإدارة</small></span></label>'
  +'<label class="signup-kind-option"><input type="radio" name="kind" value="teacher"><span class="signup-kind-card"><strong>شيخ / معلم</strong><small>طلب الانضمام بصفة شيخ أو معلم؛ لا تُفعّل الصلاحية إلا باعتماد الإدارة</small></span></label>'
  +'</div>'
  +'<label class="field">الاسم الكامل<input name="name" required maxlength="120" autocomplete="off"></label>'
  +'<section class="google-login-section" aria-label="إنشاء الحساب باستخدام Google"><div id="google-signup"></div><p id="google-signup-note" class="muted small">سيُنشأ حسابك ببريد موثّق من Google؛ لا تكتب بريدًا يدويًا.</p></section>'
- +'<label class="field" id="signup-school-field">المدرسة التي تريد الانضمام إليها<select id="signup-school" name="school_id"><option value="">جار تحميل المدارس…</option></select><small class="muted">يُسند طلبك إلى هذه المدرسة ويبقى قيد الاعتماد حتى يوافق الشيخ أو الإدارة.</small></label>'
+ +'<input type="hidden" id="signup-school" name="school_id" value="">'
  +'<label class="field" id="signup-note-field">ملاحظة للإدارة (اختياري)<input name="note" maxlength="500" placeholder="مثال: أحفظ عدة أجزاء من القرآن"></label>'
  +'<div id="signup-error" class="notice error hidden"></div>'
  +'<button class="btn" type="submit">إنشاء الحساب</button>'
@@ -605,7 +806,7 @@ $("#toggle-login-password")?.addEventListener("click",()=>{const input=$("#login
  $("#auth-form").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget),b=e.currentTarget.querySelector("button"),err=$("#auth-error");b.disabled=true;err.classList.add("hidden");try{if(setup){await api("/admin/bootstrap",{method:"POST",headers:{"x-bootstrap-secret":String(f.get("code"))},body:JSON.stringify({name:f.get("name"),email:f.get("email"),password:f.get("password")})});toast("تم إنشاء المدير. سجّل الدخول.");auth(false)}else{const d=await api("/login",{method:"POST",body:JSON.stringify({identity:f.get("username"),password:f.get("password"),remember:f.get("remember")==="on"})});S.token="";clearSessionToken();S.user=d.user;if(S.user?.must_change_password){renderTopActions();showPasswordChange(true)}else{await start()}}}catch(x){err.textContent=x.message;err.classList.remove("hidden")}finally{b.disabled=false}}
 if(!setup){
   let signupSchoolsPromise=null;
-  const loadSchools=()=>{if(!signupSchoolsPromise){signupSchoolsPromise=api("/public/signup-options").then(d=>{const select=$("#signup-school");if(!select)return d;const schools=(d&&d.schools)||[];select.innerHTML=schools.length?'<option value="">اختر المدرسة…</option>'+schools.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join(""):'<option value="">لا توجد مدارس نشطة حاليًا</option>';return d}).catch(error=>{signupSchoolsPromise=null;const select=$("#signup-school");if(select)select.innerHTML='<option value="">تعذر تحميل المدارس — أعد فتح التبويب للمحاولة</option>';throw error})}return signupSchoolsPromise};
+  const loadSchools=()=>{if(!signupSchoolsPromise){signupSchoolsPromise=api("/public/signup-options").then(d=>{const select=$("#signup-school");if(!select)return d;const schools=(d&&d.schools)||[];if(schools.length)select.value=schools[0].id;return d}).catch(error=>{signupSchoolsPromise=null;throw error})}return signupSchoolsPromise};
   const syncSignupKind=()=>{const kind=($('#signup-form input[name="kind"]:checked')||{}).value||"student";$("#signup-school-field")?.classList.toggle("hidden",kind!=="student");const noteField=$("#signup-note-field");if(noteField)noteField.querySelector("input").placeholder=kind==="teacher"?"مثال: حافظ لكتاب الله وخبرة في تدريس الصغار":"مثال: أحفظ عدة أجزاء من القرآن";if(kind==="student")loadSchools().catch(()=>{})};
   const setAuthTab=(tab,initialize=true)=>{const isSignup=tab==="signup";$("#login-pane")&&($("#login-pane").hidden=isSignup);$("#signup-pane")&&($("#signup-pane").hidden=!isSignup);$("#tab-login")?.classList.toggle("is-active",!isSignup);$("#tab-signup")?.classList.toggle("is-active",isSignup);$("#tab-login")?.setAttribute("aria-selected",String(!isSignup));$("#tab-signup")?.setAttribute("aria-selected",String(isSignup));$("#auth-title")&&($("#auth-title").textContent=isSignup?"إنشاء حساب جديد":"تسجيل الدخول");if(initialize){if(isSignup){syncSignupKind();initGoogleSignup()}else initGoogleSignIn()}};
   $("#tab-login")?.addEventListener("click",()=>setAuthTab("login"));
@@ -625,8 +826,19 @@ function isOfflineNetworkError(error){
  return !navigator.onLine||/لا يوجد اتصال|تعذّر الاتصال بالخادم|تعذر الاتصال بخادم الأكاديمية|انتهت مهلة الاتصال بالخادم/.test(message);
 }
 function startOfflineFromCache(){
- // لا تُستعاد هوية ولا سجلات خاصة دون اتصال؛ Service Worker يكفي لغلاف التطبيق.
- return false;
+ const cached=loadOfflineUser();
+ if(!cached||!cached.id||cached.must_change_password)return false;
+ S.user=cached;
+ hydrateRosterCache();
+ const savedMode=safeStore.getSession("ihsan_last_mode"),savedTab=safeStore.getSession("ihsan_last_tab");
+ S.mode=savedMode==="ihsan"?"ihsan":"school";
+ S.tab=savedTab&&items().some(x=>x[0]===savedTab)?savedTab:(S.user.role==="student"?"world":"home");
+ if(S.user.role==="visitor"||(S.user.role==="student"&&!S.user.group_id))S.tab="home";
+ if(S.mode==="ihsan"){shell();page()}
+ else{load().catch(()=>{}).then(async()=>{shell();await page()})}
+ toast("أنت تعمل دون اتصال — تظهر بياناتك المحفوظة على هذا الجهاز، وستُزامن العمليات المعلّقة عند عودة الشبكة","warning");
+ setTimeout(()=>{try{if(navigator.onLine)flushSyncQueue("offline-boot")}catch{}},1500);
+ return true;
 }
 async function boot(){
  try{
@@ -679,7 +891,7 @@ const prayers=[
 {title:"استوداع وأمل",text:"حفظك الله أينما كنت، وفتح لك أبواب الخير، وجعل علمك نافعًا وعملك صالحًا، ورزقك الإخلاص والقبول.",kind:"دعاء بصياغة الأكاديمية"}
 ];
 const prayer=prayers[Math.floor(Math.random()*prayers.length)];
-ihsanPrayerDialog({title:prayer.title,text:prayer.text,source:prayer.source||(prayer.kind?prayer.kind+"؛ ليس نصًا منسوبًا إلى السنة":""),icon:"☾",primary:"تسجيل الخروج",secondary:"البقاء في الأكاديمية",onPrimary:async()=>{try{await api("/logout",{method:"POST",body:"{}"})}catch{}try{history.replaceState({ihsanMode:"auth"},"",location.pathname+"#login")}catch{}document.body.classList.remove("app-authenticated");S.token="";S.user=null;S.mode="hub";S.tab="home";safeStore.removeSession("ihsan_last_mode");safeStore.removeSession("ihsan_last_tab");safeStore.remove(offlineUserKey());clearSessionToken();auth(false)}})}
+ihsanPrayerDialog({title:prayer.title,text:prayer.text,source:prayer.source||(prayer.kind?prayer.kind+"؛ ليس نصًا منسوبًا إلى السنة":""),icon:"☾",primary:"تسجيل الخروج",secondary:"البقاء في الأكاديمية",onPrimary:async()=>{try{await api("/logout",{method:"POST",body:"{}"})}catch{}try{history.replaceState({ihsanMode:"auth"},"",location.pathname+"#login")}catch{}document.body.classList.remove("app-authenticated");S.token="";S.user=null;S.mode="hub";S.tab="home";safeStore.removeSession("ihsan_last_mode");safeStore.removeSession("ihsan_last_tab");safeStore.removeSession("ihsan_edu_levels_pending_v1");safeStore.remove(offlineUserKey());clearOfflineCaches();clearSessionToken();auth(false)}})}
 async function load(){
  const jobs=[api("/groups"),api("/students")];
  const teachersIndex=["admin","director"].includes(S.user.role)?jobs.push(api("/teachers"))-1:-1;
@@ -698,6 +910,7 @@ async function load(){
  S.teachers=teachersIndex>=0&&results[teachersIndex].status==="fulfilled"?results[teachersIndex].value:(Array.isArray(S.teachers)?S.teachers:[]);
  S.staff=staffIndex>=0&&results[staffIndex].status==="fulfilled"?results[staffIndex].value:(Array.isArray(S.staff)?S.staff:[]);
  S.schools=schoolsIndex>=0&&results[schoolsIndex].status==="fulfilled"?results[schoolsIndex].value:(Array.isArray(S.schools)?S.schools:[]);
+ if(results[1].status==="fulfilled"&&Array.isArray(results[1].value))cacheRosterCache();
 }
 function adminFocusIsFull(){return true /* no admin/daily interface switching */}
 function items(){
@@ -709,7 +922,7 @@ function items(){
   if(!full)return daily;
   return [["home","الرئيسية"],["students","الطلاب"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","الأفواج"],["cards","بطاقات الطلاب"],["quran","الحفظ والمراجعة"],["teams","الفرق"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"],["system-check","فحص النظام"],["hierarchy","التسلسل الإداري"],["roadmap","خريطة الإنجاز"],["teachers","المعلمون"],["audit","سجل العمليات"],["backup","النسخ الاحتياطي"],["reports","التقارير"]];
  }
- if(S.user.role==="director")return [["home","الرئيسية"],["students","طلاب المدرسة"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","الأفواج والمعلمون والفرق"],["cards","بطاقات الطلاب"],["roster-bulk","إضافة أسماء الطلبة"],["quran","الحفظ والمراجعة"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["reports","التقارير"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"]];
+ if(S.user.role==="director")return [["home","الرئيسية"],["students","الطلاب"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","الأفواج والمعلمون والفرق"],["cards","بطاقات الطلاب"],["roster-bulk","إضافة أسماء الطلبة"],["quran","الحفظ والمراجعة"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["reports","التقارير"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"]];
  if(S.user.role==="supervisor")return [["home","الرئيسية"],["students","طلاب فريقي"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["teams","فرقي الطلابية"],["cards","بطاقات الطلاب"],["quran","متابعة الحفظ والمراجعة"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["reports","التقارير"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"]];
  if(S.user.role==="teacher")return [["home","الرئيسية"],["students","طلبتي"],["effort","المتابعة"],["effort-ranking","الترتيب"],["leaderboard","الترتيب العام"],["join-requests","طلبات الانضمام"],["groups","أفواجي"],["teams","فرقي الطلابية"],["cards","بطاقات الطلاب"],["roster-bulk","إضافة أسماء الطلبة"],["quran","متابعة الحفظ والمراجعة"],["quran-achievement","إنجاز الحفظ والمراجعة"],["points","النقاط والمتجر"],["reports","التقارير"],["sheikh-check","فحص واجهة الشيخ"],["notifications","التنبيهات"],["messages","الرسائل"],["assignments","الواجبات"],["tests","الاختبارات"],["hadith","الحديث والمتون"],["competitions","المسابقات"]];
  if(S.user.role==="visitor")return [["home","الرئيسية"]];
@@ -984,7 +1197,9 @@ async function ihsanPrayerDialog({title,text,source="",icon="✦",primary="مت�
  yes.focus();
 }
 function start(){
+ rememberOfflineUser(S.user);
  startLiveSync();
+ setTimeout(()=>{try{if(S.user&&navigator.onLine)flushSyncQueue("start")}catch{}},1500);
  renderTopActions();
  const pending=pendingScan();
  const savedMode=safeStore.getSession("ihsan_last_mode"),savedTab=safeStore.getSession("ihsan_last_tab");
@@ -1178,7 +1393,7 @@ function mobilePrimaryLabel(id,fallback){
 }
 function mobilePrimaryMarkup(){
  const chosen=mobilePrimaryItems();
- return '<nav class="mobile-primary-nav" aria-label="التنقل السريع">'+chosen.map(item=>'<button type="button" class="mobile-primary-item'+(S.tab===item[0]?" is-active":"")+'" data-tab="'+esc(item[0])+'"'+(S.tab===item[0]?' aria-current="page"':"")+'><span class="mobile-primary-icon" aria-hidden="true">'+navIcon(item[0])+'</span><span class="mobile-primary-label">'+esc(mobilePrimaryLabel(item[0],item[1]))+'</span></button>').join("")+'<button type="button" class="mobile-primary-item mobile-primary-more" id="mobile-more-open" aria-haspopup="dialog" aria-controls="mobile-more-dialog" aria-expanded="false"><span class="mobile-primary-icon" aria-hidden="true">'+navIcon("more-dots")+'</span><span class="mobile-primary-label">المزيد</span></button></nav>';
+ return '<nav class="mobile-primary-nav" aria-label="التنقل السريع">'+chosen.map(item=>'<button type="button" class="mobile-primary-item'+(S.tab===item[0]?" is-active":"")+'" data-tab="'+esc(item[0])+'"'+(S.tab===item[0]?' aria-current="page"':"")+'><span class="mobile-primary-icon" aria-hidden="true">'+navIcon(item[0])+'</span><span class="mobile-primary-label">'+esc(mobilePrimaryLabel(item[0],item[1]))+'</span></button>').join("")+'<a class="mobile-primary-item mobile-primary-store" href="https://a-ihsan-store.pages.dev/" target="_blank" rel="noopener noreferrer" aria-label="فتح المتجر المستقل في نافذة جديدة"><span class="mobile-primary-icon" aria-hidden="true">'+navIcon("points")+'</span><span class="mobile-primary-label">المتجر</span></a>'+'<button type="button" class="mobile-primary-item mobile-primary-more" id="mobile-more-open" aria-haspopup="dialog" aria-controls="mobile-more-dialog" aria-expanded="false"><span class="mobile-primary-icon" aria-hidden="true">'+navIcon("more-dots")+'</span><span class="mobile-primary-label">المزيد</span></button></nav>';
 }
 function mobileMoreMarkup(){
  const showSwitch=!(S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id));
@@ -1314,7 +1529,7 @@ function shell(){
  const role=ROLE_LABELS[S.user.role]||"عضو الأكاديمية";
  const initial=esc((S.user.name||"إ").trim().slice(0,1));
  const displayUserName=honorificDisplayName(S.user.name,S.user.role);
- const banner="";
+ const banner='<div id="sync-status-bar" class="sync-status-bar" role="status" aria-live="polite"></div>';
  const options=items().map(x=>'<option value="'+esc(x[1])+'"></option>').join("");
  const showModuleSwitch=!(S.user?.role==="visitor"||(S.user?.role==="student"&&!S.user?.group_id));
  app.innerHTML='<div class="layout app-shell"><nav class="sidebar" aria-label="القائمة الرئيسية"><div class="sidebar-brand"><img class="sidebar-brand-logo" src="/icon.svg" alt="" width="48" height="48"><span class="sidebar-brand-copy"><strong>أكاديمية الإحسان</strong><small>في بناء الإنسان</small></span></div><div class="sidebar-navigation">'+navMarkup()+'</div><button class="nav-btn mobile-settings" id="mobile-settings" type="button" aria-label="إعدادات الأكاديمية"><span class="nav-icon-wrap" aria-hidden="true">⚙</span><span class="nav-label">الإعدادات</span></button><button class="nav-btn mobile-logout" id="mobile-logout" type="button" aria-label="تسجيل الخروج"><span class="nav-icon-wrap" aria-hidden="true">↪</span><span class="nav-label">خروج</span></button><div class="sidebar-bottom">' +(showModuleSwitch?'<button class="module-switch" id="switch-module" type="button"><span aria-hidden="true">↔</span> '+(S.mode==="school"?"منهج الإحسان":"الذهاب إلى المدرسة القرآنية")+'</button>':"")+'</div></nav><section class="workspace"><header class="workspace-head"><div class="workspace-heading"><div class="breadcrumbs"><strong id="workspace-title">'+esc(currentTitle)+'</strong></div><p>'+esc(role)+'</p></div><label class="workspace-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input id="nav-search" type="search" autocomplete="off" placeholder="ابحث عن طالب أو صفحة…" aria-label="بحث شامل في الأكاديمية" aria-controls="global-search-results" aria-expanded="false" role="combobox"><kbd class="search-kbd" aria-hidden="true">Ctrl K</kbd></label><datalist id="nav-search-options">'+options+'</datalist><div id="global-search-results" class="global-search-results" role="listbox" aria-label="نتائج البحث" hidden></div><div class="workspace-wallet" id="workspace-wallet" aria-live="polite"></div><button class="workspace-user" id="identity-open" type="button" aria-haspopup="dialog" aria-label="حسابي: '+esc(displayUserName)+' — '+esc(role)+'"><span class="workspace-status" aria-hidden="true"></span><span class="workspace-user-copy"><strong>'+esc(displayUserName)+'</strong><small>'+esc(role)+'</small></span><span class="workspace-user-caret" aria-hidden="true">⌄</span></button></header><div class="content-area">'+banner+'<section id="view" class="content"><div class="loading">جار التحميل…</div></section></div>'+mobilePrimaryMarkup()+'</section></div>'+mobileMoreMarkup();
@@ -1358,6 +1573,7 @@ function shell(){
   }
  });
  refreshWallet();
+ renderSyncStatusBar();
 }
 
 function switchModule(){
@@ -2024,7 +2240,7 @@ async function competitionsPage(v){
   const awards=(item&&item.awards&&item.awards.length)?item.awards:[{place:1,label:"المرتبة الأولى",achievement:100,store:50},{place:2,label:"المرتبة الثانية",achievement:70,store:30},{place:3,label:"المرتبة الثالثة",achievement:50,store:20}];
   const kindOptions=Object.entries(kindLabels).map(([k,label])=>'<option value="'+k+'"'+(kind===k?" selected":"")+'>'+esc(label)+'</option>').join("");
   const categoryOptions=categories.map(c=>'<option value="'+esc(c.id)+'"'+(item?.category_id===c.id?" selected":"")+'>'+esc(c.name)+'</option>').join("");
-  const schoolField=role==="admin"?'<label class="field">المدرسة (اختياري)<select name="school_id"><option value="">كل المدارس</option>'+(S.schools||[]).map(s=>'<option value="'+esc(s.id)+'"'+(item?.school_id===s.id?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select></label>':"";
+  const schoolField="";
   return '<section class="card" id="competition-editor"><div class="section-head"><div><h3>'+(item?"تعديل المسابقة":"مسابقة جديدة")+'</h3><p>المواعيد والشروط والمعايير والمكافآت كلها بيانات قابلة للتعديل لكل دورة.</p></div><button class="btn secondary" type="button" data-competition-editor-close>إغلاق</button></div><form id="competition-form" data-competition-id="'+esc(item?.id||"")+'" class="form-grid">'+
    '<label class="field wide">عنوان المسابقة<input name="title" required maxlength="180" value="'+esc(item?.title||"")+'"></label>'+
    '<label class="field wide">الوصف<textarea name="description" maxlength="6000" rows="2">'+esc(item?.description||"")+'</textarea></label>'+
@@ -2222,7 +2438,7 @@ async function competitionsPage(v){
     const awards=[...form.querySelectorAll("[data-award-row]")].map(row=>({place:Number(row.querySelector("[data-award-place]").value),label:row.querySelector("[data-award-label]").value.trim(),achievement:Number(row.querySelector("[data-award-achievement]").value||0),store:Number(row.querySelector("[data-award-store]").value||0)})).filter(x=>Number.isInteger(x.place)&&x.place>0);
     const fd=new FormData(form);
     const payload={title:fd.get("title"),description:fd.get("description"),kind:fd.get("kind"),season:fd.get("season"),category_id:fd.get("category_id")||null,registration_starts_at:fd.get("registration_starts_at")||null,registration_ends_at:fd.get("registration_ends_at")||null,starts_at:fd.get("starts_at")||null,ends_at:fd.get("ends_at")||null,min_age:fd.get("min_age")===""?null:Number(fd.get("min_age")),max_age:fd.get("max_age")===""?null:Number(fd.get("max_age")),min_hizb:fd.get("min_hizb")===""?null:Number(fd.get("min_hizb")),max_hizb:fd.get("max_hizb")===""?null:Number(fd.get("max_hizb")),riwayat:String(fd.get("riwayat")||"").split(/[،,]/).map(x=>x.trim()).filter(Boolean),requires_approval:fd.get("requires_approval")==="on",max_participants:fd.get("max_participants")===""?null:Number(fd.get("max_participants")),rules:fd.get("rules"),participation_achievement:Number(fd.get("participation_achievement")||0),participation_store:Number(fd.get("participation_store")||0),judging_criteria:criteria,awards};
-    if(role==="admin")payload.school_id=fd.get("school_id")||null;
+    if(role==="admin"){const existingCompetition=(competitions||[]).find(c=>String(c.id)===String(form.dataset.competitionId||""));payload.school_id=existingCompetition?existingCompetition.school_id||null:null}
     const id=form.dataset.competitionId;
     await api(id?"/competitions/"+encodeURIComponent(id):"/competitions",{method:id?"PATCH":"POST",body:JSON.stringify(payload)});
     toast(id?"تم حفظ التعديلات":"تم إنشاء المسابقة");S.competitionEditor=null;await competitionsPage(v);
@@ -2644,7 +2860,7 @@ function cardsPrintSections(host,studentId){
 function staffStudentPassMarkup(row){
  const student=row.student||{},serial=passSerial(student.id);
  const qr=qrSvg(row.links?.add_points||"",180);
- return '<article class="student-pass student-pass-print" data-card-student="'+esc(student.id)+'" aria-label="بطاقة '+esc(student.name)+'"><span class="pass-shine" aria-hidden="true"></span><div class="pass-pattern" aria-hidden="true"></div><div class="pass-head"><span class="pass-brand"><img class="pass-brand-logo" src="/icon.svg" alt="شعار أكاديمية الإحسان">أكاديمية الإحسان</span><span class="pass-type">بطاقة طالب</span></div><div class="pass-middle"><span class="pass-chip" aria-hidden="true"><i></i><i></i><i></i></span><span class="pass-qr" aria-label="رمز إضافة النقاط">'+(qr||'<span class="card-qr-missing">—</span>')+'</span></div><div class="pass-name">'+esc(student.name||"الطالب")+'</div><div class="pass-serial" dir="ltr">'+esc(serial)+'</div><div class="pass-foot"><span>الفوج: '+esc(student.group_name||"—")+'</span><span class="pass-school-name">'+esc(student.school_name||student.group_name||"المدرسة")+'</span></div></article>';
+ return '<article class="student-pass student-pass-print" data-card-student="'+esc(student.id)+'" aria-label="بطاقة '+esc(student.name)+'"><span class="pass-shine" aria-hidden="true"></span><div class="pass-pattern" aria-hidden="true"></div><div class="pass-head"><span class="pass-brand"><img class="pass-brand-logo" src="/icon.svg" alt="شعار أكاديمية الإحسان">أكاديمية الإحسان</span><span class="pass-type">بطاقة طالب</span></div><div class="pass-middle"><span class="pass-chip" aria-hidden="true"><i></i><i></i><i></i></span><span class="pass-qr" aria-label="رمز إضافة النقاط">'+(qr||'<span class="card-qr-missing">—</span>')+'</span></div><div class="pass-name">'+esc(student.name||"الطالب")+'</div><div class="pass-serial" dir="ltr">'+esc(serial)+'</div><div class="pass-foot"><span>الفوج: '+esc(student.group_name||"—")+'</span></div></article>';
 }
 async function staffCardsPage(v){
  if(!["admin","teacher","director","supervisor"].includes(S.user.role)){v.innerHTML=head("بطاقات الطلاب","هذه الصفحة للشيخ أو المشرف.");return}
@@ -2687,6 +2903,7 @@ async function staffCardsPage(v){
     }
    }
    if(!datasets.length&&loadErrors.length)throw new Error(loadErrors.join(" · "));
+   if(!trialOnly)cacheCardIndexFromRows(datasets);
    const shownGroups=trialOnly?1:selectedGroups.length;
    const needsReview=datasets.filter(row=>row.error||row.needs_repair).length;
    const count=$("#cards-count"),pageCount=Math.ceil(datasets.length/CARDS_PER_PAGE);if(count)count.textContent=datasets.length+" بطاقة · "+shownGroups+" فوج · "+pageCount+" صفحات A4 · "+CARDS_PER_PAGE+" بطاقات/صفحة"+(needsReview?" · "+needsReview+" تحتاج مراجعة":"")+(loadErrors.length?" · تعذر تحميل "+loadErrors.length+" فوج":"");
@@ -2734,12 +2951,16 @@ function quranEightMonthMarkup(pathData){
  const plans=pathData?.thabit_plans||{};
  const cats=pathData?.categories||{};
  const ward=pathData?.ward_options||{};
+ const current=pathData?.path||{};
+ const cat15=cats["15"]||{};
+ const currentChips=pathData?.enrolled?'<div class="quran-path-chips"><span class="world-chip"><b>خطتك الحالية</b> '+esc(current.hifz_plan_label||"—")+'</span><span class="world-chip"><b>الحفظ</b> '+esc(current.hifz_amount||"—")+' '+esc(current.hifz_unit||"")+'</span><span class="world-chip"><b>الفئة</b> '+esc(current.hifz_category_label||"—")+'</span><span class="world-chip"><b>الورد</b> '+esc(current.ward_label||"—")+'</span></div>':"";
  const planCards=Object.entries(plans).map(([id,p])=>'<article class="quran-eight-plan"><span class="quran-eight-num">'+esc(String(p.thumns))+'</span><strong>'+esc(p.label||id)+'</strong><small>مقدار معلن للمراجعة · خمسة أيام عمل مع يوم استراحة</small></article>').join("");
  const catRows=Object.entries(cats).map(([id,c])=>'<tr><th>'+esc(c.label||id)+'</th><td>'+esc(c.thabitLabel||"")+' يوميًا</td><td>'+Number(c.workDays||5)+' أيام أسبوعيًا</td></tr>').join("");
  const wardChips=Object.entries(ward).map(([id,label])=>'<span class="world-chip"><b>الورد</b> '+esc(label)+'</span>').join("");
- return '<section class="card quran-plans-eight"><div class="section-head"><div><span class="eyebrow">منهج الثمانية أشهر</span><h3>الحفظ والتثبيت والورد</h3><p>مقادير المنهج المعلنة: حفظ بأثمان أسبوعية (4 أو 8 أو 12)، وتثبيت إجباري بحسب فئة المحفوظ، وورد يومي 1 أو 2 أو 4 أحزاب أو ورد فمي بشوق. لا تتغير خطة الطالب تلقائيًا؛ يختارها ويراجعها الشيخ.</p></div></div>'
+ return '<section class="card quran-plans-eight"><div class="section-head"><div><span class="eyebrow">منهج الثمانية أشهر</span><h3>الحفظ والتثبيت والورد</h3><p>مقادير المنهج المعلنة: حفظ بأثمان أسبوعية (4 أو 8 أو 12)، وتثبيت إجباري بحسب فئة المحفوظ، وورد يومي 1 أو 2 أو 4 أحزاب أو ورد فمي بشوق. لا تتغير خطة الطالب تلقائيًا؛ يختارها ويراجعها الشيخ.</p></div></div>'+currentChips
   +'<div class="quran-eight-grid">'+planCards+'</div>'
   +'<h4>التثبيت بحسب مقدار المحفوظ</h4><div class="table-wrap"><table><thead><tr><th>مقدار المحفوظ</th><th>التثبيت اليومي</th><th>أيام العمل</th></tr></thead><tbody>'+catRows+'</tbody></table></div>'
+  +'<p class="muted small"><strong>لمن يحفظ 15 حزبًا:</strong> التثبيت اليومي '+esc(cat15.thabitLabel||"ثمن حزب")+'، والورد مستقل عنه. إن فرغ وقتك بعد إتمام مقدار خطتك، فاجعل الزيادة ربطًا وسردًا لما سبق، ولا تغيّر مقدار خطتك تلقائيًا.</p>'
   +'<h4>الورد اليومي (مستقل عن الحفظ والتثبيت)</h4><div class="quran-path-chips">'+wardChips+'</div><p class="muted small">الورد قراءة يومية مستقلة لا تُغني عن الحفظ الجديد ولا عن التثبيت، ولا يُحسب إنجازه بدلًا عنهما. تُسجّل الثلاثة مفصولة في حسابك، ولا تُخلط نقاطها بعضها ببعض.</p></section>';
 }
 
@@ -2857,7 +3078,7 @@ function quranJourneyIdentityMarkup(info,todayData,summary,plan,levels){
     +(planEntry?'<p class="muted small">مسار الختمة المسجّل في خطتك: <strong>'+esc(planEntry.name)+'</strong>'+(planEntry.duration_days?' · '+Number(planEntry.duration_days)+' يومًا':' · مدة مرنة')+'. هذه مدة المسار الاختياري، وليست مشتقة من الورد.</p>':"")
     +'</section>';
 }
-function quranJourneyStatusMarkup(todayData,summary,monthLogs,available=true){
+function quranJourneyStatusMarkup(todayData,summary,monthLogs,available=true,monthlyTests=null){
   const logs=monthLogs||[];
   const today=todayData?.logs||{};
   const link=today.hifz?.linked_scope||"";
@@ -2865,6 +3086,10 @@ function quranJourneyStatusMarkup(todayData,summary,monthLogs,available=true){
   const counts=kind=>quranApprovalCounts(quranRowsOfKind(logs,kind));
   const statusRow=(label,c)=>'<div class="quran-journey-status-row"><strong>'+esc(label)+'</strong><span>مسجّل '+c.registered+' · معتمد '+c.approved+' · بانتظار الاعتماد '+c.pending+' · مرفوض '+c.rejected+'</span></div>';
   const totals=summary?.totals||{},stations=summary?.stations||{},makeups=summary?.makeups||{};
+  const monthlyKnown=monthlyTests&&Array.isArray(monthlyTests.tests);
+  const latestMonthly={};
+  if(monthlyKnown){const sorted=[...monthlyTests.tests].sort((a,b)=>String(b.month||"").localeCompare(String(a.month||""))||String(b.recorded_at||b.created_at||"").localeCompare(String(a.recorded_at||a.created_at||"")));for(const row of sorted){if(QURAN_KIND_UI[row.kind]&&!latestMonthly[row.kind])latestMonthly[row.kind]=row;}}
+  const monthlyLine=monthlyKnown?'<p class="muted small">آخر الاختبارات الشهرية المسجلة:</p><div class="quran-journey-cumulative">'+["hifz","thabit","ward"].map(k=>{const r=latestMonthly[k];return '<span>'+esc(QURAN_KIND_UI[k].label)+' الشهري: '+(r?esc(r.month||"")+' · '+Number(r.grade_percent||0)+'% · '+(r.status==="pass"?"ناجح":"راسب"):"لا نتيجة مسجلة")+'</span>'}).join("")+'</div>':"";
   return '<section class="card quran-journey-status"><div class="section-head"><div><span class="eyebrow">المسجّل والمعتمد</span><h3>ما سجّلته وما اعتمده الشيخ</h3><p>الحفظ والتثبيت اللذان يسجلهما الطالب يبقيان معلّقين حتى قرار الشيخ، أما الورد فيُعتمد فور تسجيله. الأعداد من سجلات الشهر الحالي.</p></div></div>'
     +'<div class="quran-journey-status-grid">'
     +(available?statusRow("الحفظ الجديد",counts("hifz"))+statusRow("التثبيت",counts("thabit"))+statusRow("الورد",counts("ward")):'<div class="notice error">تعذر تحميل سجلات الشهر الحالي؛ لا تُعرض أعداد ناقصة على أنها صفر.</div>')
@@ -2873,6 +3098,7 @@ function quranJourneyStatusMarkup(todayData,summary,monthLogs,available=true){
     +(link?esc(link)+(linkStatus?' <span class="pill '+(linkStatus==="approved"?"is-good":"is-warn")+'">'+(linkStatus==="approved"?"معتمد":"بانتظار الاعتماد")+'</span>':""):"لم يُسجَّل رابط لهذا اليوم.")
     +'<small>يظهر رابط اليوم الحالي فقط؛ موضع كل يوم محسوب في الجدول الشهري من سجلاتك المعتمدة.</small></div>'
     +'<p class="muted small">الإجمالي التراكمي المعتمد (كل الفترات):</p><div class="quran-journey-cumulative"><span>الحفظ المعتمد: '+Number(totals.hifz?.days||0)+' يومًا</span><span>التثبيت المعتمد: '+Number(totals.thabit?.days||0)+' يومًا</span><span>الورد المعتمد: '+Number(totals.ward?.days||0)+' يومًا</span><span>المحطات المعتمدة: '+Number(stations.approved||0)+' / 4</span><span>استدراكات مفتوحة: '+Number((makeups.open||0)+(makeups.planned||0))+'</span></div>'
+    +monthlyLine
     +'<p class="muted small">الموضع في المصحف محسوب لكل سجل حفظ من أول ثمن في خطتك زائد أثمان سجلاتك المعتمدة حتى ذلك اليوم، ويظهر في الجدول الشهري والأسبوعي تحت «الموضع».</p>'
     +'</section>';
 }
@@ -2961,7 +3187,7 @@ function quranScheduleMarkup(pathData,todayData,summary,monthLogs,extras={}){
  for(let i=0;i<trailing;i++)cells+='<div class="qcal-cell is-empty" aria-hidden="true"></div>';
  const weekly=quranWeeklyPlan(info);
  return quranJourneyIdentityMarkup(info,todayData,summary,plan,levels)
-   +quranJourneyStatusMarkup(todayData,summary,currentLogs,monthHistory[currentMonth]!==null)
+   +quranJourneyStatusMarkup(todayData,summary,currentLogs,monthHistory[currentMonth]!==null,extras.monthlyTests||null)
    +'<section class="card quran-journey-week"><div class="section-head"><div><span class="eyebrow">الجدول الأسبوعي</span><h3>أسابيع '+esc(monthLabel)+'</h3><p>مشتق من سجلات الشهر: «المعتمد» يدخل في التقدم، و«بانتظار الاعتماد» و«مرفوض» يظهران منفصلين.</p></div><button class="btn secondary" type="button" data-sch-print="all">طباعة رحلتي</button></div>'
    +'<div class="quran-journey-week-plan"><span>أيام العمل المعلنة: '+weekly.workDays+'</span><span>المخطط الأسبوعي للورد: '+esc(weekly.ward)+'</span><span>المخطط الأسبوعي للتثبيت: '+esc(weekly.thabit)+'</span><span>الحفظ: '+esc(weekly.hifz)+'</span></div>'
    +'<div class="quran-journey-week-plan" aria-label="إيقاع الأسبوع المطلوب"><span>المطلوب: الأحد–الخميس أيام عمل</span><span>الجمعة: تسميع مع الرفيق</span><span>السبت: راحة واستدراك</span><span>أسبوع الاستدراك الشهري: تنبيه مستقل يعلنه الشيخ</span></div>'
@@ -3131,12 +3357,15 @@ let ihsanScannerAssetsPromise=null;
 function ihsanLoadScript(src){return new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=src;script.async=true;script.onload=resolve;script.onerror=()=>reject(new Error("تعذر تحميل أداة المسح: "+src));document.head.appendChild(script)})}
 function ensureScannerAssets(){if(window.IhsanScanner)return Promise.resolve();if(!ihsanScannerAssetsPromise){ihsanScannerAssetsPromise=(async()=>{if(!("BarcodeDetector" in window)&&typeof window.jsQR!=="function")await ihsanLoadScript("/jsQR.js?v=20261121-22");await ihsanLoadScript("/scanner.js?v=20261121-22")})().catch(error=>{ihsanScannerAssetsPromise=null;throw error})}return ihsanScannerAssetsPromise}
 // ---- واجهة الشيخ: المسح والمتابعة (QR حقيقي أو اختيار يدوي) ----
-async function scanPage(v){
+async function scanPage(v,opts={}){
+  const manualScanMode=Boolean(opts.manual);
+  v.__scanManual=manualScanMode;
   if(!["admin","teacher","director","supervisor"].includes(S.user.role)){v.innerHTML=head("المسح والمتابعة","هذه الصفحة متاحة للشيخ أو المشرف أو المدير فقط.");return}
   const scannerReady=ensureScannerAssets();
   if(!S.groups.length||!S.students.length)await load();
   await scannerReady;
   const groups=assignedGroups(),allowedGroupIds=new Set(groups.map(g=>String(g.id)));
+  refreshCardIndexInBackground();
   const students=S.students.filter(st=>allowedGroupIds.has(String(st.group_id))).slice().sort((a,b)=>compareStudentNames(a.name,b.name));
   v.__scanStudents=students;
   const taskDefinitions=[
@@ -3237,7 +3466,9 @@ async function scanPage(v){
     if(ok)status.textContent="وجّه الكاميرا للبطاقة";else scanning=false;
   });
   v.querySelector("#scan-stop").addEventListener("click",()=>{scanning=false;try{window.IhsanScanner.stop()}catch{}status.textContent="الكاميرا متوقفة."});
+  if(manualScanMode){taskType.value="attendance,hifz";const _setupEl=v.querySelector(".scan-task-setup");if(_setupEl)_setupEl.hidden=true}
   setPickerOpen(true);updateTask();
+  if(manualScanMode){const _st=v.querySelector("#scan-status");if(_st)_st.textContent="امسح بطاقة الطالب لفتح ملفه يدويًا — المسح وحده لا يضيف نقاطًا"}
   if(S.scanStudentId&&students.some(st=>String(st.id)===String(S.scanStudentId))&&taskType.value&&taskDate.value){
     const existing=students.find(st=>String(st.id)===String(S.scanStudentId));S.scanGroupId=String(existing.group_id||"");renderScanPanel(v,S.scanStudentId);
   }
@@ -3250,7 +3481,47 @@ async function handleScannedText(v,raw){
   const kind=parts[0];
   if(parts.length<3||!["add_points","profile","login"].includes(kind)){toast("هذا الرمز ليس بطاقة طالب صالحة أو أنه غير مكتمل",true);return}
   const cardId=parts[1],secret=parts.slice(2).join(".");
+  const manualMode=Boolean(v.__scanManual);
+  const finishWithStudent=resolvedStudent=>{
+    const rosterStudent=(v.__scanStudents||[]).find(st=>String(st.id)===String(resolvedStudent&&resolvedStudent.id));
+    if(!rosterStudent){toast("هذا الطالب خارج نطاق صلاحيتك؛ لم تُفتح المتابعة.",true);return null}
+    // المطابقة دائمًا بمعرّف الطالب الثابت من القائمة، لا بالاسم أبدًا.
+    S.scanGroupId=String(rosterStudent.group_id||"");
+    S.scanStudentId=String(rosterStudent.id);
+    return rosterStudent;
+  };
+  const handleOfflineScan=async()=>{
+    const entry=await identifyCardOffline(kind,cardId,secret);
+    if(!entry){toast("تعذّر التعرّف على البطاقة دون اتصال؛ هذه البطاقة غير محفوظة على هذا الجهاز أو رمزها غير مطابق.",true);return}
+    const rosterStudent=finishWithStudent({id:entry.studentId});
+    if(!rosterStudent)return;
+    const name=String(rosterStudent.name||entry.name||"طالب");
+    if(manualMode){
+      toast("تم التعرّف على "+name+" — سجّل الحضور أو الحفظ يدويًا أدناه (المسح وحده لا يضيف نقاطًا)");
+    }else{
+      const taskIds=String(S.scanTaskType||safeStore.get("ihsan_scan_task_type")||"").split(",").filter(id=>["attendance","hifz"].includes(id));
+      if(taskIds.includes("attendance")){
+        const date=S.scanDate||localDateISO();
+        enqueueSyncOp({path:"/attendance",method:"POST",body:{group_id:String(rosterStudent.group_id||""),date,items:[{student_id:String(rosterStudent.id),status:"present",note:"تسجيل حضور آلي بمسح بطاقة الطالب دون اتصال؛ يُزامن عند عودة الشبكة"}]},label:"حضور آلي (بطاقة) — "+name+" · "+date,logicalKey:"attendance:"+String(rosterStudent.group_id||"")+":"+date});
+        toast("حضور "+name+" حُفظ على هذا الجهاز وسيُزامن عند عودة الشبكة");
+      }else toast("تم التعرّف على "+name+" — حدّد الحفظ أدناه يدويًا");
+    }
+    renderScanPanelOffline(v,String(rosterStudent.id));
+  };
+  if(!navigator.onLine){await handleOfflineScan();return}
   try{
+    if(manualMode){
+      // المسح اليدوي يعرّف الطالب فقط دون مهمة حضور/حفظ، فلا تُمنح نقاط بالمسح وحده؛
+      // التسجيل اليدوي للحضور أو الحفظ يتم من لوحة الطالب أدناه بأزرار الشيخ الصريحة.
+      const result=await api("/cards/resolve",{method:"POST",body:JSON.stringify({kind,card_id:cardId,secret})});
+      const student=result&&result.student;
+      if(!student||!student.id)throw new Error("تعذر قراءة بيانات البطاقة");
+      const rosterStudent=finishWithStudent(student);
+      if(!rosterStudent)return;
+      toast("تم التعرّف على "+String(rosterStudent.name||"الطالب")+" — سجّل الحضور أو الحفظ يدويًا أدناه (المسح وحده لا يضيف نقاطًا)");
+      renderScanPanel(v,String(rosterStudent.id));
+      return;
+    }
     const taskIds=String(S.scanTaskType||safeStore.get("ihsan_scan_task_type")||"").split(",").filter(id=>["attendance","hifz"].includes(id));
     if(!taskIds.length||!S.scanDate){toast("اختر الحضور أو الحفظ أولًا.",true);return}
     if(kind!=="add_points"&&kind!=="login"){toast("هذا الرمز غير مخصص لمسح مهام الشيخ.",true);return}
@@ -3261,12 +3532,8 @@ async function handleScannedText(v,raw){
     }
     const result=results[0],student=result&&result.student;
     if(!student||!student.id)throw new Error("تعذر قراءة بيانات البطاقة");
-    const authorizedRoster=v.__scanStudents||[];
-    const rosterStudent=authorizedRoster.find(st=>String(st.id)===String(student.id));
-    if(!rosterStudent){toast("هذا الطالب خارج نطاق صلاحيتك؛ لم تُفتح المتابعة.",true);return}
-    // Use the roster row matched by immutable student ID; never match or award by name.
-    S.scanGroupId=String(rosterStudent.group_id||"");
-    S.scanStudentId=String(rosterStudent.id);
+    const rosterStudent=finishWithStudent(student);
+    if(!rosterStudent)return;
     const attendanceResult=results.find((_,i)=>tasks[i]==="attendance");
     const name=String(rosterStudent.name||student.name||"طالب");
     if((kind==="add_points"||kind==="login")&&tasks.length>1){
@@ -3276,7 +3543,54 @@ async function handleScannedText(v,raw){
     else if((kind==="add_points"||kind==="login")&&tasks[0]==="hifz")toast("حفظ "+name+" — حدد المقدار والجودة أسفله لتُعتمد النقاط.");
     else toast("تم ربط البطاقة بالطالب: "+name+" · "+({add_points:"رمز إضافة النقاط",profile:"رمز الملف الشخصي",login:"رمز الدخول"}[kind]||"بطاقة"));
     renderScanPanel(v,String(rosterStudent.id));
-  }catch(error){toast(error.message||"تعذر استخدام البطاقة",true)}
+  }catch(error){
+    if(isOfflineNetworkError(error)){await handleOfflineScan();return}
+    toast(error.message||"تعذر استخدام البطاقة",true)
+  }
+}
+async function renderScanPanelOffline(v,studentId){
+  const host=v.querySelector("#scan-panel");if(!host)return;
+  const cached=loadRosterCache();
+  const student=(S.students||[]).find(st=>String(st.id)===String(studentId))||((cached&&cached.students)||[]).find(st=>String(st.id)===String(studentId));
+  if(!student){host.innerHTML='<div class="notice error">تعذّر العثور على بيانات الطالب المخزنة على هذا الجهاز؛ اتصل بالشبكة مرة واحدة ثم أعد المسح.</div>';return}
+  const date=S.scanDate||localDateISO();
+  const groupName=((S.groups||[]).find(g=>String(g.id)===String(student.group_id))||{}).name||"";
+  host.innerHTML='<section class="card scan-panel-card"><div class="section-head"><div><span class="eyebrow">وضع عدم الاتصال · '+esc(date)+'</span><h3>'+esc(studentDisplayName(student.name||"طالب"))+'</h3><p>'+esc(groupName)+'</p></div></div>'
+   +'<div class="notice">أنت غير متصل. ستُحفظ العمليات التالية على هذا الجهاز وتُزامن تلقائيًا عند عودة الشبكة، دون تكرار.</div>'
+   +'<h4>تسجيل الحضور يدويًا</h4><div class="student-actions">'+[["present","حاضر"],["late","متأخر"],["absent","غائب"],["excused","بعذر"]].map(([st,l])=>'<button type="button" class="btn secondary" data-off-att="'+st+'">'+l+'</button>').join("")+'</div>'
+   +'<h4>تسجيل حفظ اليوم يدويًا</h4><form id="off-quran-form" class="form-grid"><label class="field">نوع التسجيل<select name="kind"><option value="hifz">الحفظ الجديد</option><option value="thabit">التثبيت</option><option value="ward">الورد اليومي</option></select></label><label class="field">المقدار<input type="number" step="0.01" min="0" max="1000" name="amount" required></label><label class="field">الوحدة<select name="unit"><option>ثمن حزب</option><option>وجه</option><option>صفحة</option><option>حزب</option><option>نصف حزب</option><option>ربع حزب</option><option>حزبان</option><option>أربعة أحزاب</option></select></label><label class="field">جودة الحفظ<select name="quality"><option value="perfect">بلا أخطاء · 30</option><option value="tajweed">بالتجويد · 25</option><option value="ordinary" selected>عادي · 20</option></select></label><label class="field full">ملاحظات<input name="notes" maxlength="600" placeholder="اختياري"></label><button class="btn" type="submit">حفظ على الجهاز للمزامنة</button></form>'
+   +'<h4>المهام اليومية الأخرى</h4><form id="off-effort-form" class="scan-daily-effort"><div class="scan-daily-effort-grid">'+EFFORT_TASKS.filter(([key])=>!["thabit","wird"].includes(key)).map(([key,label])=>'<label class="field">'+esc(label)+'<select data-off-effort-task="'+key+'">'+effortStatusOptions("")+'</select></label>').join("")+'</div><button class="btn" type="submit">حفظ المهام على الجهاز</button></form></section>';
+  const attLabel={present:"حاضر",late:"متأخر",absent:"غائب",excused:"بعذر"};
+  host.querySelectorAll("[data-off-att]").forEach(btn=>btn.onclick=async()=>{
+    btn.disabled=true;
+    try{
+      const r=await saveFollowUpOp("/attendance","POST",{group_id:String(student.group_id||""),date,items:[{student_id:String(student.id),status:btn.dataset.offAtt}]},"حضور يدوي — "+(student.name||"الطالب")+" · "+date,"attendance:"+String(student.group_id||"")+":"+date);
+      if(!r.queued)toast("تم تسجيل الحضور: "+(attLabel[btn.dataset.offAtt]||""));
+    }catch(error){toast(error.message,true)}
+    btn.disabled=false;
+  });
+  const qf=host.querySelector("#off-quran-form");
+  qf?.addEventListener("submit",async e=>{
+    e.preventDefault();const data=new FormData(qf),kind=data.get("kind"),button=qf.querySelector('button[type="submit"]');button.disabled=true;
+    const body={student_id:String(student.id),kind,day:date,amount:Number(data.get("amount")),unit:data.get("unit"),quality:kind==="hifz"?data.get("quality"):"",repetitions:0,notes:String(data.get("notes")||"")};
+    try{
+      const r=await saveFollowUpOp("/quran/daily","POST",body,({hifz:"حفظ",thabit:"تثبيت",ward:"ورد"}[kind]||"قرآن")+" — "+(student.name||"الطالب")+" · "+date,"quran-daily:"+student.id+":"+date+":"+kind);
+      if(r.queued){button.disabled=false;return}
+      toast("تم تسجيل الإنجاز");qf.reset();
+    }catch(error){toast(error.message,true);button.disabled=false}
+  });
+  const ef=host.querySelector("#off-effort-form");
+  ef?.addEventListener("submit",async e=>{
+    e.preventDefault();
+    const checks=Object.fromEntries([...ef.querySelectorAll("[data-off-effort-task]")].map(sel=>[sel.dataset.offEffortTask,sel.value]).filter(([,value])=>value));
+    if(!Object.keys(checks).length)return toast("اختر حالة مهمة واحدة على الأقل",true);
+    const button=ef.querySelector('button[type="submit"]');button.disabled=true;
+    try{
+      const r=await saveFollowUpOp("/effort","POST",{group_id:String(student.group_id||""),date,items:[{student_id:String(student.id),checks}]},"مهام يومية — "+(student.name||"الطالب")+" · "+date,"effort:"+String(student.group_id||"")+":"+date);
+      if(r.queued){button.disabled=false;return}
+      toast("تم حفظ المهام اليومية");
+    }catch(error){toast("تعذّر حفظ المهام: "+error.message,true);button.disabled=false}
+  });
 }
 
 async function renderScanPanel(v,studentId){
@@ -3295,7 +3609,10 @@ async function renderScanPanel(v,studentId){
     S.user.role==="admin"?api("/points/referrals?student_id="+encodeURIComponent(studentId)):Promise.resolve([]),
     S.scanGroupId?api("/effort?group_id="+encodeURIComponent(S.scanGroupId)+"&date="+encodeURIComponent(todayIso)):Promise.resolve([])
   ]);
-  if(res[0].status!=="fulfilled"){host.innerHTML='<div class="notice error">'+esc(res[0].reason?.message||"تعذر تحميل بيانات الطالب")+'</div>';return}
+  if(res[0].status!=="fulfilled"){
+    if(isOfflineNetworkError(res[0].reason)){await renderScanPanelOffline(v,studentId);return}
+    host.innerHTML='<div class="notice error">'+esc(res[0].reason?.message||"تعذر تحميل بيانات الطالب")+'</div>';return
+  }
   summary=res[0].value;
   pathData=res[1].status==="fulfilled"?res[1].value:{enrolled:false};
   today=res[2].status==="fulfilled"?res[2].value:{enrolled:false,logs:{}};
@@ -3370,14 +3687,15 @@ async function renderScanPanel(v,studentId){
     if(!Object.keys(checks).length)return toast("اختر حالة مهمة واحدة على الأقل",true);
     button.disabled=true;
     try{
-      const result=await api("/effort",{method:"POST",body:JSON.stringify({group_id:s.group_id,date:todayIso,items:[{student_id:studentId,checks}]})});
-      toast("تم حفظ "+Number(result.saved||Object.keys(checks).length)+" من المهام اليومية");
+      const r=await saveFollowUpOp("/effort","POST",{group_id:s.group_id,date:todayIso,items:[{student_id:studentId,checks}]},"مهام يومية — "+(s.name||"الطالب")+" · "+todayIso,"effort:"+s.group_id+":"+todayIso);
+      if(r.queued){button.disabled=false;return}
+      toast("تم حفظ "+Number(r.result.saved||Object.keys(checks).length)+" من المهام اليومية");
       await refresh();
     }catch(error){button.disabled=false;toast("تعذّر حفظ المهام: "+error.message,true)}
   });
   host.querySelectorAll("[data-scan-att]").forEach(btn=>btn.onclick=async()=>{
     btn.disabled=true;
-    try{await api("/attendance",{method:"POST",body:JSON.stringify({group_id:s.group_id,date:todayIso,items:[{student_id:studentId,status:btn.dataset.scanAtt}]})});
+    try{const r=await saveFollowUpOp("/attendance","POST",{group_id:s.group_id,date:todayIso,items:[{student_id:studentId,status:btn.dataset.scanAtt}]},"حضور — "+(s.name||"الطالب")+" · "+todayIso,"attendance:"+s.group_id+":"+todayIso);if(r.queued){btn.disabled=false;return}
       const label={present:"حاضر",absent:"غائب",late:"متأخر",excused:"بعذر"}[btn.dataset.scanAtt]||btn.dataset.scanAtt;
       toast("تم تسجيل الحضور: "+label);await refresh()}
     catch(error){btn.disabled=false;toast(error.message,true)}
@@ -3395,7 +3713,7 @@ async function renderScanPanel(v,studentId){
       const kind=form.dataset.scanQuran,button=form.querySelector('button[type="submit"]'),data=new FormData(form);
       if(kind==="hifz"&&!data.get("quality")){toast("اختر جودة الحفظ: بلا أخطاء، بالتجويد، أو عادي",true);return}
       button.disabled=true;
-      try{const result=await api("/quran/daily",{method:"POST",body:JSON.stringify({student_id:studentId,kind,amount:Number(data.get("amount")),unit:data.get("unit"),quality:data.get("quality")||"",repetitions:Number(data.get("repetitions")||0),notes:data.get("notes")||""})});
+      try{const r=await saveFollowUpOp("/quran/daily","POST",{student_id:studentId,kind,day:todayIso,amount:Number(data.get("amount")),unit:data.get("unit"),quality:data.get("quality")||"",repetitions:Number(data.get("repetitions")||0),notes:data.get("notes")||""},"إنجاز قرآني — "+(s.name||"الطالب")+" · "+todayIso,"quran-daily:"+studentId+":"+todayIso+":"+kind);if(r.queued){button.disabled=false;return}const result=r.result;
         const awarded=(result.awards||[]).find(a=>a.status==="awarded"&&a.kind==="achievement")?.points||Number(result.points_preview||0);
         toast("تم تسجيل "+({hifz:"الحفظ الجديد",thabit:"التثبيت",ward:"الورد"}[kind]||"الإنجاز")+(awarded?" — أُضيفت "+awarded+" نقطة":""));await refresh()}
       catch(error){button.disabled=false;toast(error.message,true)}
@@ -3481,11 +3799,11 @@ async function joinRequestsPage(v){
   try{requests=await api("/join/requests?status="+encodeURIComponent(status))}catch(error){v.innerHTML=head("طلبات الانضمام","تعذر تحميل الطلبات.")+'<div class="notice error">'+esc(error.message)+'</div>';return}
   const schoolReqs=requests.filter(r=>r.kind==="school_join"),teacherReqs=requests.filter(r=>r.kind==="teacher_request");
   const schoolGroups={};for(const r of schoolReqs)if(r.school_id&&!(r.school_id in schoolGroups))schoolGroups[r.school_id]=await groupsFor(r.school_id);
-  const kindLabel={school_join:"انضمام طالب إلى المدرسة",teacher_request:"انضمام بصفة شيخ/معلم"};
+  const kindLabel={school_join:"طلب انضمام طالب",teacher_request:"طلب انضمام بصفة شيخ/معلم"};
   const statusLabel={pending:"قيد الاعتماد",approved:"معتمد",rejected:"مرفوض",cancelled:"ملغى"};
   const rowHtml=(r)=>{
    const decided=r.status!=="pending";
-   const title='<strong>'+esc(r.user_name||"—")+'</strong>'+(decided?'':' <span class="pill pending">قيد الاعتماد</span>')+'<small>'+esc(r.user_email||"")+' · '+esc(kindLabel[r.kind]||r.kind)+(r.school_name?' · '+esc(r.school_name):"")+' · '+esc(pointsDate(r.created_at))+'</small>'+(r.requested_note?'<small>ملاحظة: '+esc(r.requested_note)+'</small>':"")+(decided?'<small>القرار: '+esc(statusLabel[r.status]||r.status)+(r.decision_note?' — '+esc(r.decision_note):"")+'</small>':"");
+   const title='<strong>'+esc(r.user_name||"—")+'</strong>'+(decided?'':' <span class="pill pending">قيد الاعتماد</span>')+'<small>'+esc(r.user_email||"")+' · '+esc(kindLabel[r.kind]||r.kind)+' · '+esc(pointsDate(r.created_at))+'</small>'+(r.requested_note?'<small>ملاحظة: '+esc(r.requested_note)+'</small>':"")+(decided?'<small>القرار: '+esc(statusLabel[r.status]||r.status)+(r.decision_note?' — '+esc(r.decision_note):"")+'</small>':"");
    if(decided)return '<div class="list-row"><div>'+title+'</div><span class="pill'+(r.status==="pending"?" pending":"")+'">'+esc(statusLabel[r.status]||r.status)+'</span></div>';
    if(!canReviewKind(r))return '<div class="list-row"><div>'+title+'</div><div class="muted small">الاعتماد من اختصاص المدير أو الإدارة فقط</div></div>';
    let controls='';
@@ -3524,7 +3842,7 @@ function myJoinRequestsHtml(requests){
  const kindLabel={school_join:"انضمام طالب",teacher_request:"بصفة شيخ/معلم"};
  const statusLabel={pending:"قيد الاعتماد",approved:"معتمد",rejected:"مرفوض",cancelled:"ملغى"};
  if(!requests.length)return '<div class="empty">لا توجد طلبات بعد.</div>';
- return '<div class="list">'+requests.map(r=>'<div class="list-row"><div><strong>'+esc(kindLabel[r.kind]||r.kind)+(r.school_name?' · '+esc(r.school_name):"")+'</strong><small>'+esc(pointsDate(r.created_at))+(r.requested_note?' · '+esc(r.requested_note):"")+(r.decision_note?' · رد الإدارة: '+esc(r.decision_note):"")+'</small></div><div class="student-actions"><span class="pill'+(r.status==="pending"?" pending":"")+'">'+esc(statusLabel[r.status]||r.status)+'</span>'+(r.status==="pending"?'<button class="btn danger sm" type="button" data-join-cancel="'+esc(r.id)+'">إلغاء الطلب</button>':"")+'</div></div>').join("")+'</div>';
+ return '<div class="list">'+requests.map(r=>'<div class="list-row"><div><strong>'+esc(kindLabel[r.kind]||r.kind)+'</strong><small>'+esc(pointsDate(r.created_at))+(r.requested_note?' · '+esc(r.requested_note):"")+(r.decision_note?' · رد الإدارة: '+esc(r.decision_note):"")+'</small></div><div class="student-actions"><span class="pill'+(r.status==="pending"?" pending":"")+'">'+esc(statusLabel[r.status]||r.status)+'</span>'+(r.status==="pending"?'<button class="btn danger sm" type="button" data-join-cancel="'+esc(r.id)+'">إلغاء الطلب</button>':"")+'</div></div>').join("")+'</div>';
 }
 async function wireJoinCancels(v,onDone){
  v.querySelectorAll("[data-join-cancel]").forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{await api("/join/requests/"+encodeURIComponent(btn.dataset.joinCancel)+"/cancel",{method:"POST",body:"{}"});toast("أُلغي الطلب");if(onDone)await onDone()}catch(error){btn.disabled=false;toast(error.message,true)}});
@@ -3534,10 +3852,10 @@ async function joinSectionHtml(opts){
  let requests=[];try{requests=await api("/join/my-requests")}catch{requests=[]}
  const pendingSchool=requests.find(r=>r.kind==="school_join"&&r.status==="pending");
  const pendingTeacher=requests.find(r=>r.kind==="teacher_request"&&r.status==="pending");
- let html='<section class="card"><div class="section-head"><div><span class="eyebrow">الانضمام</span><h3>طلب الانضمام إلى المدرسة أو كمعلم</h3><p>يُعتمد طلبك من الشيخ أو من الإدارة المختصة، ولا تتغير صلاحياتك قبل الاعتماد.</p></div></div>'+myJoinRequestsHtml(requests);
+ let html='<section class="card"><div class="section-head"><div><span class="eyebrow">الانضمام</span><h3>طلب الانضمام إلى الأكاديمية أو كمعلم</h3><p>يُعتمد طلبك من الشيخ أو من الإدارة المختصة، ولا تتغير صلاحياتك قبل الاعتماد.</p></div></div>'+myJoinRequestsHtml(requests);
  if(!pendingSchool){
   let schools=[];try{const d=await api("/public/signup-options");schools=(d&&d.schools)||[]}catch{}
-  html+='<form id="join-school-form" class="form-grid"><label class="field">المدرسة<select name="school_id" required><option value="">اختر المدرسة…</option>'+schools.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("")+'</select></label><label class="field">ملاحظة (اختياري)<input name="note" maxlength="500" placeholder="مثال: أحفظ ثلاثة أجزاء"></label><div class="wide"><button class="btn" type="submit">قدّم طلب انضمام كطالب</button></div></form>';
+  html+='<form id="join-school-form" class="form-grid"><input type="hidden" name="school_id" value="'+esc(schools[0]?.id||"")+'"><label class="field">ملاحظة (اختياري)<input name="note" maxlength="500" placeholder="مثال: أحفظ ثلاثة أجزاء"></label><div class="wide"><button class="btn" type="submit">قدّم طلب انضمام كطالب</button></div></form>';
  }
  if(opts.showTeacher&&!pendingTeacher){html+='<form id="join-teacher-form" class="form-grid"><label class="field wide">ملاحظة لطلب الانضمام بصفة شيخ/معلم (اختياري)<input name="note" maxlength="500" placeholder="مثال: حافظ لكتاب الله، وخبرة في تعليم الناشئة"></label><div class="wide"><button class="btn secondary" type="submit">طلب الانضمام بصفة شيخ/معلم</button></div></form>'}
  html+='</section>';
@@ -3745,7 +4063,7 @@ if(S.user?.role==="student"&&!S.user?.group_id)return pendingStudentHome(v);
 const d=await api("/dashboard");let html="";
 if(S.user.role!=="student"){
   html+=await staffTodayBoard(d);
-  const studentLabel=S.user.role==="director"?"طلاب المدرسة":"الطلاب";
+  const studentLabel="الطلاب";
   const visibleGroups=["teacher","director","supervisor"].includes(S.user.role)?assignedGroups():S.groups;
   const visibleStudents=["teacher","director","supervisor"].includes(S.user.role)?S.students.filter(st=>visibleGroups.some(g=>String(g.id)===String(st.group_id))):S.students;
  const attendanceStat=["admin","director","teacher"].includes(S.user.role)?"":'<button type="button" class="stat stat-link" data-go="attendance"><span class="stat-icon" aria-hidden="true">'+navIcon("attendance")+'</span><small>معاينة الحضور الأسبوعي</small><strong>'+(d.attendance_marked??0)+'</strong></button>';
@@ -3834,7 +4152,7 @@ if(S.user.role==="teacher"){
  return;
 }
 const teacherOptions=(selected)=>'<option value="">غير معيّن</option>'+(S.user.role==="admin"?'<option value="'+esc(S.user.id)+'" '+(S.user.id===selected?'selected':'')+'>'+esc(honorificDisplayName(S.user.name,S.user.role))+' — مدير ومعلم</option>':"")+S.teachers.map(t=>'<option value="'+esc(t.id)+'" '+(t.id===selected?'selected':'')+'>'+esc(honorificDisplayName(t.name,"teacher"))+' ('+esc(t.username)+')</option>').join("");
-v.innerHTML=head("الأفواج والمعلمون والفرق","تنظيم واحد للأفواج والمعلمين والفرق والإشراف الطلابي.")+(S.user.role==="admin"?'<div class="organization-shortcuts"><button type="button" class="btn secondary" id="open-teachers-panel">إدارة المعلمين وتعيينهم</button><p class="muted small">تُسند مهمة مشرف الفرقة إلى طالب من الفوج نفسه، ويُعيّن كبير المشرفين من الطلبة المسجلين؛ هذا تكليف تنظيمي ولا يمنح صلاحيات إدارية في الحساب.</p></div>':"")+'<div class="card" id="group-create-panel"><form id="gform" class="form-grid"><div class="wide">'+field("اسم الفوج","name")+'</div><label class="field wide">المعلم المسؤول<select name="teacher_id">'+teacherOptions("")+'</select></label><div class="wide"><button class="btn">إضافة الفوج</button></div></form></div><div class="divider"></div><div class="list" id="groups-list-panel">'+(S.groups.length?S.groups.map(g=>'<section class="card group-admin-row"><div class="list-row"><div style="flex:1;min-width:220px"><strong>'+esc(g.name)+'</strong><small class="muted">'+esc((S.schools.find(s=>s.id===g.school_id)||{}).name||"المدرسة غير محددة")+'</small><label class="field small">المعلم المسؤول<select data-teacher-for="'+esc(g.id)+'">'+teacherOptions(g.teacher_id)+'</select></label></div><button type="button" class="btn secondary" data-edit-group="'+esc(g.id)+'">تعديل الفوج</button><button class="btn" data-save-group="'+esc(g.id)+'">حفظ التعيين</button><button class="btn danger" data-del="'+esc(g.id)+'">إيقاف</button></div><div id="group-edit-'+esc(g.id)+'" class="group-edit-host"></div></section>').join(""):'<div class="empty">لا توجد أفواج بعد.</div>')+'</div>'+(S.user.role==="admin"?'<section class="card" id="teachers-inline-panel"></section>':"");
+v.innerHTML=head("الأفواج والمعلمون والفرق","تنظيم واحد للأفواج والمعلمين والفرق والإشراف الطلابي.")+(S.user.role==="admin"?'<div class="organization-shortcuts"><button type="button" class="btn secondary" id="open-teachers-panel">إدارة المعلمين وتعيينهم</button><p class="muted small">تُسند مهمة مشرف الفرقة إلى طالب من الفوج نفسه، ويُعيّن كبير المشرفين من الطلبة المسجلين؛ هذا تكليف تنظيمي ولا يمنح صلاحيات إدارية في الحساب.</p></div>':"")+'<div class="card" id="group-create-panel"><form id="gform" class="form-grid"><div class="wide">'+field("اسم الفوج","name")+'</div><label class="field wide">المعلم المسؤول<select name="teacher_id">'+teacherOptions("")+'</select></label><div class="wide"><button class="btn">إضافة الفوج</button></div></form></div><div class="divider"></div><div class="list" id="groups-list-panel">'+(S.groups.length?S.groups.map(g=>'<section class="card group-admin-row"><div class="list-row"><div style="flex:1;min-width:220px"><strong>'+esc(g.name)+'</strong><label class="field small">المعلم المسؤول<select data-teacher-for="'+esc(g.id)+'">'+teacherOptions(g.teacher_id)+'</select></label></div><button type="button" class="btn secondary" data-edit-group="'+esc(g.id)+'">تعديل الفوج</button><button class="btn" data-save-group="'+esc(g.id)+'">حفظ التعيين</button><button class="btn danger" data-del="'+esc(g.id)+'">إيقاف</button></div><div id="group-edit-'+esc(g.id)+'" class="group-edit-host"></div></section>').join(""):'<div class="empty">لا توجد أفواج بعد.</div>')+'</div>'+(S.user.role==="admin"?'<section class="card" id="teachers-inline-panel"></section>':"");
 $("#open-teachers-panel")?.addEventListener("click",()=>$("#teachers-inline-panel")?.scrollIntoView({behavior:"smooth",block:"start"}));
 if($("#teachers-inline-panel"))await teachers($("#teachers-inline-panel"));
 if(S.user.role==="admin"){v.querySelector(".section-head")?.insertAdjacentHTML("afterend",'<nav class="hub-cards organization-hub" aria-label="أقسام إدارة الأفواج"><button type="button" class="hub-card" data-org-target="#group-create-panel"><span class="hub-card-icon">＋</span><strong>إضافة الفوج</strong><small>إنشاء فوج وتعيين معلمه</small></button><button type="button" class="hub-card" data-org-target="#groups-list-panel"><span class="hub-card-icon">▤</span><strong>الاطلاع على الأفواج والمعلمين</strong><small>عرض الأفواج والمعلمين المسؤولين</small></button><button type="button" class="hub-card" data-org-target="#groups-list-panel"><span class="hub-card-icon">♙</span><strong>إدارة المعلمين وتعيينهم</strong><small>تعديل التعيينات ومتابعة الحسابات</small></button><button type="button" class="hub-card" data-org-target="#teachers-inline-panel"><span class="hub-card-icon">◉</span><strong>حسابات المعلمين</strong><small>إنشاء حسابات المعلمين ومراجعتها</small></button><button type="button" class="hub-card" data-org-target="#team-supervisors-panel"><span class="hub-card-icon">◎</span><strong>الفرق ومشرفوها وكبير المشرفين</strong><small>كبير المشرفين يتابع جميع الفرق</small></button></nav>');v.querySelectorAll("[data-org-target]").forEach(b=>b.addEventListener("click",()=>{const target=v.querySelector(b.dataset.orgTarget);target?.scrollIntoView({behavior:"smooth",block:"start"});target?.classList.add("hub-target-focus");setTimeout(()=>target?.classList.remove("hub-target-focus"),1300)}));}
@@ -3842,13 +4160,13 @@ $("#gform").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,f=n
 v.querySelectorAll("[data-edit-group]").forEach(button=>button.addEventListener("click",()=>{
  const id=button.dataset.editGroup,g=S.groups.find(item=>String(item.id)===String(id)),host=v.querySelector("#group-edit-"+CSS.escape(id));if(!g||!host)return;
  if(host.dataset.open==="1"){host.innerHTML="";host.dataset.open="";button.textContent="تعديل الفوج";return}
- const schoolOptions='<option value="">اختر المدرسة</option>'+S.schools.map(s=>'<option value="'+esc(s.id)+'" '+(String(s.id)===String(g.school_id)?"selected":"")+'>'+esc(s.name)+'</option>').join("");
+
  const studentRows=S.students.filter(st=>String(st.group_id)===String(id));
  const destinations=S.groups.filter(other=>String(other.id)!==String(id));
- host.innerHTML='<form class="form-grid group-edit-form" data-group-edit-form="'+esc(id)+'"><label class="field wide">اسم الفوج<input name="name" required maxlength="120" value="'+esc(g.name)+'"></label><label class="field">المدرسة<select name="school_id" required>'+schoolOptions+'</select></label><label class="field">الشيخ المسؤول<select name="teacher_id">'+teacherOptions(g.teacher_id)+'</select></label><div class="wide form-actions"><button class="btn" type="submit">حفظ بيانات الفوج</button><button class="btn secondary" type="button" data-cancel-group-edit>إلغاء</button></div></form><div class="group-transfer-box"><h4>نقل طلاب هذا الفوج</h4><p class="muted small">سيُنقل الطلاب النشطون إلى الفوج المحدد، مع بقاء حساباتهم ونقاطهم وسجلاتهم وبطاقاتهم محفوظة.</p><div class="form-grid"><label class="field wide">الفوج الجديد<select id="group-transfer-target-'+esc(id)+'"><option value="">اختر الفوج المستقبِل</option>'+destinations.map(other=>'<option value="'+esc(other.id)+'">'+esc(other.name)+'</option>').join("")+'</select></label><div class="wide"><button type="button" class="btn secondary" data-transfer-group-students="'+esc(id)+'" '+(studentRows.length&&destinations.length?"":"disabled")+'>'+ (studentRows.length?"نقل "+studentRows.length+" طالبًا":"لا يوجد طلاب نشطون في هذا الفوج")+'</button></div></div></div>';
+ host.innerHTML='<form class="form-grid group-edit-form" data-group-edit-form="'+esc(id)+'"><label class="field wide">اسم الفوج<input name="name" required maxlength="120" value="'+esc(g.name)+'"></label><label class="field">الشيخ المسؤول<select name="teacher_id">'+teacherOptions(g.teacher_id)+'</select></label><div class="wide form-actions"><button class="btn" type="submit">حفظ بيانات الفوج</button><button class="btn secondary" type="button" data-cancel-group-edit>إلغاء</button></div></form><div class="group-transfer-box"><h4>نقل طلاب هذا الفوج</h4><p class="muted small">سيُنقل الطلاب النشطون إلى الفوج المحدد، مع بقاء حساباتهم ونقاطهم وسجلاتهم وبطاقاتهم محفوظة.</p><div class="form-grid"><label class="field wide">الفوج الجديد<select id="group-transfer-target-'+esc(id)+'"><option value="">اختر الفوج المستقبِل</option>'+destinations.map(other=>'<option value="'+esc(other.id)+'">'+esc(other.name)+'</option>').join("")+'</select></label><div class="wide"><button type="button" class="btn secondary" data-transfer-group-students="'+esc(id)+'" '+(studentRows.length&&destinations.length?"":"disabled")+'>'+ (studentRows.length?"نقل "+studentRows.length+" طالبًا":"لا يوجد طلاب نشطون في هذا الفوج")+'</button></div></div></div>';
  host.dataset.open="1";button.textContent="إخفاء التعديل";
  const form=host.querySelector("[data-group-edit-form]");
- form.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(form),save=form.querySelector('button[type="submit"]'),scrollY=window.scrollY;save.disabled=true;try{await api("/groups/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({name:fd.get("name"),school_id:fd.get("school_id"),teacher_id:fd.get("teacher_id")||null})});await load();shell();await page();window.scrollTo({top:scrollY,behavior:"auto"});toast("حُفظت تعديلات الفوج")}catch(err){toast(err.message||"تعذر تعديل الفوج",true);save.disabled=false}});
+ form.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(form),save=form.querySelector('button[type="submit"]'),scrollY=window.scrollY;save.disabled=true;try{await api("/groups/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({name:fd.get("name"),teacher_id:fd.get("teacher_id")||null})});await load();shell();await page();window.scrollTo({top:scrollY,behavior:"auto"});toast("حُفظت تعديلات الفوج")}catch(err){toast(err.message||"تعذر تعديل الفوج",true);save.disabled=false}});
  host.querySelector("[data-cancel-group-edit]").addEventListener("click",()=>{host.innerHTML="";host.dataset.open="";button.textContent="تعديل الفوج"});
  host.querySelector("[data-transfer-group-students]").addEventListener("click",async e=>{const transfer=e.currentTarget,target=v.querySelector("#group-transfer-target-"+CSS.escape(id))?.value;if(!target)return toast("اختر الفوج المستقبِل أولًا",true);const students=S.students.filter(st=>String(st.group_id)===String(id));if(!students.length)return toast("لا يوجد طلاب لنقلهم");if(!(await uiConfirm("نقل "+students.length+" طالبًا من «"+g.name+"» إلى «"+(S.groups.find(x=>String(x.id)===String(target))||{}).name+"»؟ ستبقى نقاطهم وسجلاتهم محفوظة.",{title:"نقل الطلاب بين الأفواج",tone:"warning",confirmLabel:"نقل"})))return;transfer.disabled=true;let moved=0;try{for(const student of students){await api("/students/"+encodeURIComponent(student.id),{method:"PATCH",body:JSON.stringify({group_id:target})});moved++}const scrollY=window.scrollY;await load();shell();await page();window.scrollTo({top:scrollY,behavior:"auto"});toast("نُقل "+moved+" طالبًا مع الحفاظ على سجلاتهم")}catch(err){toast("نُقل "+moved+" من "+students.length+"؛ تعذر إكمال الباقي: "+(err.message||"خطأ"),true);transfer.disabled=false;await load().catch(()=>{})}});
 }));
@@ -3975,7 +4293,7 @@ function students(v){
 const bulkAccountCandidates=()=>S.students.filter(s=>!s.user_id&&s.group_id&&S.groups.some(g=>g.id===s.group_id)).map(s=>s.id);
 
 const groupName=id=>(S.groups.find(g=>g.id===id)||{}).name||"بلا فوج";
-v.innerHTML=head("الطلاب","اختر الفوج لعرض طلابه منفصلين. الحسابات المرتبطة مسبقًا تبقى كما هي.")+(S.groups.length?'<div class="card"><details class="student-create-details"><summary class="btn" aria-controls="sform">إنشاء حساب طالب</summary><div class="student-create-body"><p class="muted small">أدخل اسم الطالب والفوج. تُولَّد كلمة مرور مؤقتة عشوائية وتُعرض مرة واحدة بعد الإنشاء، ويجب تغييرها عند أول دخول.</p><form id="sform" class="form-grid"><div>'+field("اسم الطالب الكامل","name")+'</div><label class="field">الفوج<select name="group_id" required><option value="">اختر الفوج</option>'+assignedGroups().map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><div class="wide"><button class="btn" type="submit">إنشاء حساب الطالب</button></div></form></div></details></div>':'<div class="notice">أنشئ فوجًا أولًا، ثم أضف الطلاب إليه.</div>')+'<div class="card"><div class="stats roster-account-stats"><div class="stat"><small>ملفات الطلاب</small><strong id="roster-total">0</strong></div><div class="stat"><small>لديهم حساب دخول</small><strong id="roster-linked">0</strong></div><div class="stat"><small>بحاجة إلى حساب</small><strong id="roster-missing">0</strong></div></div><div class="roster-filters"><label class="field">البحث عن طالب<input id="student-name-search" type="search" placeholder="اكتب الاسم أو اللقب..." autocomplete="off"></label><label class="field">المدرسة<select id="student-school-filter"><option value="all">كل المدارس</option>'+S.schools.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"ar")).map(school=>'<option value="'+esc(school.id)+'">'+esc(school.name)+'</option>').join("")+'</select></label><label class="field">فرز القائمة حسب الفوج<select id="student-group-filter"><option value="all">كل الأفواج — عرض منفصل</option>'+assignedGroups().slice().sort((a,b)=>a.name.localeCompare(b.name,"ar")).map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><label class="field">حالة الحساب<select id="student-login-filter"><option value="all">كل الطلاب</option><option value="missing">بلا حساب دخول</option><option value="linked">لديهم حساب دخول</option></select></label></div>'+(S.user.role==="admin"?'<div class="roster-actions"><button id="bulk-onboard-students" class="btn" type="button" '+(bulkAccountCandidates().length?'':'disabled')+'>تجهيز حسابات الطلاب ('+bulkAccountCandidates().length+')</button><p class="muted small">إجراء للمدير لتجهيز كل طالب نشط ضمن فوج ولا يملك حسابًا. تُولَّد كلمة مرور مؤقتة عشوائية لكل طالب وتُعرض مرة واحدة في جدول النتائج، ويجب تغييرها عند أول دخول. يُربط الحساب السابق غير المرتبط فقط إذا كان تطابق الاسم فريدًا من الطرفين؛ الأسماء الملتبسة تُترك للمراجعة ولا تُنشأ لها حسابات مكررة.</p></div>':'')+'<p class="muted small">تُنشأ الحسابات للطلاب الذين لا يملكون دخولًا ضمن الأفواج النشطة. الحسابات المرتبطة مسبقًا لا تُعاد كلمة مرورها ولا تُمس سجلات الطلاب.</p></div><div id="bulk-onboarding-results" aria-live="polite"></div><div id="students-roster"></div>';
+v.innerHTML=head("الطلاب","اختر الفوج لعرض طلابه منفصلين. الحسابات المرتبطة مسبقًا تبقى كما هي.")+(S.groups.length?'<div class="card"><details class="student-create-details"><summary class="btn" aria-controls="sform">إنشاء حساب طالب</summary><div class="student-create-body"><p class="muted small">أدخل اسم الطالب والفوج. تُولَّد كلمة مرور مؤقتة عشوائية وتُعرض مرة واحدة بعد الإنشاء، ويجب تغييرها عند أول دخول.</p><form id="sform" class="form-grid"><div>'+field("اسم الطالب الكامل","name")+'</div><label class="field">الفوج<select name="group_id" required><option value="">اختر الفوج</option>'+assignedGroups().map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><div class="wide"><button class="btn" type="submit">إنشاء حساب الطالب</button></div></form></div></details></div>':'<div class="notice">أنشئ فوجًا أولًا، ثم أضف الطلاب إليه.</div>')+'<div class="card"><div class="stats roster-account-stats"><div class="stat"><small>ملفات الطلاب</small><strong id="roster-total">0</strong></div><div class="stat"><small>لديهم حساب دخول</small><strong id="roster-linked">0</strong></div><div class="stat"><small>بحاجة إلى حساب</small><strong id="roster-missing">0</strong></div></div><div class="roster-filters"><label class="field">البحث عن طالب<input id="student-name-search" type="search" placeholder="اكتب الاسم أو اللقب..." autocomplete="off"></label><label class="field">فرز القائمة حسب الفوج<select id="student-group-filter"><option value="all">كل الأفواج — عرض منفصل</option>'+assignedGroups().slice().sort((a,b)=>a.name.localeCompare(b.name,"ar")).map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><label class="field">حالة الحساب<select id="student-login-filter"><option value="all">كل الطلاب</option><option value="missing">بلا حساب دخول</option><option value="linked">لديهم حساب دخول</option></select></label></div>'+(S.user.role==="admin"?'<div class="roster-actions"><button id="bulk-onboard-students" class="btn" type="button" '+(bulkAccountCandidates().length?'':'disabled')+'>تجهيز حسابات الطلاب ('+bulkAccountCandidates().length+')</button><p class="muted small">إجراء للمدير لتجهيز كل طالب نشط ضمن فوج ولا يملك حسابًا. تُولَّد كلمة مرور مؤقتة عشوائية لكل طالب وتُعرض مرة واحدة في جدول النتائج، ويجب تغييرها عند أول دخول. يُربط الحساب السابق غير المرتبط فقط إذا كان تطابق الاسم فريدًا من الطرفين؛ الأسماء الملتبسة تُترك للمراجعة ولا تُنشأ لها حسابات مكررة.</p></div>':'')+'<p class="muted small">تُنشأ الحسابات للطلاب الذين لا يملكون دخولًا ضمن الأفواج النشطة. الحسابات المرتبطة مسبقًا لا تُعاد كلمة مرورها ولا تُمس سجلات الطلاب.</p></div><div id="bulk-onboarding-results" aria-live="polite"></div><div id="students-roster"></div>';
 if(S.user.role==="admin")api("/admin/students/bulk-onboarding/status").then(status=>{if(status.completed)document.querySelector(".roster-actions")?.remove()}).catch(()=>{});
 const host=$("#students-roster");
 v.querySelector(".section-head")?.insertAdjacentHTML("afterend",'<nav class="hub-cards student-hub" aria-label="أقسام الطلاب"><button type="button" class="hub-card" data-student-target=".student-create-details"><span class="hub-card-icon">＋</span><strong>إنشاء حساب طالب</strong><small>إضافة حساب وربطه بالفوج</small></button><button type="button" class="hub-card" data-student-target="#student-name-search"><span class="hub-card-icon">⌕</span><strong>البحث عن طالب</strong><small>اكتب الاسم للوصول إلى ملف الطالب</small></button><button type="button" class="hub-card" data-student-target="#students-roster"><span class="hub-card-icon">♙</span><strong>الطلاب</strong><small>عرض القوائم حسب الأفواج</small></button></nav>');
@@ -3996,13 +4314,13 @@ if(!studentsReady){
  return;
 }
 const accessibleGroups=assignedGroups();
-const selectedSchool=$("#student-school-filter")?.value||"all";
+const selectedSchool="all";
  const groups=accessibleGroups.slice().sort((a,b)=>a.name.localeCompare(b.name,"ar")).filter(g=>selected==="all"||g.id===selected).filter(g=>selectedSchool==="all"||String(g.school_id)===selectedSchool);
 let html="";
 for(const g of groups){
 const list=S.students.filter(s=>s.group_id===g.id&&matchesLogin(s)).slice().sort((a,b)=>compareStudentNames(a.name,b.name));
-const schoolName=(S.schools.find(school=>String(school.id)===String(g.school_id))||{}).name||"";
-html+='<section class="card"><h3>'+esc(g.name)+' <span class="muted small">('+list.length+')</span></h3>'+(schoolName?'<p class="muted small">'+esc(schoolName)+' ← '+esc(g.name)+'</p>':"")+'<div class="list">'+(list.length?list.map(s=>{const availableGroups=accessibleGroups.filter(x=>x.id!==s.group_id);const actions=S.user.role==="student"?"":'<button class="btn secondary" data-profile-student="'+esc(s.id)+'">ملف الطالب</button>'+(!s.user_id?'<button class="btn" data-create-student-account="'+esc(s.id)+'">إنشاء دخول</button>':'<button class="btn" data-edit-student="'+esc(s.id)+'">تعديل الحساب</button><button class="btn secondary" data-reset-student-password="'+esc(s.id)+'">إعادة كلمة المرور</button>')+(availableGroups.length?'<details class="move-control"><summary class="btn secondary">نقل الفوج</summary><div class="move-control-options"><label class="field">الفوج الجديد<select data-move-student="'+esc(s.id)+'" required><option value="" selected disabled>اختر الفوج الجديد</option>'+availableGroups.map(g2=>'<option value="'+esc(g2.id)+'">'+esc(g2.name)+'</option>').join("")+'</select></label><button class="btn secondary" data-save-move="'+esc(s.id)+'">تأكيد النقل</button></div></details>':"")+(s.user_id?'<button class="btn danger" data-del-student="'+esc(s.id)+'">تعطيل</button>':"");return '<div class="list-row student-row"><div><strong>'+esc(studentDisplayName(s.name))+'</strong><span class="pill is-good">نشط</span><small class="muted small">الفهرس الأبجدي: '+esc(studentAlphabetIndex(s.name))+'</small><small>'+(s.user_id?'اسم الدخول: '+esc(s.username||"غير متاح"):'قائمة اسمية — بلا حساب دخول')+'</small></div><div class="student-actions">'+actions+'</div></div>'}).join(""):'<div class="empty">لا يوجد طلاب في هذا الفوج.</div>')+'</div></section>';
+
+html+='<section class="card"><h3>'+esc(g.name)+' <span class="muted small">('+list.length+')</span></h3>'+""+'<div class="list">'+(list.length?list.map(s=>{const availableGroups=accessibleGroups.filter(x=>x.id!==s.group_id);const actions=S.user.role==="student"?"":'<button class="btn secondary" data-profile-student="'+esc(s.id)+'">ملف الطالب</button>'+(!s.user_id?'<button class="btn" data-create-student-account="'+esc(s.id)+'">إنشاء دخول</button>':'<button class="btn" data-edit-student="'+esc(s.id)+'">تعديل الحساب</button><button class="btn secondary" data-reset-student-password="'+esc(s.id)+'">إعادة كلمة المرور</button>')+(availableGroups.length?'<details class="move-control"><summary class="btn secondary">نقل الفوج</summary><div class="move-control-options"><label class="field">الفوج الجديد<select data-move-student="'+esc(s.id)+'" required><option value="" selected disabled>اختر الفوج الجديد</option>'+availableGroups.map(g2=>'<option value="'+esc(g2.id)+'">'+esc(g2.name)+'</option>').join("")+'</select></label><button class="btn secondary" data-save-move="'+esc(s.id)+'">تأكيد النقل</button></div></details>':"")+(s.user_id?'<button class="btn danger" data-del-student="'+esc(s.id)+'">تعطيل</button>':"");return '<div class="list-row student-row"><div><strong>'+esc(studentDisplayName(s.name))+'</strong><span class="pill is-good">نشط</span><small class="muted small">الفهرس الأبجدي: '+esc(studentAlphabetIndex(s.name))+'</small><small>'+(s.user_id?'اسم الدخول: '+esc(s.username||"غير متاح"):'قائمة اسمية — بلا حساب دخول')+'</small></div><div class="student-actions">'+actions+'</div></div>'}).join(""):'<div class="empty">لا يوجد طلاب في هذا الفوج.</div>')+'</div></section>';
 }
 if(selected==="all"&&["admin","director"].includes(S.user.role)){
 const ungrouped=S.students.filter(s=>!S.groups.some(g=>g.id===s.group_id)&&matchesLogin(s)).slice().sort((a,b)=>compareStudentNames(a.name,b.name));
@@ -4017,7 +4335,7 @@ host.querySelectorAll("[data-reset-student-password]").forEach(b=>b.onclick=asyn
 host.querySelectorAll("[data-del-student]").forEach(b=>b.onclick=async()=>{const student=S.students.find(s=>String(s.id)===String(b.dataset.delStudent));if(!student)return;if(!(await uiConfirm("تعطيل حساب الطالب "+studentDisplayName(student.name)+"؟ ستبقى سجلاته محفوظة.",{title:"تعطيل حساب الطالب",tone:"danger",confirmLabel:"تعطيل الحساب"})))return;const scrollY=window.scrollY;b.disabled=true;try{await api("/students/"+encodeURIComponent(student.id),{method:"DELETE"});await load();renderRoster();window.scrollTo({top:scrollY,behavior:"auto"});toast("تم تعطيل حساب الطالب");}catch(x){toast(x.message||"تعذر تعطيل حساب الطالب",true);b.disabled=false}});
 }
 $("#student-group-filter").onchange=renderRoster;
-$("#student-school-filter")?.addEventListener("change",()=>{const groupSelect=$("#student-group-filter");if(groupSelect)groupSelect.value="all";renderRoster()});
+
 $("#student-login-filter").onchange=renderRoster;
 $("#student-name-search")?.addEventListener("input",renderRoster);
 renderRoster();
@@ -4270,7 +4588,8 @@ function quranDailyMarkup(pathData,todayData,summary,stations){
   const blocked=Boolean(todayData?.blocked);
   const rest=todayData?.is_rest_day;
   const wardDays=pathInfo.ward_type==="fami_bishawq"?7:quranKhatmaDays(pathInfo.ward_ahzab);
-  const header='<section class="card quran-path-hero"><div class="section-head"><div><span class="eyebrow">فئة '+esc(pathInfo.hifz_category_label||"")+'</span><h3>'+esc(pathInfo.hifz_plan_label||"خطتك")+'</h3><p>'+esc(QURAN_CAT_UI[pathInfo.hifz_category]?.hint||"")+'</p></div><span class="quran-streak">🔥 '+Number(todayData?.streak||0)+'</span></div><div class="quran-path-chips"><span class="world-chip"><b>حفظ</b> '+esc(pathInfo.hifz_amount||"—")+' '+esc(pathInfo.hifz_unit||"")+'</span><span class="world-chip"><b>تثبيت</b> '+esc(pathInfo.thabit_label||"")+'</span><span class="world-chip"><b>ورد</b> '+esc(pathInfo.ward_label||"")+'</span>'+(wardDays?'<span class="world-chip"><b>ختمة</b> '+Number(wardDays)+' يومًا</span>':"")+(pathInfo.rest_day!==null&&pathInfo.rest_day!==undefined?'<span class="world-chip"><b>استدراك</b> '+esc(QURAN_WEEKDAYS[Number(pathInfo.rest_day)]||"")+'</span>':"")+'</div>'+(rest?'<div class="notice">اليوم يوم استدراك وراحة؛ إن شئت راجع ما فاتك دون إضافة مقدار جديد.</div>':"")+(blocked?'<div class="notice error">لديك مقدار أساسي غير منجز. أكمل الاستدراك واعتمده قبل تسجيل حفظ جديد.</div>':"")+'</section>';
+  const firstName=String(S.user?.name||"").trim().split(/\s+/)[0]||"";
+  const header='<section class="card quran-path-hero"><div class="section-head"><div><span class="eyebrow">فئة '+esc(pathInfo.hifz_category_label||"")+'</span><h3>'+esc(pathInfo.hifz_plan_label||"خطتك")+'</h3><p>'+(firstName?'أهلًا بك يا '+esc(firstName)+'، يومك القرآني جاهز من سجلاتك المعتمدة. ':"")+esc(QURAN_CAT_UI[pathInfo.hifz_category]?.hint||"")+'</p></div><span class="quran-streak">🔥 '+Number(todayData?.streak||0)+'</span></div><div class="quran-path-chips"><span class="world-chip"><b>حفظ</b> '+esc(pathInfo.hifz_amount||"—")+' '+esc(pathInfo.hifz_unit||"")+'</span><span class="world-chip"><b>تثبيت</b> '+esc(pathInfo.thabit_label||"")+'</span><span class="world-chip"><b>ورد</b> '+esc(pathInfo.ward_label||"")+'</span>'+(wardDays?'<span class="world-chip"><b>ختمة</b> '+Number(wardDays)+' يومًا</span>':"")+(pathInfo.rest_day!==null&&pathInfo.rest_day!==undefined?'<span class="world-chip"><b>استدراك</b> '+esc(QURAN_WEEKDAYS[Number(pathInfo.rest_day)]||"")+'</span>':"")+'</div>'+(rest?'<div class="notice">اليوم يوم استدراك وراحة؛ إن شئت راجع ما فاتك دون إضافة مقدار جديد.</div>':"")+(blocked?'<div class="notice error">لديك مقدار أساسي غير منجز. أكمل الاستدراك واعتمده قبل تسجيل حفظ جديد.</div>':"")+'</section>';
   // الاستدراك المفتوح يمنع الحفظ الجديد في الخادم؛ نعرض المسار بدل نموذج سيفشل.
   const blockingMakeup=(todayData?.makeups||[]).find(row=>Number(row.blocks_new)===1)||null;
   const cards=quranLogCard("hifz",pathInfo,logs.hifz,{blocked,makeup:blockingMakeup})+quranLogCard("thabit",pathInfo,logs.thabit)+quranLogCard("ward",pathInfo,logs.ward);
@@ -4358,7 +4677,7 @@ async function quran(v){
   const monthLogs=result[8].status==="fulfilled"?result[8].value:[];
   const monthlyTests=result[9].status==="fulfilled"?result[9].value:{tests:[],gate:null};
   const tab=safeStore.getSession("ihsan_quran_tab")||"daily";
-  const extras={plan,levels};
+  const extras={plan,levels,monthlyTests};
   if(tab==="schedule"&&pathData?.enrolled){
     const currentMonth=quranMonthKey(0);
     const olderMonths=[quranMonthKey(-1),quranMonthKey(-2)];
@@ -4592,28 +4911,330 @@ const EFFORT_TASKS=[
  ["quran_classes","حضور حصص القرآن"]
 ];
 const EFFORT_STATUS={done:"أُنجز",missed:"لم يُنجز",excused:"بعذر"};
+// ---- المستويات التربوية: تصنيف متابعة لكل فوج، لا نقاط ولا ترتيب ولا تغيير تلقائي ----
+const EDUCATION_LEVELS_UI=[
+ {key:"hifz_ethics",label:"حفظ وأخلاق"},
+ {key:"ethics",label:"أخلاق"},
+ {key:"hifz",label:"حفظ"},
+ {key:"new",label:"جديد"},
+ {key:"warning",label:"تحذير"}
+];
+const EDUCATION_LEVEL_SOURCE_LABELS={individual:"فردي",bulk_count:"جماعي بالعدد",bulk_select:"جماعي بالأسماء",bulk_edit:"تعديل جماعي",bulk_remove:"إزالة جماعية",individual_remove:"إزالة فردية"};
+function eduLevelMeta(key){return EDUCATION_LEVELS_UI.find(level=>level.key===key)||null}
+function eduLevelLabel(key){const meta=eduLevelMeta(key);return meta?meta.label:""}
+function eduLevelOptions(selected,placeholder){
+ return '<option value="">'+esc(placeholder||"اختر المستوى…")+'</option>'+EDUCATION_LEVELS_UI.map(level=>'<option value="'+esc(level.key)+'" '+(level.key===selected?"selected":"")+'>'+esc(level.label)+'</option>').join("");
+}
+function eduNewRequestId(){
+ try{if(crypto&&crypto.randomUUID)return crypto.randomUUID()}catch{}
+ return "edu-"+Date.now().toString(36)+"-"+Math.floor(Math.random()*1e9).toString(36);
+}
+function eduPendingLoad(){
+ try{const raw=safeStore.getSession("ihsan_edu_levels_pending_v1");const parsed=raw?JSON.parse(raw):[];return Array.isArray(parsed)?parsed:[]}catch{return []}
+}
+function eduPendingSave(ops){
+ try{safeStore.setSession("ihsan_edu_levels_pending_v1",JSON.stringify(Array.isArray(ops)?ops:[]))}catch{}
+}
+function eduPendingEnqueue(op){
+ const ops=eduPendingLoad();
+ if(!ops.some(item=>item.request_id===op.request_id)){ops.push(op);eduPendingSave(ops)}
+ return ops;
+}
+async function flushEducationLevelQueue(){
+ const ops=eduPendingLoad();
+ if(!ops.length||!navigator.onLine)return 0;
+ const remaining=[];let flushed=0;
+ for(const op of ops){
+  if(!navigator.onLine){remaining.push(op);continue}
+  try{await api("/education-levels/assign",{method:"POST",body:JSON.stringify(op)});flushed++}
+  catch(error){
+   if(isOfflineNetworkError(error))remaining.push(op);
+   else console.error("تعذّرت مزامنة عملية مستوى تربوي وحُذفت من الطابور",error);
+  }
+ }
+ eduPendingSave(remaining);
+ return flushed;
+}
+if(typeof window!=="undefined"&&!window.__ihsanEduLevelSyncBound){
+ window.__ihsanEduLevelSyncBound=true;
+ window.addEventListener("online",async()=>{
+  try{
+   const flushed=await flushEducationLevelQueue();
+   if(flushed&&document.querySelector("#edu-roster")){
+    const view=document.querySelector("#view");
+    if(view)effortPage(view);
+   }
+  }catch{}
+ });
+}
+async function assignEducationLevels(payload){
+ const op={
+  request_id:payload.request_id||eduNewRequestId(),
+  group_id:String(payload.group_id||""),
+  student_ids:(payload.student_ids||[]).map(id=>String(id)),
+  level_key:payload.level_key||null,
+  source:String(payload.source||"individual"),
+  reason:String(payload.reason||"").slice(0,300)
+ };
+ try{
+  const result=await api("/education-levels/assign",{method:"POST",body:JSON.stringify(op)});
+  return {...result,queued:false,request_id:op.request_id};
+ }catch(error){
+  if(isOfflineNetworkError(error)){
+   eduPendingEnqueue(op);
+   return {ok:true,queued:true,request_id:op.request_id,group_id:op.group_id,level_key:op.level_key,applied:[],duplicates:[],unchanged:[],updated_at:""};
+  }
+  throw error;
+ }
+}
+function eduStudentsByCountPreview(students,levelByStudent,count,levelKey){
+ const requested=Math.trunc(Number(count)||0);
+ if(!requested||requested<=0||!eduLevelMeta(levelKey))return [];
+ return (students||[]).filter(student=>student&&student.id&&(levelByStudent[student.id]||null)!==levelKey)
+  .slice().sort((a,b)=>compareStudentNames(a.name,b.name)||String(a.id).localeCompare(String(b.id)))
+  .slice(0,Math.min(requested,500));
+}
+async function educationLevelsPage(host,groups){
+ const renderError=message=>{
+  host.innerHTML='<section class="card"><h3>المستويات التربوية</h3><div class="notice error" role="alert">'+esc(message||"تعذّر تحميل المستويات التربوية.")+' <button class="btn secondary" type="button" id="edu-retry">إعادة المحاولة</button></div></section>';
+  const retry=host.querySelector("#edu-retry");if(retry)retry.onclick=()=>educationLevelsPage(host,groups);
+ };
+ if(!groups.length){host.innerHTML='<section class="card"><h3>المستويات التربوية</h3><p class="empty">لا يوجد فوج ضمن صلاحيتك لعرض مستوياته التربوية.</p></section>';return}
+ let groupId=safeStore.getSession("ihsan_edu_level_group")||"";
+ if(!groups.some(group=>String(group.id)===String(groupId)))groupId=groups[0].id;
+ let data=null;
+ try{await flushEducationLevelQueue()}catch{}
+ try{data=await api("/education-levels?group_id="+encodeURIComponent(groupId))}
+ catch(error){renderError(error.message);return}
+ let searchQuery="",levelFilter="all",bulkLevelKey="",countLevelKey="",selected=new Set(),individualStudentId="";
+ const currentMap=()=>{
+  const map={};
+  for(const row of data.levels||[])if(row.student_id&&eduLevelMeta(row.level_key))map[row.student_id]=row.level_key;
+  for(const op of eduPendingLoad()){
+   if(String(op.group_id)!==String(groupId))continue;
+   for(const studentId of op.student_ids||[]){
+    if(op.level_key)map[studentId]=op.level_key;else delete map[studentId];
+   }
+  }
+  return map;
+ };
+ const rosterStudents=()=> (data.students||[]).slice().sort((a,b)=>compareStudentNames(a.name,b.name));
+ const filteredStudents=map=>{
+  const query=String(searchQuery||"").trim().toLocaleLowerCase("ar");
+  return rosterStudents().filter(student=>{
+   if(query&&!String(student.name||"").toLocaleLowerCase("ar").includes(query))return false;
+   if(levelFilter==="unassigned")return !map[student.id];
+   if(levelFilter!=="all")return map[student.id]===levelFilter;
+   return true;
+  });
+ };
+ const reloadData=async()=>{
+  try{data=await api("/education-levels?group_id="+encodeURIComponent(groupId));return true}catch{return false}
+ };
+ host.innerHTML=
+ '<section class="card edu-levels-panel"><div class="section-head"><div><span class="eyebrow">تصنيف تربوي للمتابعة</span><h3>المستويات التربوية — '+esc(data.group?.name||"")+'</h3><p>المستويات للمتابعة والتربية فقط: حفظ وأخلاق، أخلاق، حفظ، جديد، تحذير. لا تؤثر في رصيد النقاط ولا في الحضور أو الحفظ، ولا تتغير تلقائيًا بناءً على النقاط؛ «تحذير» تصنيف متابعة وليس عقوبة تلقائية. كل فوج مستقل، ولكل طالب مستوى حالي واحد في فوجِه.</p></div><label class="field">الفوج<select id="edu-group">'+groups.map(group=>'<option value="'+esc(group.id)+'" '+(String(group.id)===String(groupId)?"selected":"")+'>'+esc(group.name)+'</option>').join("")+'</select></label></div>'
+ +'<div class="form-grid"><label class="field">بحث بالاسم<input id="edu-search" type="search" placeholder="اكتب اسم الطالب…" autocomplete="off"></label><label class="field">تصفية حسب المستوى<select id="edu-filter"><option value="all">كل الطلاب</option>'+EDUCATION_LEVELS_UI.map(level=>'<option value="'+esc(level.key)+'">'+esc(level.label)+'</option>').join("")+'<option value="unassigned">بلا مستوى</option></select></label><label class="field wide">سبب التغيير (اختياري)<input id="edu-reason" maxlength="300" placeholder="يظهر في سجل التغييرات"></label></div>'
+ +'<div id="edu-pending" aria-live="polite"></div><div><button type="button" class="btn secondary" id="edu-sync-now">مزامنة العمليات المعلّقة الآن</button></div></section>'
+ +'<div id="edu-stats"></div>'
+ +'<section class="card"><h3>إسناد مستوى</h3>'
+ +'<div class="form-grid"><label class="field wide">طالب واحد<select id="edu-ind-student"></select></label><label class="field">المستوى<select id="edu-ind-level">'+eduLevelOptions("","اختر المستوى للطالب")+'</select></label><div class="form-actions"><button type="button" class="btn" id="edu-ind-apply">إسناد للطالب</button></div></div>'
+ +'<div class="divider"></div><h4>إسناد جماعي بعدد الطلاب</h4><p class="muted small">الاختيار صريح وغير عشوائي: يُرتّب طلاب الفوج أبجديًا، ويُستبعد من هو في المستوى نفسه أصلًا، ثم تُؤخذ الأعداد الأولى. راجع المعاينة قبل التأكيد.</p><div class="form-grid"><label class="field">عدد الطلاب<input id="edu-count-n" type="number" min="1" max="500" step="1" placeholder="مثال: 5"></label><label class="field">المستوى<select id="edu-count-level">'+eduLevelOptions("","اختر المستوى")+'</select></label><div class="wide" id="edu-count-preview"><span class="muted small">حدّد العدد والمستوى لمعاينة الأسماء.</span></div><div class="form-actions"><button type="button" class="btn" id="edu-count-apply" disabled>إسناد العدد المحدد</button></div></div>'
+ +'<div class="divider"></div><h4>إسناد جماعي بأسماء محددة</h4><p class="muted small">حدّد الطلاب من قائمة الطلاب أدناه (تحديد الكل أو تحديد جزئي)، ثم طبّق المستوى أو أزله. التعديل الجماعي والإزالة الجماعية يحتاجان تأكيدًا.</p><div class="form-grid"><label class="field">المستوى للمحددين<select id="edu-bulk-level">'+eduLevelOptions("","اختر المستوى")+'</select></label><div class="form-actions"><button type="button" class="btn" id="edu-bulk-apply">تطبيق على المحددين</button><button type="button" class="btn danger" id="edu-bulk-remove">إزالة مستوى المحددين</button></div><p class="wide muted small" id="edu-selected-count">لم يُحدّد أي طالب.</p></div>'
+ +'</section>'
+ +'<section class="card"><div class="section-head"><div><h3>طلاب الفوج</h3><p class="muted small">للنقل الفردي اختر مستوى جديدًا من قائمة الطالب نفسه.</p></div><label class="field edu-select-all"><input type="checkbox" id="edu-select-all"> تحديد كل الظاهرين</label></div><div class="list" id="edu-roster"></div></section>'
+ +'<section class="card"><h3>الطلاب داخل كل مستوى</h3><div id="edu-level-lists"></div></section>'
+ +'<section class="card"><h3>سجل التغييرات</h3><div class="list" id="edu-history"></div></section>';
+ const reasonValue=()=>String(host.querySelector("#edu-reason")?.value||"").trim().slice(0,300);
+ const applyAssign=async({studentIds,levelKey,source,confirmMessage,confirmLabel})=>{
+  const ids=[...new Set((studentIds||[]).map(id=>String(id)).filter(Boolean))];
+  if(!ids.length){toast("حدّد طالبًا واحدًا على الأقل",true);return false}
+  if(confirmMessage&&!(await uiConfirm(confirmMessage,{title:"تأكيد تغيير المستويات التربوية",tone:source.endsWith("remove")?"danger":"warning",confirmLabel:confirmLabel||"تأكيد"})))return false;
+  try{
+   const result=await assignEducationLevels({group_id:groupId,student_ids:ids,level_key:levelKey||null,source,reason:reasonValue()});
+   if(result.queued)toast("لا يوجد اتصال: حُفظت العملية على هذا الجهاز وستُزامن تلقائيًا عند عودة الشبكة دون تكرار.");
+   else toast("تم تحديث المستويات التربوية");
+   selected.clear();
+   const reloaded=await reloadData();
+   if(!reloaded&&!result.queued)toast("حُفظ التغيير لكن تعذّر تحديث العرض؛ حدّث الصفحة.",true);
+   renderDynamic();
+   return true;
+  }catch(error){toast(error.message||"تعذّر تغيير المستوى",true);return false}
+ };
+ const renderDynamic=()=>{
+  const map=currentMap();
+  const students=rosterStudents();
+  const visible=filteredStudents(map);
+  const counts={};EDUCATION_LEVELS_UI.forEach(level=>counts[level.key]=0);
+  let assigned=0;
+  for(const student of students){const key=map[student.id];if(key&&counts[key]!==undefined){counts[key]++;assigned++}}
+  const pendingOps=eduPendingLoad();
+  const pendingForGroup=pendingOps.filter(op=>String(op.group_id)===String(groupId));
+  const pendingHost=host.querySelector("#edu-pending");
+  if(pendingHost)pendingHost.innerHTML=pendingOps.length?'<div class="notice" role="status">هناك '+pendingOps.length+' عملية مستوى بانتظار المزامنة ('+pendingForGroup.length+' في هذا الفوج). ستُرسل عند عودة الاتصال بمعرّف العملية نفسه فلا تتكرر.</div>':"";
+  const syncButton=host.querySelector("#edu-sync-now");if(syncButton)syncButton.disabled=!pendingOps.length;
+  const statsHost=host.querySelector("#edu-stats");
+  if(statsHost)statsHost.innerHTML='<div class="stats edu-level-stats">'+EDUCATION_LEVELS_UI.map(level=>'<div class="stat"><small>'+esc(level.label)+'</small><strong>'+counts[level.key]+'</strong></div>').join("")+'<div class="stat"><small>بلا مستوى</small><strong>'+Math.max(0,students.length-assigned)+'</strong></div></div>';
+  const indSelect=host.querySelector("#edu-ind-student");
+  if(indSelect){
+   indSelect.innerHTML='<option value="">اختر الطالب…</option>'+students.map(student=>'<option value="'+esc(student.id)+'" '+(String(student.id)===String(individualStudentId)?"selected":"")+'>'+esc(studentDisplayName(student.name))+(map[student.id]?' — '+esc(eduLevelLabel(map[student.id])):"")+'</option>').join("");
+  }
+  const listsHost=host.querySelector("#edu-level-lists");
+  if(listsHost){
+   const query=String(searchQuery||"").trim().toLocaleLowerCase("ar");
+   listsHost.innerHTML=EDUCATION_LEVELS_UI.map(level=>{
+    const names=students.filter(student=>map[student.id]===level.key&&(!query||String(student.name||"").toLocaleLowerCase("ar").includes(query)));
+    return '<div class="edu-level-section"><div class="section-head"><h4>'+esc(level.label)+' <span class="pill edu-pill edu-pill-'+esc(level.key)+'">'+counts[level.key]+'</span></h4><button type="button" class="btn secondary sm" data-edu-show-level="'+esc(level.key)+'">عرض في القائمة</button></div>'+(names.length?'<p class="edu-level-names">'+names.map(student=>esc(studentDisplayName(student.name))).join("، ")+'</p>':'<p class="muted small">لا يوجد طلاب في هذا المستوى.</p>')+'</div>';
+   }).join("")+'<div class="edu-level-section"><h4>بلا مستوى <span class="pill">'+Math.max(0,students.length-assigned)+'</span></h4>'+(students.filter(student=>!map[student.id]&&(!query||String(student.name||"").toLocaleLowerCase("ar").includes(query))).map(student=>esc(studentDisplayName(student.name))).join("، ")||'<span class="muted small">لا يوجد طلاب بلا مستوى.</span>')+'</div>';
+   listsHost.querySelectorAll("[data-edu-show-level]").forEach(button=>button.onclick=()=>{levelFilter=button.dataset.eduShowLevel;const filter=host.querySelector("#edu-filter");if(filter)filter.value=levelFilter;renderDynamic();host.querySelector("#edu-roster")?.scrollIntoView({behavior:"smooth",block:"start"})});
+  }
+  const rosterHost=host.querySelector("#edu-roster");
+  if(rosterHost){
+   rosterHost.innerHTML=visible.length?visible.map(student=>{
+    const key=map[student.id]||null;
+    return '<div class="list-row student-row edu-roster-row"><label class="edu-check"><input type="checkbox" data-edu-check="'+esc(student.id)+'" '+(selected.has(String(student.id))?"checked":"")+' aria-label="تحديد '+esc(studentDisplayName(student.name))+'"></label><div><strong>'+esc(studentDisplayName(student.name))+'</strong><small>'+(key?'المستوى الحالي: '+esc(eduLevelLabel(key)):"بلا مستوى بعد")+'</small></div><span class="pill edu-pill edu-pill-'+esc(key||"none")+'">'+esc(key?eduLevelLabel(key):"بلا مستوى")+'</span><label class="field edu-move-field">نقل إلى<select data-edu-move="'+esc(student.id)+'">'+EDUCATION_LEVELS_UI.map(level=>'<option value="'+esc(level.key)+'" '+(level.key===key?"disabled":"")+'>'+esc(level.label)+'</option>').join("")+'<option value="" selected disabled>اختر…</option></select></label></div>';
+   }).join(""):'<div class="empty">لا يوجد طلاب مطابقون للبحث أو التصفية.</div>';
+   rosterHost.querySelectorAll("[data-edu-check]").forEach(checkbox=>checkbox.onchange=()=>{if(checkbox.checked)selected.add(String(checkbox.dataset.eduCheck));else selected.delete(String(checkbox.dataset.eduCheck));updateSelectionUi(visible)});
+   rosterHost.querySelectorAll("[data-edu-move]").forEach(select=>select.onchange=async()=>{
+    const studentId=String(select.dataset.eduMove),target=select.value;
+    select.value="";
+    if(!target)return;
+    const student=students.find(item=>String(item.id)===studentId);
+    await applyAssign({studentIds:[studentId],levelKey:target,source:"individual",confirmMessage:"نقل "+(student?studentDisplayName(student.name):"الطالب")+" إلى مستوى «"+eduLevelLabel(target)+"»؟ سيُسجّل المستوى السابق والجديد وتاريخ التغيير ومن قام به.",confirmLabel:"نقل المستوى"});
+   });
+  }
+  updateSelectionUi(visible);
+  const countN=host.querySelector("#edu-count-n")?.value||"";
+  const preview=eduStudentsByCountPreview(students,map,countN,countLevelKey);
+  const previewHost=host.querySelector("#edu-count-preview");
+  const countApply=host.querySelector("#edu-count-apply");
+  if(previewHost)previewHost.innerHTML=(countN&&countLevelKey)?(preview.length?'<span class="muted small">المعاينة ('+preview.length+'): '+preview.map(student=>esc(studentDisplayName(student.name))).join("، ")+'</span>':'<span class="muted small">لا يوجد طلاب مؤهلون؛ من هم في المستوى نفسه مستبعدون.</span>'):'<span class="muted small">حدّد العدد والمستوى لمعاينة الأسماء.</span>';
+  if(countApply)countApply.disabled=!preview.length;
+  const historyHost=host.querySelector("#edu-history");
+  if(historyHost){
+   const rows=(data.history||[]).slice(0,30);
+   historyHost.innerHTML=rows.length?rows.map(entry=>{
+    const prev=entry.previous_level_key?eduLevelLabel(entry.previous_level_key):"بلا مستوى";
+    const next=entry.new_level_key?eduLevelLabel(entry.new_level_key):"أُزيل المستوى";
+    return '<div class="list-row"><div><strong>'+esc(studentDisplayName(entry.student_name||"طالب"))+'</strong><small>'+esc(prev)+' ← '+esc(next)+' · '+esc(EDUCATION_LEVEL_SOURCE_LABELS[entry.source]||entry.source||"")+'</small><small>'+esc(pointsDate(entry.at||entry.date))+(entry.actor_name?' · بواسطة '+esc(entry.actor_name):"")+(entry.reason?' · '+esc(entry.reason):"")+'</small></div></div>';
+   }).join(""):'<div class="empty">لا توجد تغييرات سابقة في هذا الفوج.</div>';
+  }
+ };
+ function updateSelectionUi(visible){
+  const countHost=host.querySelector("#edu-selected-count");
+  const visibleIds=(visible||filteredStudents(currentMap())).map(student=>String(student.id));
+  const selectedVisible=visibleIds.filter(id=>selected.has(id)).length;
+  if(countHost)countHost.textContent=selected.size?("المحددون: "+selected.size+" طالبًا (منهم "+selectedVisible+" ظاهرون في التصفية الحالية)."):"لم يُحدّد أي طالب.";
+  const selectAll=host.querySelector("#edu-select-all");
+  if(selectAll){
+   selectAll.checked=visibleIds.length>0&&selectedVisible===visibleIds.length;
+   selectAll.indeterminate=selectedVisible>0&&selectedVisible<visibleIds.length;
+  }
+ }
+ host.querySelector("#edu-group").onchange=event=>{
+  safeStore.setSession("ihsan_edu_level_group",event.target.value);
+  const view=document.querySelector("#view");
+  if(view)effortPage(view);
+ };
+ host.querySelector("#edu-search").addEventListener("input",event=>{searchQuery=event.target.value;renderDynamic()});
+ host.querySelector("#edu-filter").onchange=event=>{levelFilter=event.target.value;renderDynamic()};
+ host.querySelector("#edu-select-all").onchange=event=>{
+  const visible=filteredStudents(currentMap());
+  if(event.target.checked)visible.forEach(student=>selected.add(String(student.id)));
+  else visible.forEach(student=>selected.delete(String(student.id)));
+  renderDynamic();
+ };
+ host.querySelector("#edu-sync-now").onclick=async button=>{
+  const btn=button.currentTarget;btn.disabled=true;
+  try{
+   const flushed=await flushEducationLevelQueue();
+   const reloaded=await reloadData();
+   toast(flushed?("تمت مزامنة "+flushed+" عملية"):(navigator.onLine?"لا توجد عمليات معلّقة":"لا يوجد اتصال بعد؛ ستبقى العمليات محفوظة على هذا الجهاز."));
+   if(!reloaded)toast("تعذّر تحديث العرض من الخادم؛ أعد المحاولة لاحقًا.",true);
+  }catch(error){toast(error.message||"تعذّرت المزامنة",true)}
+  renderDynamic();
+ };
+ host.querySelector("#edu-ind-student").onchange=event=>{individualStudentId=event.target.value};
+ host.querySelector("#edu-ind-apply").onclick=async()=>{
+  const studentId=host.querySelector("#edu-ind-student")?.value||"";
+  const levelKey=host.querySelector("#edu-ind-level")?.value||"";
+  if(!studentId)return toast("اختر طالبًا أولًا",true);
+  if(!levelKey)return toast("اختر المستوى أولًا",true);
+  const student=rosterStudents().find(item=>String(item.id)===String(studentId));
+  await applyAssign({studentIds:[studentId],levelKey,source:"individual",confirmMessage:"إسناد "+(student?studentDisplayName(student.name):"الطالب")+" إلى مستوى «"+eduLevelLabel(levelKey)+"»؟",confirmLabel:"إسناد"});
+ };
+ const refreshCountPreview=()=>{
+  countLevelKey=host.querySelector("#edu-count-level")?.value||"";
+  renderDynamic();
+ };
+ host.querySelector("#edu-count-level").onchange=refreshCountPreview;
+ host.querySelector("#edu-count-n").addEventListener("input",refreshCountPreview);
+ host.querySelector("#edu-count-apply").onclick=async()=>{
+  const levelKey=host.querySelector("#edu-count-level")?.value||"";
+  const count=host.querySelector("#edu-count-n")?.value||"";
+  const preview=eduStudentsByCountPreview(rosterStudents(),currentMap(),count,levelKey);
+  if(!preview.length)return toast("لا يوجد طلاب مؤهلون بهذا العدد والمستوى",true);
+  await applyAssign({
+   studentIds:preview.map(student=>student.id),
+   levelKey,
+   source:"bulk_count",
+   confirmMessage:"سيُسند مستوى «"+eduLevelLabel(levelKey)+"» إلى "+preview.length+" طالبًا بترتيب الاسم الأبجدي: "+preview.map(student=>studentDisplayName(student.name)).join("، ")+". متابعة؟",
+   confirmLabel:"تأكيد الإسناد الجماعي"
+  });
+ };
+ host.querySelector("#edu-bulk-level").onchange=event=>{bulkLevelKey=event.target.value};
+ host.querySelector("#edu-bulk-apply").onclick=async()=>{
+  const levelKey=host.querySelector("#edu-bulk-level")?.value||bulkLevelKey||"";
+  if(!selected.size)return toast("حدّد طالبًا واحدًا على الأقل من القائمة",true);
+  if(!levelKey)return toast("اختر المستوى أولًا",true);
+  const map=currentMap();
+  const ids=[...selected];
+  const source=ids.some(id=>map[id])?"bulk_edit":"bulk_select";
+  await applyAssign({
+   studentIds:ids,
+   levelKey,
+   source,
+   confirmMessage:"سيُطبّق مستوى «"+eduLevelLabel(levelKey)+"» على "+ids.length+" طالبًا محددًا. متابعة؟",
+   confirmLabel:"تأكيد التطبيق"
+  });
+ };
+ host.querySelector("#edu-bulk-remove").onclick=async()=>{
+  if(!selected.size)return toast("حدّد طالبًا واحدًا على الأقل من القائمة",true);
+  const ids=[...selected];
+  await applyAssign({
+   studentIds:ids,
+   levelKey:null,
+   source:"bulk_remove",
+   confirmMessage:"إزالة المستوى التربوي من "+ids.length+" طالبًا محددًا؟ ستبقى سجلاتهم وبياناتهم كما هي، ويُسجّل التغيير في السجل. لا يمكن التراجع من هذا الزر.",
+   confirmLabel:"إزالة المستوى"
+  });
+ };
+ renderDynamic();
+}
 async function effortPage(v){
  const groups=assignedGroups().slice().sort((a,b)=>compareStudentNames(a.name,b.name));
- // شريط واحد بثلاثة أوضاع، ويظهر الوضع المختار فقط (لا تكرار بين المستويات):
+ // شريط واحد بأربعة أوضاع، ويظهر الوضع المختار فقط (لا تكرار بين المستويات):
  // الآلية = المسح وإدخال النقاط بسرعة، اليدوية = بحث وكتابة عند تعذّر المسح،
- // الترتيب = نقاط الفترة. كان المسح سابقًا داخل اليدوية، وهو تصحيح مقصود.
+ // المستويات التربوية = تصنيف متابعة لكل فوج، الترتيب = نقاط الفترة.
+ // كان المسح سابقًا داخل اليدوية، وهو تصحيح مقصود.
  const storedView=safeStore.getSession("ihsan_followup_view");
- const followUpView=["automatic","manual","ranking"].includes(storedView)?storedView:"automatic";
- const mode=safeStore.getSession("ihsan_effort_mode")==="individual"?"individual":"group";
- const doors=[["automatic","المتابعة الآلية","مسح البطاقة وإدخال النقاط"],["manual","المتابعة اليدوية","بحث وكتابة فردي أو جماعي"],["ranking","الترتيب","نقاط الفترة"]];
- v.innerHTML=head("المتابعة","اختر وضعًا واحدًا: آلي للمسح السريع، يدوي عند تعذّر المسح، وترتيب لنقاط الفترة.")+
+ const followUpView=["automatic","manual","ranking","levels"].includes(storedView)?storedView:"automatic";
+ const mode=["individual","scan"].includes(safeStore.getSession("ihsan_effort_mode"))?safeStore.getSession("ihsan_effort_mode"):"group";
+ const doors=[["automatic","المتابعة الآلية","مسح البطاقة وإدخال النقاط"],["manual","المتابعة اليدوية","مسح بطاقة أو بحث أو إدخال جماعي"],["levels","المستويات التربوية","تصنيف تربوي لكل طالب في فوج"],["ranking","الترتيب","نقاط الفترة"]];
+ v.innerHTML=head("المتابعة","اختر وضعًا واحدًا: آلي للمسح السريع، يدوي عند تعذّر المسح، مستويات تربوية للمتابعة، وترتيب لنقاط الفترة.")+
  '<div class="effort-mode-switch followup-switch" role="group" aria-label="نوع المتابعة">'+doors.map(([id,label,hint])=>'<button type="button" class="effort-mode-option '+(followUpView===id?"active":"")+'" data-followup-view="'+id+'" aria-pressed="'+String(followUpView===id)+'"><strong>'+label+'</strong><small>'+hint+'</small></button>').join("")+'</div><div id="followup-content"></div>';
  v.querySelectorAll("[data-followup-view]").forEach(button=>button.onclick=()=>{safeStore.setSession("ihsan_followup_view",button.dataset.followupView);effortPage(v)});
  const host=v.querySelector("#followup-content");
+ if(followUpView==="levels")return educationLevelsPage(host,groups);
  if(followUpView==="ranking")return effortRankingPage(host);
  if(followUpView==="automatic"){
   host.innerHTML='<div id="auto-scan" class="manual-scan-host"></div><div id="auto-records"></div>';
   await scanPage(host.querySelector("#auto-scan"));
   return effortAutomaticPage(host.querySelector("#auto-records"),groups);
  }
- host.innerHTML='<div class="effort-mode-switch" role="group" aria-label="طريقة المتابعة اليدوية"><button type="button" class="effort-mode-option '+(mode==="individual"?"active":"")+'" data-effort-mode="individual"><strong>ط1 · فردية</strong><small>ابحث عن طالب ثم أضف مهمته</small></button><button type="button" class="effort-mode-option '+(mode==="group"?"active":"")+'" data-effort-mode="group"><strong>ط2 · جماعية</strong><small>سجّل مهام الفوج في يوم واحد</small></button></div><div id="effort-mode-content"></div>';
+ host.innerHTML='<div class="effort-mode-switch manual-followup-switch" role="group" aria-label="طريقة المتابعة اليدوية"><button type="button" class="effort-mode-option '+(mode==="individual"?"active":"")+'" data-effort-mode="individual"><strong>ط1 · فردية</strong><small>ابحث عن طالب ثم أضف مهمته</small></button><button type="button" class="effort-mode-option '+(mode==="group"?"active":"")+'" data-effort-mode="group"><strong>ط2 · جماعية</strong><small>سجّل مهام الفوج في يوم واحد</small></button><button type="button" class="effort-mode-option '+(mode==="scan"?"active":"")+'" data-effort-mode="scan"><strong>ط3 · مسح البطاقة</strong><small>امسح البطاقة لفتح ملف الطالب يدويًا — المسح وحده لا يضيف نقاطًا</small></button></div><div id="effort-mode-content"></div>';
  v.querySelectorAll("[data-effort-mode]").forEach(button=>button.onclick=()=>{safeStore.setSession("ihsan_effort_mode",button.dataset.effortMode);effortPage(v)});
  const modeHost=v.querySelector("#effort-mode-content");
+ if(mode==="scan"){modeHost.innerHTML='<div class="notice">وضع المسح اليدوي: امسح بطاقة الطالب لفتح ملفه مباشرة، ثم اختر الحضور أو الحفظ يدويًا. مسح البطاقة وحده لا يضيف أي نقاط؛ تُضاف النقاط فقط عند تسجيلك الحضور أو الحفظ يدويًا.</div><div id="manual-scan-host"></div>';return scanPage(modeHost.querySelector("#manual-scan-host"),{manual:true})}
  if(mode==="individual")return effortIndividualPage(modeHost,groups);
  return effortGroupPage(modeHost,groups);
 }
@@ -4632,7 +5253,14 @@ async function effortAutomaticPage(host,groups){
   const done=effortRows.filter(r=>r.status==="done").length,missed=effortRows.filter(r=>r.status==="missed").length,excused=effortRows.filter(r=>r.status==="excused").length;
   host.innerHTML='<section class="card"><div class="section-head"><div><span class="eyebrow">بيانات حقيقية اليوم</span><h3>المتابعة الآلية</h3><p>تعرض ما سُجّل فعلًا في النظام ولمن سُجّل؛ لا تُنشئ بيانات تجريبية.</p></div><label class="field">الفوج<select id="auto-group">'+groups.map(g=>'<option value="'+esc(g.id)+'" '+(String(g.id)===String(group)?"selected":"")+'>'+esc(g.name)+'</option>').join("")+'</select></label></div><div class="stats"><div class="stat"><small>مهام منجزة</small><strong>'+done+'</strong></div><div class="stat"><small>مهام لم تُنجز</small><strong>'+missed+'</strong></div><div class="stat"><small>بعذر</small><strong>'+excused+'</strong></div><div class="stat"><small>حضور مسجّل</small><strong>'+attendanceRows.length+'</strong></div></div><div class="list">'+(students.length?students.map(st=>{const rows=byStudent.get(st.id)||[],att=attendanceByStudent.get(st.id);return '<div class="list-row"><div><strong>'+esc(studentDisplayName(st.name))+'</strong><small>'+esc(att?({present:"حاضر",absent:"غائب",late:"متأخر",excused:"بعذر"}[att.status]||att.status):"لم يُسجّل الحضور")+' · '+(rows.length?rows.map(r=>esc(EFFORT_STATUS[r.status]||r.status)).join("، "):"لا توجد مهام مسجّلة")+'</small></div><span class="pill">'+(rows.length||att?"مسجّل":"لا سجل")+'</span></div>'}).join(""):'<div class="empty">لا يوجد طلاب في هذا الفوج.</div>')+'</div><p class="muted small">تُحدَّث السلاسل والأوسمة تلقائيًا من السجلات المعتمدة. الاعتماد اليدوي للنقاط يبقى في صلاحية الشيخ كما هو.</p></section>';
   host.querySelector("#auto-group")?.addEventListener("change",event=>{safeStore.setSession("ihsan_effort_group",event.target.value);effortPage(document.querySelector("#view"))});
- }catch(error){host.innerHTML='<div class="notice error">'+esc(error.message)+'</div>'}
+ }catch(error){
+  if(isOfflineNetworkError(error)){
+   const cachedStudents=(S.students||[]).filter(st=>String(st.group_id)===String(group)).slice().sort((a,b)=>compareStudentNames(a.name,b.name));
+   host.innerHTML='<section class="card"><div class="section-head"><div><span class="eyebrow">دون اتصال</span><h3>المتابعة الآلية</h3><p>تعذّر جلب سجلات اليوم؛ تظهر قائمة الطلبة المخزنة على الجهاز، وستُزامن العمليات المعلّقة عند عودة الشبكة.</p></div></div><div class="list">'+(cachedStudents.length?cachedStudents.map(st=>'<div class="list-row"><div><strong>'+esc(studentDisplayName(st.name))+'</strong></div><span class="pill">محفوظ محليًا</span></div>').join(""):'<div class="empty">لا توجد بيانات مخزنة لهذا الفوج على هذا الجهاز بعد.</div>')+'</div></section>';
+   return;
+  }
+  host.innerHTML='<div class="notice error">'+esc(error.message)+'</div>'
+ }
 }
 function effortStatusOptions(value){
  return '<option value="">لم يُسجّل</option><option value="done" '+(value==="done"?"selected":"")+'>أُنجز</option><option value="missed" '+(value==="missed"?"selected":"")+'>لم يُنجز</option><option value="excused" '+(value==="excused"?"selected":"")+'>بعذر</option>';
@@ -4658,17 +5286,23 @@ async function effortIndividualPage(v,groups){
  const selectStudent=async id=>{
   const student=students.find(st=>String(st.id)===String(id));if(!student)return;
   const previousScroll=window.scrollY;search.blur();editor.innerHTML='<div class="loading">جار فتح بطاقة المتابعة…</div>';
+  let attendanceRows=[],effortRows=[],quranRows=[],offlineEditor=false;
   try{
-   const [attendanceRows,effortRows,quranRows]=await Promise.all([
+   [attendanceRows,effortRows,quranRows]=await Promise.all([
     api("/attendance?group_id="+encodeURIComponent(student.group_id)+"&date="+encodeURIComponent(date.value)),
     api("/effort?group_id="+encodeURIComponent(student.group_id)+"&date="+encodeURIComponent(date.value)),
     api("/quran/progress?student_id="+encodeURIComponent(student.id))
    ]);
+  }catch(error){
+   if(!isOfflineNetworkError(error)){editor.innerHTML='<div class="notice error">'+esc(error.message)+'</div>';return}
+   offlineEditor=true;
+  }
+  try{
    const attendance=attendanceRows.find(row=>String(row.student_id)===String(student.id))||null;
    const effort=effortRows.filter(row=>String(row.student_id)===String(student.id));
    const byTask={};effort.forEach(row=>byTask[row.category]=row.status);
    const mem=quranLatestForDay(quranRows,date.value,"memorization"),rev=quranLatestForDay(quranRows,date.value,"revision");
-   editor.innerHTML='<section class="card effort-individual-editor" data-effort-individual-student="'+esc(student.id)+'"><div class="section-head"><div><span class="eyebrow">إضافة مهمة · متابعة فردية</span><h3>'+esc(studentDisplayName(student.name))+'</h3><p class="muted small">'+esc((groups.find(g=>String(g.id)===String(student.group_id))||{}).name||"الفوج")+' · '+esc(date.value)+'</p></div><button type="button" class="btn secondary" id="effort-individual-back">اختيار طالب آخر</button></div><section class="effort-task-section"><h4>الحضور</h4><div class="form-grid"><label class="field">حالة الحضور<select data-individual-attendance>'+attendanceStatusOptions(attendance?.status)+'</select></label><label class="field">ملاحظة الحضور<input data-individual-attendance-note maxlength="500" value="'+esc(attendance?.note||"")+'" placeholder="اختياري"></label></div></section><details class="effort-task-details" open><summary>الحفظ والمراجعة</summary><div class="form-grid"><label class="field">مقدار الحفظ الجديد<input data-individual-memorized maxlength="300" value="'+esc(mem?.memorized||"")+'" placeholder="مثال: حفظ الثمن 15"></label><label class="field">جودة الحفظ<select data-individual-memorization-quality>'+Object.entries(QURAN_HIFZ_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((mem?.quality)||"ordinary")===id?"selected":"")+'>'+esc(q.label+" · "+q.points)+'</option>').join("")+'</select></label><label class="field">ملاحظة الحفظ<input data-individual-memorization-note maxlength="500" value="'+esc(mem?.notes||"")+'" placeholder="اختياري"></label><label class="field">مقدار المراجعة<input data-individual-reviewed maxlength="300" value="'+esc(rev?.reviewed||"")+'" placeholder="مثال: مراجعة الأثمان 10–15"></label><label class="field">جودة المراجعة<select data-individual-revision-quality>'+Object.entries(QURAN_THABIT_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((rev?.quality)||"good")===id?"selected":"")+'>'+esc(q)+'</option>').join("")+'</select></label><label class="field">ملاحظة المراجعة<input data-individual-revision-note maxlength="500" value="'+esc(rev?.notes||"")+'" placeholder="اختياري"></label></div></details><details class="effort-task-details"><summary>المهام اليومية الأخرى</summary><div class="form-grid">'+EFFORT_TASKS.map(([key,label])=>'<label class="field">'+esc(label)+'<select data-individual-effort-task="'+key+'">'+effortStatusOptions(byTask[key])+'</select></label>').join("")+'</div></details><button type="button" class="btn" id="effort-individual-save">حفظ مهام الطالب</button></section>';
+   editor.innerHTML='<section class="card effort-individual-editor" data-effort-individual-student="'+esc(student.id)+'"><div class="section-head"><div><span class="eyebrow">إضافة مهمة · متابعة فردية'+(offlineEditor?" · دون اتصال — تُحفظ على الجهاز":"")+'</span><h3>'+esc(studentDisplayName(student.name))+'</h3><p class="muted small">'+esc((groups.find(g=>String(g.id)===String(student.group_id))||{}).name||"الفوج")+' · '+esc(date.value)+'</p></div><button type="button" class="btn secondary" id="effort-individual-back">اختيار طالب آخر</button></div><section class="effort-task-section"><h4>الحضور</h4><div class="form-grid"><label class="field">حالة الحضور<select data-individual-attendance>'+attendanceStatusOptions(attendance?.status)+'</select></label><label class="field">ملاحظة الحضور<input data-individual-attendance-note maxlength="500" value="'+esc(attendance?.note||"")+'" placeholder="اختياري"></label></div></section><details class="effort-task-details" open><summary>الحفظ والمراجعة</summary><div class="form-grid"><label class="field">مقدار الحفظ الجديد<input data-individual-memorized maxlength="300" value="'+esc(mem?.memorized||"")+'" placeholder="مثال: حفظ الثمن 15"></label><label class="field">جودة الحفظ<select data-individual-memorization-quality>'+Object.entries(QURAN_HIFZ_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((mem?.quality)||"ordinary")===id?"selected":"")+'>'+esc(q.label+" · "+q.points)+'</option>').join("")+'</select></label><label class="field">ملاحظة الحفظ<input data-individual-memorization-note maxlength="500" value="'+esc(mem?.notes||"")+'" placeholder="اختياري"></label><label class="field">مقدار المراجعة<input data-individual-reviewed maxlength="300" value="'+esc(rev?.reviewed||"")+'" placeholder="مثال: مراجعة الأثمان 10–15"></label><label class="field">جودة المراجعة<select data-individual-revision-quality>'+Object.entries(QURAN_THABIT_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((rev?.quality)||"good")===id?"selected":"")+'>'+esc(q)+'</option>').join("")+'</select></label><label class="field">ملاحظة المراجعة<input data-individual-revision-note maxlength="500" value="'+esc(rev?.notes||"")+'" placeholder="اختياري"></label></div></details><details class="effort-task-details"><summary>المهام اليومية الأخرى</summary><div class="form-grid">'+EFFORT_TASKS.map(([key,label])=>'<label class="field">'+esc(label)+'<select data-individual-effort-task="'+key+'">'+effortStatusOptions(byTask[key])+'</select></label>').join("")+'</div></details><button type="button" class="btn" id="effort-individual-save">حفظ مهام الطالب</button></section>';
    editor.querySelector("#effort-individual-back").onclick=()=>{editor.innerHTML="";search.focus()};
    editor.querySelector("#effort-individual-save").onclick=async()=>{
     const card=editor.querySelector("[data-effort-individual-student]"),button=editor.querySelector("#effort-individual-save"),studentId=card.dataset.effortIndividualStudent;
@@ -4679,19 +5313,22 @@ async function effortIndividualPage(v,groups){
     const memorizationQuality=card.querySelector("[data-individual-memorization-quality]")?.value||"ordinary",revisionQuality=card.querySelector("[data-individual-revision-quality]")?.value||"good";
     const checks=Object.fromEntries([...card.querySelectorAll("[data-individual-effort-task]")].map(sel=>[sel.dataset.individualEffortTask,sel.value]).filter(pair=>pair[1]));
     if(!attendanceStatus&&!memorized&&!memorizationNote&&!reviewed&&!revisionNote&&!Object.keys(checks).length)return toast("اختر مهمة واحدة على الأقل قبل الحفظ",true);
-    button.disabled=true;let saved=0;
+    button.disabled=true;let saved=0,queued=0;
     try{
-     if(attendanceStatus){const result=await api("/attendance",{method:"POST",body:JSON.stringify({group_id:student.group_id,date:date.value,items:[{student_id:studentId,status:attendanceStatus,note:attendanceNote}]})});saved+=Number(result.saved||1)}
+     if(attendanceStatus){const r=await saveFollowUpOp("/attendance","POST",{group_id:student.group_id,date:date.value,items:[{student_id:studentId,status:attendanceStatus,note:attendanceNote}]},"حضور — "+(student.name||"الطالب")+" · "+date.value,"attendance:"+student.group_id+":"+date.value);if(r.queued)queued++;else saved+=Number(r.result.saved||1)}
      for(const activity of ["memorization","revision"]){
       const amount=activity==="memorization"?memorized:reviewed,note=activity==="memorization"?memorizationNote:revisionNote,old=activity==="memorization"?mem:rev;
       if(!amount&&!note)continue;
       const body={date:date.value,activity,memorized:activity==="memorization"?amount:"",reviewed:activity==="revision"?amount:"",notes:note,quality:activity==="memorization"?memorizationQuality:revisionQuality,errors:0,corrected:false};
-      if(old?.id)await api("/quran/progress/"+encodeURIComponent(old.id),{method:"PATCH",body:JSON.stringify(body)});
-      else await api("/quran/progress",{method:"POST",body:JSON.stringify({...body,student_id:studentId})});
-      saved++;
+      const label=(activity==="memorization"?"حفظ":"مراجعة")+" — "+(student.name||"الطالب")+" · "+date.value;
+      const r=old?.id
+       ?await saveFollowUpOp("/quran/progress/"+encodeURIComponent(old.id),"PATCH",body,label,"quran-progress:"+studentId+":"+date.value+":"+activity)
+       :await saveFollowUpOp("/quran/progress","POST",{...body,student_id:studentId},label,"quran-progress:"+studentId+":"+date.value+":"+activity);
+      if(r.queued)queued++;else saved++;
      }
-     if(Object.keys(checks).length){const result=await api("/effort",{method:"POST",body:JSON.stringify({group_id:student.group_id,date:date.value,items:[{student_id:studentId,checks}]})});saved+=Number(result.saved||Object.keys(checks).length)}
-     toast("حُفظت "+saved+" مهمة للطالب");await selectStudent(studentId);
+     if(Object.keys(checks).length){const r=await saveFollowUpOp("/effort","POST",{group_id:student.group_id,date:date.value,items:[{student_id:studentId,checks}]},"مهام يومية — "+(student.name||"الطالب")+" · "+date.value,"effort:"+student.group_id+":"+date.value);if(r.queued)queued++;else saved+=Number(r.result.saved||Object.keys(checks).length)}
+     toast("حُفظت "+saved+" مهمة للطالب"+(queued?"؛ وحُفظت "+queued+" على هذا الجهاز بانتظار المزامنة":""));
+     if(!queued)await selectStudent(studentId);
     }catch(error){toast("تعذّر إكمال الحفظ: "+error.message,true)}finally{if(button.isConnected)button.disabled=false}
    };
    requestAnimationFrame(()=>window.scrollTo(0,previousScroll));
@@ -4701,7 +5338,7 @@ async function effortIndividualPage(v,groups){
   if(!group.value||!date.value)return toast("اختر الفوج والتاريخ",true);
   if(date.value>today)return toast("لا يمكن تسجيل متابعة بتاريخ مستقبلي",true);
   safeStore.setSession("ihsan_effort_group",group.value);list.innerHTML='<div class="loading">جار تحميل الطلبة…</div>';editor.innerHTML="";
-  try{students=await api("/students?group_id="+encodeURIComponent(group.value));students=students.slice().sort((a,b)=>compareStudentNames(a.name,b.name));renderList();if(!students.length)list.innerHTML='<div class="empty">لا يوجد طلاب في هذا الفوج.</div>'}catch(error){list.innerHTML='<div class="notice error">'+esc(error.message)+'</div>'}
+  try{students=await api("/students?group_id="+encodeURIComponent(group.value));students=students.slice().sort((a,b)=>compareStudentNames(a.name,b.name));renderList();if(!students.length)list.innerHTML='<div class="empty">لا يوجد طلاب في هذا الفوج.</div>'}catch(error){if(isOfflineNetworkError(error)){students=cachedStudentsForGroup(group.value);renderList();if(!students.length)list.innerHTML='<div class="empty">لا توجد بيانات مخزنة لهذا الفوج على هذا الجهاز؛ اتصل بالشبكة مرة واحدة على الأقل ثم عُد.</div>'}else list.innerHTML='<div class="notice error">'+esc(error.message)+'</div>'}
  };
  search.addEventListener("input",renderList);
  const submitSearch=()=>{
@@ -4735,17 +5372,22 @@ async function effortGroupPage(v,groups){
   if(date>today)return toast("لا يمكن تسجيل متابعة بتاريخ مستقبلي",true);
   safeStore.setSession("ihsan_effort_group",gid);host.innerHTML='<div class="loading">جار تحميل سجل الفوج…</div>';
   try{
-   const students=await api("/students?group_id="+encodeURIComponent(gid));
+   let students=[],offlineMode=false;
+   try{students=await api("/students?group_id="+encodeURIComponent(gid));}
+   catch(error){if(!isOfflineNetworkError(error))throw error;offlineMode=true;students=cachedStudentsForGroup(gid)}
    if(!students.length){host.innerHTML='<div class="empty">لا يوجد طلبة في هذا الفوج.</div>';return}
-   const [logs,attendanceRows,quranSets]=await Promise.all([
-    api("/effort?group_id="+encodeURIComponent(gid)+"&date="+encodeURIComponent(date)),
-    api("/attendance?group_id="+encodeURIComponent(gid)+"&date="+encodeURIComponent(date)),
-    Promise.all(students.map(async student=>({student,rows:await api("/quran/progress?student_id="+encodeURIComponent(student.id))})))
-   ]);
+   let logs=[],attendanceRows=[],quranSets=students.map(student=>({student,rows:[]}));
+   if(!offlineMode){
+    [logs,attendanceRows,quranSets]=await Promise.all([
+     api("/effort?group_id="+encodeURIComponent(gid)+"&date="+encodeURIComponent(date)),
+     api("/attendance?group_id="+encodeURIComponent(gid)+"&date="+encodeURIComponent(date)),
+     Promise.all(students.map(async student=>({student,rows:await api("/quran/progress?student_id="+encodeURIComponent(student.id))})))
+    ]);
+   }
    const byStudent={};logs.forEach(row=>{(byStudent[row.student_id]||(byStudent[row.student_id]={}))[row.category]=row.status});
    const byAttendance={};attendanceRows.forEach(row=>byAttendance[row.student_id]=row);
    const byQuran={};quranSets.forEach(({student,rows})=>byQuran[student.id]={mem:quranLatestForDay(rows,date,"memorization"),rev:quranLatestForDay(rows,date,"revision")});
-   host.innerHTML='<p class="muted small">'+esc((groups.find(g=>String(g.id)===String(gid))||{}).name||"الفوج")+' · '+esc(date)+' · '+students.length+' طالبًا</p><div class="attendance-bulk-actions"><button type="button" class="btn secondary" id="effort-all-present">الكل حاضر</button><button type="button" class="btn secondary" id="effort-all-absent">الكل غائب</button><button type="button" class="btn secondary" id="effort-all-done">المهام كلها أُنجزت</button><button type="button" class="btn secondary" id="effort-all-clear">مسح الحالات الجديدة</button></div><div class="effort-roster">'+students.map(st=>{const q=byQuran[st.id]||{};return '<article class="card effort-student" data-effort-student="'+esc(st.id)+'" data-mem-id="'+esc(q.mem?.id||"")+'" data-rev-id="'+esc(q.rev?.id||"")+'"><h3>'+esc(studentDisplayName(st.name))+'</h3><section class="effort-task-section"><h4>الحضور</h4><div class="form-grid"><label class="field">الحالة<select data-effort-attendance>'+attendanceStatusOptions(byAttendance[st.id]?.status)+'</select></label><label class="field">ملاحظة<input data-effort-attendance-note maxlength="500" value="'+esc(byAttendance[st.id]?.note||"")+'" placeholder="اختياري"></label></div></section><details class="effort-task-details"><summary>الحفظ والمراجعة</summary><div class="form-grid"><label class="field">الحفظ الجديد<input data-effort-memorized maxlength="300" value="'+esc(q.mem?.memorized||"")+'" placeholder="مقدار الحفظ"></label><label class="field">ملاحظة الحفظ<input data-effort-mem-note maxlength="500" value="'+esc(q.mem?.notes||"")+'" placeholder="اختياري"></label><label class="field">المراجعة<input data-effort-reviewed maxlength="300" value="'+esc(q.rev?.reviewed||"")+'" placeholder="مقدار المراجعة"></label><label class="field">ملاحظة المراجعة<input data-effort-rev-note maxlength="500" value="'+esc(q.rev?.notes||"")+'" placeholder="اختياري"></label></div></details><details class="effort-task-details"><summary>المهام اليومية الأخرى</summary><div class="form-grid">'+EFFORT_TASKS.map(([key,label])=>'<label class="field">'+esc(label)+'<select data-effort-task="'+key+'">'+effortStatusOptions(byStudent[st.id]?.[key])+'</select></label>').join("")+'</div></details></article>'}).join("")+'</div><button type="button" class="btn" id="effort-save">حفظ متابعة الفوج</button>';
+   host.innerHTML=(offlineMode?'<div class="notice error">وضع عدم الاتصال: تُحفظ الإدخالات على هذا الجهاز وتُزامن تلقائيًا عند عودة الشبكة.</div>':"")+'<p class="muted small">'+esc((groups.find(g=>String(g.id)===String(gid))||{}).name||"الفوج")+' · '+esc(date)+' · '+students.length+' طالبًا</p><div class="attendance-bulk-actions"><button type="button" class="btn secondary" id="effort-all-present">الكل حاضر</button><button type="button" class="btn secondary" id="effort-all-absent">الكل غائب</button><button type="button" class="btn secondary" id="effort-all-done">المهام كلها أُنجزت</button><button type="button" class="btn secondary" id="effort-all-clear">مسح الحالات الجديدة</button></div><div class="effort-roster">'+students.map(st=>{const q=byQuran[st.id]||{};return '<article class="card effort-student" data-effort-student="'+esc(st.id)+'" data-mem-id="'+esc(q.mem?.id||"")+'" data-rev-id="'+esc(q.rev?.id||"")+'"><h3>'+esc(studentDisplayName(st.name))+'</h3><section class="effort-task-section"><h4>الحضور</h4><div class="form-grid"><label class="field">الحالة<select data-effort-attendance>'+attendanceStatusOptions(byAttendance[st.id]?.status)+'</select></label><label class="field">ملاحظة<input data-effort-attendance-note maxlength="500" value="'+esc(byAttendance[st.id]?.note||"")+'" placeholder="اختياري"></label></div></section><details class="effort-task-details"><summary>الحفظ والمراجعة</summary><div class="form-grid"><label class="field">الحفظ الجديد<input data-effort-memorized maxlength="300" value="'+esc(q.mem?.memorized||"")+'" placeholder="مقدار الحفظ"></label><label class="field">ملاحظة الحفظ<input data-effort-mem-note maxlength="500" value="'+esc(q.mem?.notes||"")+'" placeholder="اختياري"></label><label class="field">المراجعة<input data-effort-reviewed maxlength="300" value="'+esc(q.rev?.reviewed||"")+'" placeholder="مقدار المراجعة"></label><label class="field">ملاحظة المراجعة<input data-effort-rev-note maxlength="500" value="'+esc(q.rev?.notes||"")+'" placeholder="اختياري"></label></div></details><details class="effort-task-details"><summary>المهام اليومية الأخرى</summary><div class="form-grid">'+EFFORT_TASKS.map(([key,label])=>'<label class="field">'+esc(label)+'<select data-effort-task="'+key+'">'+effortStatusOptions(byStudent[st.id]?.[key])+'</select></label>').join("")+'</div></details></article>'}).join("")+'</div><button type="button" class="btn" id="effort-save">حفظ متابعة الفوج</button>';
    v.querySelector("#effort-all-present").onclick=()=>host.querySelectorAll("[data-effort-attendance]").forEach(sel=>sel.value="present");
    v.querySelector("#effort-all-absent").onclick=()=>host.querySelectorAll("[data-effort-attendance]").forEach(sel=>sel.value="absent");
    v.querySelector("#effort-all-done").onclick=()=>host.querySelectorAll("[data-effort-task]").forEach(sel=>sel.value="done");
@@ -4761,17 +5403,21 @@ async function effortGroupPage(v,groups){
      if(rev||revNote)quranEntries.push({student_id:id,activity:"revision",amount:rev,note:revNote,oldId:card.dataset.revId});
     }
     if(!attendanceItems.length&&!effortItems.length&&!quranEntries.length)return toast("سجّل مهمة واحدة على الأقل قبل الحفظ",true);
-    const button=v.querySelector("#effort-save");button.disabled=true;let saved=0;
+    const button=v.querySelector("#effort-save");button.disabled=true;let saved=0,queued=0;
     try{
-     if(attendanceItems.length){const result=await api("/attendance",{method:"POST",body:JSON.stringify({group_id:gid,date,items:attendanceItems})});saved+=Number(result.saved||attendanceItems.length)}
+     if(attendanceItems.length){const r=await saveFollowUpOp("/attendance","POST",{group_id:gid,date,items:attendanceItems},"حضور الفوج — "+date+" · "+attendanceItems.length+" طالبًا","attendance:"+gid+":"+date);if(r.queued)queued+=attendanceItems.length;else saved+=Number(r.result.saved||attendanceItems.length)}
      for(const entry of quranEntries){
       const body={date,activity:entry.activity,memorized:entry.activity==="memorization"?entry.amount:"",reviewed:entry.activity==="revision"?entry.amount:"",notes:entry.note,errors:0,corrected:false};
-      if(entry.oldId)await api("/quran/progress/"+encodeURIComponent(entry.oldId),{method:"PATCH",body:JSON.stringify(body)});
-      else await api("/quran/progress",{method:"POST",body:JSON.stringify({...body,student_id:entry.student_id})});
-      saved++;
+      const entryStudentName=(students.find(st=>String(st.id)===String(entry.student_id))||{}).name||"طالب";
+      const label=(entry.activity==="memorization"?"حفظ":"مراجعة")+" — "+entryStudentName+" · "+date;
+      const r=entry.oldId
+       ?await saveFollowUpOp("/quran/progress/"+encodeURIComponent(entry.oldId),"PATCH",body,label,"quran-progress:"+entry.student_id+":"+date+":"+entry.activity)
+       :await saveFollowUpOp("/quran/progress","POST",{...body,student_id:entry.student_id},label,"quran-progress:"+entry.student_id+":"+date+":"+entry.activity);
+      if(r.queued)queued++;else saved++;
      }
-     if(effortItems.length){const result=await api("/effort",{method:"POST",body:JSON.stringify({group_id:gid,date,items:effortItems})});saved+=Number(result.saved||effortItems.length)}
-     toast("حُفظت "+saved+" مهمة متابعة للفوج");await v.querySelector("#effort-load").click();
+     if(effortItems.length){const r=await saveFollowUpOp("/effort","POST",{group_id:gid,date,items:effortItems},"مهام يومية للفوج — "+date+" · "+effortItems.length+" طالبًا","effort:"+gid+":"+date);if(r.queued)queued+=effortItems.length;else saved+=Number(r.result.saved||effortItems.length)}
+     toast("حُفظت "+saved+" مهمة متابعة للفوج"+(queued?"؛ وحُفظت "+queued+" على هذا الجهاز بانتظار المزامنة":""));
+     if(!queued)await v.querySelector("#effort-load").click();
     }catch(error){toast("توقّف الحفظ بعد "+saved+" مهمة: "+error.message,true)}finally{if(button.isConnected)button.disabled=false}
    };
   }catch(error){host.innerHTML='<div class="notice error">'+esc(error.message)+'</div>'}
@@ -4817,10 +5463,10 @@ async function effortRankingPage(v){
    const data=await api("/effort/ranking?"+query.toString());
    const scopeName=scope==="academy"?"الأكاديمية":scope==="group"?((groups.find(g=>String(g.id)===String(groupId))||{}).name||"الفوج"):(data.team_name||"الفرقة");
    const periodLabel={weekly:"الأسبوعي",monthly:"الشهري",yearly:"السنوي"}[periodSel.value];
-   const metrics=[["effort","المتابعة اليدوية"],["wird","الورد"],["thabit","التثبيت"],["bring","الإحضار"],["memorization","الحفظ"]];
+   const metrics=[["attendance","المواظبة"],["wird","الورد"],["thabit","التثبيت"],["bring","الإحضار"],["memorization","الحفظ"]];
    const change=row=>row.rank_change===null||row.rank_change===undefined?'<span class="muted">—</span>':row.rank_change>0?'<strong style="color:#16834a">↑ '+row.rank_change+'</strong>':row.rank_change<0?'<strong style="color:#c0392b">↓ '+Math.abs(row.rank_change)+'</strong>':'<span class="muted">— ثابت</span>';
    if(!data.rows.length){host.innerHTML='<div class="empty">'+(scope==="team"?"لم تُسند عضوية فرقة لهذا الطالب بعد.":"لا توجد بيانات كافية لهذه الفترة.")+'</div>';return;}
-   const tableHtml='<div class="table-wrap ranking-table-wrap"><table class="ranking-table"><thead><tr><th>الترتيب</th><th>الطالب</th><th>نقاط الفترة</th><th>التغير</th>'+metrics.map(m=>'<th>'+m[1]+'</th>').join("")+'</tr></thead><tbody>'+data.rows.map(row=>'<tr'+(row.flagged?' class="ranking-flagged" style="color:#c0392b" title="لديه استدراك مفتوح"':"")+'><td><span class="rank-badge'+(row.rank===1?' is-first':row.rank===2?' is-second':row.rank===3?' is-third':'')+'">'+row.rank+'</span></td><td class="ranking-student">'+esc(row.name)+(row.flagged?' <span class="pill" style="color:#c0392b;border-color:#c0392b">متخلف · استدراك مفتوح</span>':"")+'</td><td class="ranking-score"><strong>'+Number(row.score||0)+'</strong></td><td>'+change(row)+'</td>'+metrics.map(m=>'<td class="ranking-metric'+(row.metrics[m[0]]===null?' is-empty':'')+'">'+(row.metrics[m[0]]===null?'—':row.metrics[m[0]]+'%')+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+   const tableHtml='<div class="table-wrap ranking-table-wrap"><table class="ranking-table"><thead><tr><th>الترتيب</th><th>الطالب</th><th>نقاط الفترة</th><th>التغير</th>'+metrics.map(m=>'<th>'+m[1]+'</th>').join("")+'</tr></thead><tbody>'+data.rows.map(row=>'<tr'+(row.flagged?' class="ranking-flagged" style="color:#c0392b" title="لديه استدراك مفتوح"':"")+'><td><span class="rank-badge'+(row.rank===1?' is-first':row.rank===2?' is-second':row.rank===3?' is-third':'')+'">'+row.rank+'</span></td><td class="ranking-student">'+esc(row.name)+(row.flagged?' <span class="pill" style="color:#c0392b;border-color:#c0392b">متخلف · استدراك مفتوح</span>':"")+'</td><td class="ranking-score"><strong>'+Number(row.score||0)+'</strong></td><td>'+change(row)+'</td>'+metrics.map(m=>'<td class="ranking-metric'+(row.metrics[m[0]]==null?' is-empty':'')+'">'+(row.metrics[m[0]]==null?'—':row.metrics[m[0]]+'%')+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
    const subtitle=scopeName+' · '+data.from_date+' إلى '+data.to_date+' · '+Number(data.total_count||data.rows.length)+' طالبًا';
    host.innerHTML='<div class="section-head"><p class="muted small ranking-meta">'+esc(subtitle)+' · المقارنة السابقة: '+esc(data.previous_from_date||"—")+' إلى '+esc(data.previous_to_date||"—")+'</p><button type="button" class="btn secondary" id="ranking-print">طباعة / حفظ PDF</button></div>'+tableHtml+'<p class="muted small ranking-note">↑ صعود بعدد المراكز · ↓ تراجع بعدد المراكز · — ثبات أو عدم توفر فترة سابقة. النقاط هي صافي نقاط الإنجاز المسجلة داخل الفترة فقط، ولا تشمل رصيد المتجر. الصف الأحمر يعني أن للطالب استدراكًا مفتوحًا يحتاج متابعتك.</p>';
    $("#ranking-print")?.addEventListener("click",()=>printReportWindow("الترتيب "+periodLabel+" — "+scopeName,tableHtml,subtitle,{landscape:true}));
@@ -4866,22 +5512,30 @@ async function quranRosterPage(v){
   safeStore.setSession("ihsan_quran_group",gid);safeStore.setSession("ihsan_quran_date",day);S.date=day;
   host.innerHTML='<div class="loading">جار تحميل قائمة الطلبة وسجلاتهم…</div>';
   try{
-   const students=await api("/students?group_id="+encodeURIComponent(gid));
+   let students=[],offlineRoster=false;
+   try{students=await api("/students?group_id="+encodeURIComponent(gid));}
+   catch(error){if(!isOfflineNetworkError(error))throw error;offlineRoster=true;students=cachedStudentsForGroup(gid)}
    if(!students.length){host.innerHTML='<div class="empty">لا يوجد طلاب في هذا الفوج.</div>';return}
-   const records=await Promise.all(students.map(async student=>({student,rows:await api("/quran/progress?student_id="+encodeURIComponent(student.id))})));
+   const records=offlineRoster?students.map(student=>({student,rows:[]})):await Promise.all(students.map(async student=>({student,rows:await api("/quran/progress?student_id="+encodeURIComponent(student.id))})));
    const existing={};records.forEach(({student,rows})=>{const row=rows.filter(x=>x.date===day&&x.activity===activity).sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||"")))[0];if(row)existing[student.id]=row});
    host.innerHTML='<p class="muted small">'+esc((groups.find(g=>String(g.id)===gid)||{}).name||"الفوج")+' · '+esc(day)+' · '+students.length+' طالبًا</p><div class="quran-roster-list">'+students.map(student=>{const old=existing[student.id],value=activity==="revision"?(old?.reviewed||""):(old?.memorized||"");return '<article class="card quran-roster-student" data-quran-roster-student="'+esc(student.id)+'" data-existing-id="'+esc(old?.id||"")+'"><h3>'+esc(studentDisplayName(student.name))+'</h3><label class="field">'+(activity==="revision"?"مقدار المراجعة":"مقدار الحفظ")+'<input data-quran-amount maxlength="300" value="'+esc(value)+'" placeholder="'+(activity==="revision"?"مثال: مراجعة الأثمان 10–15":"مثال: حفظ الثمن 15")+'"></label><label class="field">ملاحظة مختصرة<input data-quran-note maxlength="500" value="'+esc(old?.notes||"")+'" placeholder="اختياري"></label>'+(activity==="memorization"?'<label class="field">جودة الحفظ<select data-quran-quality>'+Object.entries(QURAN_HIFZ_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((old?.quality)||"ordinary")===id?"selected":"")+'>'+esc(q.label+" · "+q.points+" لكل ثمن")+'</option>').join("")+'</select></label>':'<label class="field">جودة المراجعة<select data-quran-quality>'+Object.entries(QURAN_THABIT_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(((old?.quality)||"good")===id?"selected":"")+'>'+esc(q)+'</option>').join("")+'</select></label>')+(old?'<small class="muted">يوجد سجل محفوظ لهذا اليوم؛ سيُحدّث بدل إنشاء سجل مكرر.</small>':'')+'</article>'}).join("")+'</div><button type="button" class="btn" id="quran-roster-save">حفظ '+activityLabel+' للفوج</button>';
    $("#quran-roster-save").onclick=async()=>{
     const cards=[...host.querySelectorAll("[data-quran-roster-student]")].map(card=>({card,student_id:card.dataset.quranRosterStudent,id:card.dataset.existingId,amount:card.querySelector("[data-quran-amount]").value.trim(),notes:card.querySelector("[data-quran-note]").value.trim(),quality:card.querySelector("[data-quran-quality]")?.value||""})).filter(x=>x.amount||x.notes);
     if(!cards.length)return toast("أدخل مقدار الحفظ أو المراجعة لطالب واحد على الأقل",true);
-    const btn=$("#quran-roster-save");btn.disabled=true;let saved=0,failed=[];
+    const btn=$("#quran-roster-save");btn.disabled=true;let saved=0,failed=[],queued=0;
     for(const entry of cards){
      const body={date:day,activity,memorized:activity==="memorization"?entry.amount:"",reviewed:activity==="revision"?entry.amount:"",notes:entry.notes,quality:entry.quality,errors:0,corrected:false};
-     try{if(entry.id)await api("/quran/progress/"+encodeURIComponent(entry.id),{method:"PATCH",body:JSON.stringify(body)});else await api("/quran/progress",{method:"POST",body:JSON.stringify({...body,student_id:entry.student_id})});saved++}catch(error){failed.push({name:entry.card.querySelector("h3")?.textContent||"طالب",message:error.message})}
+     const label=(activity==="memorization"?"حفظ":"مراجعة")+" — "+(entry.card.querySelector("h3")?.textContent||"طالب")+" · "+day;
+     try{
+      const r=entry.id
+       ?await saveFollowUpOp("/quran/progress/"+encodeURIComponent(entry.id),"PATCH",body,label,"quran-progress:"+entry.student_id+":"+day+":"+activity)
+       :await saveFollowUpOp("/quran/progress","POST",{...body,student_id:entry.student_id},label,"quran-progress:"+entry.student_id+":"+day+":"+activity);
+      if(r.queued)queued++;else saved++;
+     }catch(error){failed.push({name:entry.card.querySelector("h3")?.textContent||"طالب",message:error.message})}
     }
-    toast("حُفظت متابعة "+saved+" طالبًا"+(failed.length?"؛ تعذّر حفظ "+failed.length:""));
+    toast("حُفظت متابعة "+saved+" طالبًا"+(queued?"؛ وحُفظت متابعة "+queued+" على هذا الجهاز بانتظار المزامنة":"")+(failed.length?"؛ تعذّر حفظ "+failed.length:""));
     if(failed.length)host.insertAdjacentHTML("afterbegin",'<div class="notice error">تعذّر حفظ: '+esc(failed.map(x=>x.name+" ("+x.message+")").join("، "))+'</div>');
-    await $("#quran-roster-load").click();btn.disabled=false;
+    if(!queued)await $("#quran-roster-load").click();btn.disabled=false;
    };
   }catch(error){host.innerHTML='<div class="notice error">'+esc(error.message)+'</div>'}
  };

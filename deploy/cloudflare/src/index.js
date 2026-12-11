@@ -1,3 +1,11 @@
+import {
+  EDUCATION_LEVEL_KEYS,
+  buildEducationLevelChange,
+  isEducationLevelKey,
+  normalizeEducationLevelRequestId,
+  summarizeEducationLevels
+} from "./education-levels.js";
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -164,6 +172,47 @@ const records = async (env, collection, where = "", binds = []) => {
   const result = await env.DB.prepare("SELECT payload_json FROM academy_records WHERE collection=?" + where + " ORDER BY updated_at DESC LIMIT 500").bind(collection, ...binds).all();
   return (result.results || []).flatMap(row => { try { return [JSON.parse(row.payload_json)]; } catch { return []; } });
 };
+// D1 allows at most 100 bound parameters per query, so every IN list built
+// from student/group ids must be chunked (50 ids keeps headroom for the
+// extra date/group binds) and merged in JavaScript. Unbounded lists made
+// /api/effort/ranking fail with a generic 500 for any scope over 98 students.
+const chunkIds = (ids, size = 50) => { const chunks = []; for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size)); return chunks; };
+async function recordsForGroups(env, collection, groupIds) {
+  const rows = [];
+  for (const chunk of chunkIds(groupIds, 50)) {
+    rows.push(...await records(env, collection, " AND group_id IN (" + chunk.map(() => "?").join(",") + ")", chunk));
+  }
+  return rows;
+}
+async function pointsByStudentInRange(env, studentIds, fromDate, toDate) {
+  const totals = new Map();
+  for (const chunk of chunkIds(studentIds, 50)) {
+    const marks = chunk.map(() => "?").join(",");
+    const result = await env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS score FROM point_events WHERE student_id IN (" + marks + ") AND kind='achievement' AND reversed_at IS NULL AND event_type<>'store_redemption' AND awarded_date>=? AND awarded_date<=? GROUP BY student_id").bind(...chunk, fromDate, toDate).all();
+    for (const row of result.results || []) totals.set(row.student_id, Number(row.score || 0));
+  }
+  return totals;
+}
+async function countOpenMakeupsByStudent(env, studentIds) {
+  const counts = new Map();
+  for (const chunk of chunkIds(studentIds, 50)) {
+    const marks = chunk.map(() => "?").join(",");
+    const result = await env.DB.prepare("SELECT student_id,COUNT(*) AS n FROM quran_makeups WHERE student_id IN (" + marks + ") AND status IN ('open','planned') GROUP BY student_id").bind(...chunk).all();
+    for (const row of result.results || []) counts.set(row.student_id, Number(row.n || 0));
+  }
+  return counts;
+}
+async function achievementPointsForStudents(env, studentIds, separated) {
+  const totals = new Map();
+  for (const chunk of chunkIds(studentIds, 50)) {
+    const marks = chunk.map(() => "?").join(",");
+    const result = separated
+      ? await env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS achievement_points FROM (SELECT student_id,event_key,MAX(points) AS points FROM point_events WHERE student_id IN (" + marks + ") AND kind='achievement' AND reversed_at IS NULL GROUP BY student_id,event_key) GROUP BY student_id").bind(...chunk).all()
+      : await env.DB.prepare("SELECT student_id,COALESCE(SUM(MAX(COALESCE(achievement_points,-100000),COALESCE(store_points,-100000))),0) AS achievement_points FROM (SELECT student_id,event_key,MAX(CASE WHEN kind='achievement' THEN points END) AS achievement_points,MAX(CASE WHEN kind='store' AND event_type<>'store_redemption' THEN points END) AS store_points FROM point_events WHERE student_id IN (" + marks + ") AND reversed_at IS NULL AND event_type<>'store_redemption' GROUP BY student_id,event_key) GROUP BY student_id").bind(...chunk).all();
+    for (const row of result.results || []) totals.set(row.student_id, Number(row.achievement_points || 0));
+  }
+  return totals;
+}
 async function saveRecord(env, collection, value) {
   const payload = JSON.stringify(value);
   await env.DB.prepare("INSERT INTO academy_records (collection,id,owner_user_id,group_id,student_id,payload_json,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET owner_user_id=excluded.owner_user_id,group_id=excluded.group_id,student_id=excluded.student_id,payload_json=excluded.payload_json,updated_at=excluded.updated_at")
@@ -3777,17 +3826,15 @@ export default {
         const marks=groupIds.map(()=>"?").join(",");
         const q=await env.DB.prepare("SELECT id,display_name AS name,group_id FROM students WHERE active=1 AND group_id IN ("+marks+") ORDER BY display_name").bind(...groupIds).all();students=q.results||[];
       }
-      const studentIds=students.map(s=>s.id),marks=studentIds.map(()=>"?").join(",");
-      const [effortRows,attendanceRows,quranRows,currentPoints,previousPoints]=await Promise.all([
-        groupIds.length?records(env,"effort_logs"," AND group_id IN ("+groupIds.map(()=>"?").join(",")+")",groupIds):Promise.resolve([]),
-        groupIds.length?records(env,"attendance"," AND group_id IN ("+groupIds.map(()=>"?").join(",")+")",groupIds):Promise.resolve([]),
-        groupIds.length?records(env,"quran_progress"," AND group_id IN ("+groupIds.map(()=>"?").join(",")+")",groupIds):Promise.resolve([]),
-        studentIds.length?env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS score FROM point_events WHERE student_id IN ("+marks+") AND kind='achievement' AND reversed_at IS NULL AND event_type<>'store_redemption' AND awarded_date>=? AND awarded_date<=? GROUP BY student_id").bind(...studentIds,fromDate,toDate).all():Promise.resolve({results:[]}),
-        studentIds.length?env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS score FROM point_events WHERE student_id IN ("+marks+") AND kind='achievement' AND reversed_at IS NULL AND event_type<>'store_redemption' AND awarded_date>=? AND awarded_date<=? GROUP BY student_id").bind(...studentIds,previousFrom,previousTo).all():Promise.resolve({results:[]})
+      const studentIds=students.map(s=>s.id);
+      const [effortRows,attendanceRows,quranRows,currentMap,previousMap,openMakeupsByStudent]=await Promise.all([
+        groupIds.length?recordsForGroups(env,"effort_logs",groupIds):Promise.resolve([]),
+        groupIds.length?recordsForGroups(env,"attendance",groupIds):Promise.resolve([]),
+        groupIds.length?recordsForGroups(env,"quran_progress",groupIds):Promise.resolve([]),
+        pointsByStudentInRange(env,studentIds,fromDate,toDate),
+        pointsByStudentInRange(env,studentIds,previousFrom,previousTo),
+        countOpenMakeupsByStudent(env,studentIds)
       ]);
-      const currentMap=new Map((currentPoints.results||[]).map(x=>[x.student_id,Number(x.score||0)])),previousMap=new Map((previousPoints.results||[]).map(x=>[x.student_id,Number(x.score||0)]));
-      const makeupRows=studentIds.length?await env.DB.prepare("SELECT student_id,COUNT(*) AS n FROM quran_makeups WHERE student_id IN ("+marks+") AND status IN ('open','planned') GROUP BY student_id").bind(...studentIds).all():{results:[]};
-      const openMakeupsByStudent=new Map((makeupRows.results||[]).map(x=>[x.student_id,Number(x.n||0)]));
       const inRange=(r,from,to)=>String(r.date||"")>=from&&String(r.date||"")<=to;
       const metrics=["attendance","wird","thabit","bring","memorization"];
       const makeRows=(from,to,pointMap)=>{
@@ -5582,15 +5629,11 @@ export default {
       const activeDays=new Set(attendanceRows.map(a=>String(a.date||"")).filter(Boolean)).size||1;
       const bestTests=new Map();
       for(const attempt of testRows){const key=String(attempt.student_id)+":"+String(attempt.test_id),ratio=Number(attempt.total)>0?Number(attempt.score)/Number(attempt.total):0;if(!bestTests.has(key)||ratio>bestTests.get(key))bestTests.set(key,ratio);}
-      const studentMarks=roster.map(()=>"?").join(",");
       let achievementPointsByStudent=new Map();
       if(roster.length){
         let cutover=null;
         try{cutover=await env.DB.prepare("SELECT active FROM point_balance_cutovers WHERE id=1").first()}catch{}
-        const pointRows=Number(cutover?.active)===1
-          ?await env.DB.prepare("SELECT student_id,COALESCE(SUM(points),0) AS achievement_points FROM (SELECT student_id,event_key,MAX(points) AS points FROM point_events WHERE student_id IN ("+studentMarks+") AND kind='achievement' AND reversed_at IS NULL GROUP BY student_id,event_key) GROUP BY student_id").bind(...roster.map(st=>st.id)).all()
-          :await env.DB.prepare("SELECT student_id,COALESCE(SUM(MAX(COALESCE(achievement_points,-100000),COALESCE(store_points,-100000))),0) AS achievement_points FROM (SELECT student_id,event_key,MAX(CASE WHEN kind='achievement' THEN points END) AS achievement_points,MAX(CASE WHEN kind='store' AND event_type<>'store_redemption' THEN points END) AS store_points FROM point_events WHERE student_id IN ("+studentMarks+") AND reversed_at IS NULL AND event_type<>'store_redemption' GROUP BY student_id,event_key) GROUP BY student_id").bind(...roster.map(st=>st.id)).all();
-        achievementPointsByStudent=new Map((pointRows.results||[]).map(row=>[row.student_id,Number(row.achievement_points||0)]));
+        achievementPointsByStudent=await achievementPointsForStudents(env,roster.map(st=>st.id),Number(cutover?.active)===1);
       }
       const ranked=roster.map(st=>{
         const mineAttendance=attendanceRows.filter(a=>a.student_id===st.id);
@@ -5965,6 +6008,102 @@ export default {
       const inserted=await insertPointEvent(env,{student_id:s.id,group_id:s.group_id,rule_id:null,event_type:"penalty",kind:"store",points:-amount,reason,awarded_date:academyDate(),awarded_by:user.id,event_key:"penalty:"+uuid()});
       await log(env,user.id,"points_penalty",{student_id:s.id,amount,reason,event_id:inserted.id});
       return json({ok:true,deducted:amount,totals:await pointsTotals(env,s.id)},201);
+    }
+    // -----------------------------------------------------------------------
+    // المستويات التربوية: تصنيف مستقل لكل فوج (حفظ وأخلاق، أخلاق، حفظ، جديد،
+    // تحذير). لا يمس النقاط ولا الحضور ولا الحفظ ولا يتغير تلقائيًا. الحالة
+    // الحالية في group_education_levels، والسجل في group_education_level_events،
+    // وكل عملية تحمل request_id فريدًا حتى يكون التكرار أو إعادة المحاولة آمنة.
+    // -----------------------------------------------------------------------
+    if(path==="/api/education-levels"&&method==="GET"){
+      const groupId=clean(url.searchParams.get("group_id"),80);
+      if(!groupId)return fail(400,"حدّد الفوج");
+      if(!await canManageGroup(env,user,groupId))return fail(403,"هذا الفوج خارج صلاحيتك");
+      const group=await groupRow(env,groupId);
+      if(!group)return fail(404,"الفوج غير موجود");
+      const studentRows=await env.DB.prepare("SELECT id,display_name AS name FROM students WHERE group_id=? AND active=1 ORDER BY display_name").bind(groupId).all();
+      const students=studentRows.results||[];
+      const activeIds=new Set(students.map(row=>row.id));
+      const levelRows=await env.DB.prepare("SELECT payload_json,updated_at FROM academy_records WHERE collection='group_education_levels' AND group_id=?").bind(groupId).all();
+      const levels=[];
+      for(const row of levelRows.results||[]){
+        let payload=null;try{payload=JSON.parse(row.payload_json)}catch{}
+        if(!payload||!activeIds.has(payload.student_id))continue;
+        if(!isEducationLevelKey(payload.level_key))continue;
+        levels.push({...payload,updated_at:payload.updated_at||row.updated_at});
+      }
+      const historyRows=await env.DB.prepare("SELECT payload_json,updated_at FROM academy_records WHERE collection='group_education_level_events' AND group_id=? ORDER BY updated_at DESC LIMIT 200").bind(groupId).all();
+      const history=(historyRows.results||[]).flatMap(row=>{try{return [JSON.parse(row.payload_json)]}catch{return []}});
+      const stats=summarizeEducationLevels(levels,students.length);
+      return json({group:{id:group.id,name:group.name},students,levels,history,stats,levels_order:EDUCATION_LEVEL_KEYS,server_time:nowIso()});
+    }
+    if(path==="/api/education-levels/assign"&&method==="POST"){
+      if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"إدارة المستويات التربوية من صلاحية الطاقم");
+      const parsed=await parseBody(request,24000);if(parsed.error)return parsed.error;const b=parsed.value;
+      const groupId=clean(b.group_id,80);
+      if(!groupId)return fail(400,"حدّد الفوج");
+      if(!await canManageGroup(env,user,groupId))return fail(403,"هذا الفوج خارج صلاحيتك");
+      const requestId=normalizeEducationLevelRequestId(b.request_id);
+      if(!requestId)return fail(400,"معرّف العملية مطلوب لمنع تكرار تغيير المستوى");
+      const rawLevel=b.level_key;
+      const levelKey=rawLevel===null||rawLevel===undefined||rawLevel===""?null:clean(rawLevel,40);
+      if(levelKey!==null&&!isEducationLevelKey(levelKey))return fail(400,"مستوى تربوي غير معروف");
+      const allowedSources=new Set(["individual","bulk_count","bulk_select","bulk_edit","bulk_remove","individual_remove"]);
+      const source=allowedSources.has(String(b.source||""))?String(b.source):(levelKey===null?"bulk_remove":"individual");
+      const reason=clean(b.reason,300);
+      const requested=Array.isArray(b.student_ids)?b.student_ids:[];
+      const ids=[...new Set(requested.map(value=>clean(value,80)).filter(Boolean))];
+      if(!ids.length)return fail(400,"حدّد طالبًا واحدًا على الأقل");
+      if(ids.length>200)return fail(400,"الحد الأقصى 200 طالب في العملية الواحدة");
+      const studentRows=[];
+      const currentRows=[];
+      for(const chunk of chunkIds(ids,50)){
+        const marks=chunk.map(()=>"?").join(",");
+        studentRows.push(...((await env.DB.prepare("SELECT id,display_name AS name FROM students WHERE group_id=? AND active=1 AND id IN ("+marks+")").bind(groupId,...chunk).all()).results||[]));
+        currentRows.push(...((await env.DB.prepare("SELECT student_id,payload_json FROM academy_records WHERE collection='group_education_levels' AND group_id=? AND student_id IN ("+marks+")").bind(groupId,...chunk).all()).results||[]));
+      }
+      const studentById=new Map(studentRows.map(row=>[row.id,row]));
+      if(studentById.size!==ids.length)return fail(400,"بعض الطلاب المحددين ليسوا في هذا الفوج أو غير نشطين");
+      const currentByStudent=new Map();
+      for(const row of currentRows){
+        try{const payload=JSON.parse(row.payload_json);if(isEducationLevelKey(payload?.level_key))currentByStudent.set(row.student_id,payload.level_key)}catch{}
+      }
+      const at=nowIso(),date=academyDate();
+      const changes=[],unchanged=[];
+      for(const studentId of ids){
+        const change=buildEducationLevelChange({
+          requestId,
+          groupId,
+          studentId,
+          studentName:studentById.get(studentId)?.name||"",
+          currentLevelKey:currentByStudent.get(studentId)||null,
+          targetLevelKey:levelKey,
+          source,
+          reason,
+          actorId:user.id,
+          actorName:user.name||"",
+          at,
+          date
+        });
+        if(change.changed)changes.push(change);else unchanged.push(studentId);
+      }
+      if(!changes.length)return json({ok:true,request_id:requestId,group_id:groupId,level_key:levelKey,applied:[],duplicates:[],unchanged,updated_at:at});
+      const eventStatements=changes.map(change=>env.DB.prepare("INSERT OR IGNORE INTO academy_records (collection,id,owner_user_id,group_id,student_id,payload_json,updated_at) VALUES ('group_education_level_events',?,?,?,?,?,?)").bind(change.event_id,user.id,groupId,change.event.student_id,JSON.stringify(change.event),at));
+      const inserted=await env.DB.batch(eventStatements);
+      const applied=[],duplicates=[],writeStatements=[];
+      changes.forEach((change,index)=>{
+        if(Number(inserted[index]?.meta?.changes||0)>0){
+          applied.push(change.event.student_id);
+          if(change.record){
+            writeStatements.push(env.DB.prepare("INSERT INTO academy_records (collection,id,owner_user_id,group_id,student_id,payload_json,updated_at) VALUES ('group_education_levels',?,?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET owner_user_id=excluded.owner_user_id,group_id=excluded.group_id,student_id=excluded.student_id,payload_json=excluded.payload_json,updated_at=excluded.updated_at").bind(change.record_id,user.id,groupId,change.event.student_id,JSON.stringify(change.record),at));
+          }else{
+            writeStatements.push(env.DB.prepare("DELETE FROM academy_records WHERE collection='group_education_levels' AND id=? AND group_id=?").bind(change.record_id,groupId));
+          }
+        }else duplicates.push(change.event.student_id);
+      });
+      if(writeStatements.length)await env.DB.batch(writeStatements);
+      await log(env,user.id,"education_level_assign",{group_id:groupId,level_key:levelKey,request_id:requestId,source,applied:applied.length,duplicates:duplicates.length,unchanged:unchanged.length});
+      return json({ok:true,request_id:requestId,group_id:groupId,level_key:levelKey,applied,duplicates,unchanged,updated_at:at},201);
     }
     // -----------------------------------------------------------------------
     // ترقية المستوى: سجل في academy_records (collection='student_levels') بلا جدول جديد.
