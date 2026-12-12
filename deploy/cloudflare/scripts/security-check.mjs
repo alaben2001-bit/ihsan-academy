@@ -122,13 +122,13 @@ assert.ok(app.includes("__scanStudents||[]).find(st=>String(st.id)==="), "QR sca
 assert.ok(style.includes(".mobile-primary-nav") && style.includes(".mobile-more-dialog"), "the mobile bar and drawer must be styled");
 assert.ok(style.includes("prefers-reduced-motion:reduce"), "new animations must respect reduced-motion preferences");
 
-// Default identity and UI face (owner-approved 2026-12-09, recorded in AGENTS.md).
+// Default identity and UI face (owner decision: ruby-night default; saved choices win).
 const identityBoot = await readFile("site/identity-boot.js", "utf8");
 const fontsCss = await readFile("site/fonts.css", "utf8");
 assert.ok(style.includes('"Tajawal","Cairo","IBM Plex Sans Arabic"'), "the Arabic UI must lead with Tajawal/Cairo, keeping IBM Plex as fallback");
 assert.ok(fontsCss.includes("font-family:'Tajawal'") && fontsCss.includes("/fonts/tajawal-400-arabic.woff2"), "Tajawal must be self-hosted from fonts.css like the other faces");
-assert.ok(identityBoot.includes('var id = "emerald-night"') && identityBoot.includes('matchMedia("(prefers-color-scheme: light)")') && identityBoot.includes('"emerald-day"'), "the default identity must be deep-green dark, with soft light green under a light system scheme");
-assert.ok(index.includes('data-identity="emerald-night"'), "the static shell must paint the approved default identity before scripts run");
+assert.ok(identityBoot.includes('var id = "ruby-night"') && identityBoot.includes('matchMedia("(prefers-color-scheme: light)")') && identityBoot.includes('"emerald-day"'), "the default identity must be ruby night, with soft light green under a light system scheme");
+assert.ok(index.includes('data-identity="ruby-night"'), "the static shell must paint the approved default identity before scripts run");
 
 // More sheet redesign: searchable single-column rows on the approved identity variables.
 assert.ok(app.includes('id="mobile-more-search"') && app.includes("function filterMobileMoreNav("), "the More sheet must offer in-sheet section search");

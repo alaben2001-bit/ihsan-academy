@@ -26,9 +26,11 @@ assert.equal((rules.match(/<h1>/g)||[]).length,1,"the Ihsan rules page must keep
 const identityBoot=readFileSync(new URL("../site/identity-boot.js",import.meta.url),"utf8");
 const identityApp=readFileSync(new URL("../site/identity-app.js",import.meta.url),"utf8");
 const index=readFileSync(new URL("../site/index.html",import.meta.url),"utf8");
-assert.match(index,/data-identity="emerald-night"/,"new installs must begin with the approved emerald identity");
-assert.match(identityBoot,/var id = "emerald-night"/,"identity boot must default to emerald night");
-assert.match(identityBoot,/stored === "ruby-night" && !intentionallySaved/,"old automatic ruby defaults must migrate without overriding an explicit choice");
+assert.match(index,/data-identity="ruby-night"/,"new installs must begin with the approved ruby identity");
+assert.match(identityBoot,/var id = "ruby-night"/,"identity boot must default to ruby night");
+assert.doesNotMatch(identityBoot,/stored === "ruby-night" && !intentionallySaved/,"saved ruby identity must not be force-migrated to emerald");
+assert.match(identityApp,/return "ruby-night"/,"identity app must fall back to ruby night");
+assert.doesNotMatch(identityApp,/saved === "ruby-night" && !intentionallySaved/,"saved ruby identity must not be force-migrated to emerald in the identity app");
 assert.match(identityApp,/ihsan_identity_choice_saved/,"manual identity selections must be remembered as intentional");
 assert.match(identityApp,/var order = \["emerald-night", "emerald-day", "ruby-night", "ruby-day"\]/,"emerald identities must be presented first");
 assert.match(index,/identity-boot\.js\?v=20261211-07/,"updated identity boot script must bypass stale browser cache");

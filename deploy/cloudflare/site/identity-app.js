@@ -4,8 +4,8 @@
 (function () {
   "use strict";
   var presets = {
-    "ruby-night": { name: "الياقوت الليلي", note: "أحمر داكن بذهب هادئ", scheme: "dark", color: "#30091a", key: "ruby" },
-    "emerald-night": { name: "الزمرد الليلي", note: "الهوية المعتمدة — زمردي داكن بذهب هادئ", scheme: "dark", color: "#071d16", key: "emerald" },
+    "ruby-night": { name: "الياقوت الليلي", note: "أحمر فاخر بعمق ليلي — الهوية الافتراضية", scheme: "dark", color: "#30091a", key: "ruby" },
+    "emerald-night": { name: "الزمرد الليلي", note: "زمردي داكن بذهب هادئ", scheme: "dark", color: "#071d16", key: "emerald" },
     "ruby-day": { name: "الياقوت النهاري", note: "ياقوت نقي على نور النهار", scheme: "light", color: "#fdf5f2", key: "ruby" },
     "emerald-day": { name: "الزمرد النهاري", note: "أخضر وذهبي على نور النهار", scheme: "light", color: "#f4f7f2", key: "emerald" }
   };
@@ -17,20 +17,13 @@
     try { saved = localStorage.getItem("ihsan_identity") || ""; } catch (error) {}
     try {
       var legacyIndex = localStorage.getItem("ihsan_theme_index");
-      var intentionallySaved = localStorage.getItem("ihsan_identity_choice_saved") === "1" || legacyIndex === "0";
-      if (Object.prototype.hasOwnProperty.call(presets, saved)) {
-        if (saved === "ruby-night" && !intentionallySaved) {
-          localStorage.setItem("ihsan_identity", "emerald-night");
-          return "emerald-night";
-        }
-        return saved;
-      }
+      if (Object.prototype.hasOwnProperty.call(presets, saved)) return saved;
       if (legacyIndex === "1") return "emerald-night";
       if (legacyIndex === "0") return "ruby-night";
     } catch (error) {}
-    // No saved choice: respect the system scheme, defaulting to deep green dark.
+    // No saved choice: respect the system scheme, defaulting to ruby night.
     try { if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) return "emerald-day"; } catch (error) {}
-    return "emerald-night";
+    return "ruby-night";
   }
 
   function apply() {
