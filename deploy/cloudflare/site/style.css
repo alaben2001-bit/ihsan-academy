@@ -5739,3 +5739,46 @@ html.ihsan-reduced-motion button[aria-busy="true"]:before{animation:none!importa
     scroll-margin-bottom: 150px !important;
   }
 }
+
+
+/* إصلاح صفحة الطلاب على الهاتف: إزالة زر الإنشاء المكرر وتحسين التباين والتخطيط */
+.student-create-details{margin:0 0 16px}
+.student-create-details:not([open]){display:none}
+.student-create-body{padding:16px 0 4px}
+.student-create-body>p{max-width:70ch;line-height:1.8}
+.student-hub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+.student-hub>.hub-card{min-width:0;min-height:112px;padding:16px;border:1px solid rgba(232,196,119,.35);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(70,12,32,.28));color:var(--ink);text-align:right;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px}
+.student-hub>.hub-card:hover{border-color:rgba(232,196,119,.7);transform:translateY(-2px)}
+.student-hub>.hub-card strong{font-size:14px;line-height:1.55;color:var(--ink)}
+.student-hub>.hub-card small{font-size:12px;line-height:1.7;color:var(--muted);white-space:normal}
+.student-hub>.hub-card .hub-card-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:rgba(232,196,119,.13);color:var(--gold);font-size:20px}
+.student-hub>.hub-card[data-student-target="#students-roster"]{grid-column:1/-1;min-height:76px;flex-direction:row;align-items:center;justify-content:flex-start;padding-inline:20px}
+.roster-account-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.roster-account-stats>.stat{min-width:0;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:14px 8px}
+.roster-account-stats>.stat small{font-size:12px;line-height:1.6;color:var(--muted);white-space:normal}
+.roster-account-stats>.stat strong{font-size:clamp(20px,4vw,27px);line-height:1.2;color:var(--gold)}
+.roster-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.roster-filters>*{min-width:0}
+.roster-filters .field{color:var(--ink);font-size:13px}
+.roster-filters input,.roster-filters select{width:100%;min-width:0;max-width:100%;color:var(--ink);background:var(--surface-2);border-color:var(--line)}
+.roster-actions{display:grid;gap:8px}
+@media(max-width:700px){
+ .student-hub{gap:9px;margin:10px 0 14px}
+ .student-hub>.hub-card{min-height:108px;padding:12px;border-radius:16px}
+ .student-hub>.hub-card strong{font-size:13px}
+ .student-hub>.hub-card small{font-size:11px;line-height:1.6}
+ .roster-account-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .roster-account-stats>.stat{min-height:94px;padding:10px 5px}
+ .roster-account-stats>.stat small{font-size:10.5px;line-height:1.5}
+ .roster-account-stats>.stat strong{font-size:21px}
+ .roster-filters{grid-template-columns:minmax(0,1fr);gap:9px}
+ .student-create-body{padding-top:10px}
+ .student-create-body .form-grid{grid-template-columns:minmax(0,1fr)}
+ .student-create-body .form-grid>*{min-width:0}
+ .app-authenticated .content-area:has(.student-hub){padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))!important;scroll-padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))!important}
+}
+@media(max-width:360px){
+ .student-hub>.hub-card{min-height:100px;padding:10px}
+ .roster-account-stats>.stat small{font-size:9.5px}
+ .roster-account-stats>.stat strong{font-size:19px}
+}
