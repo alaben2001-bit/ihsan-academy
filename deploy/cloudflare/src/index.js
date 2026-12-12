@@ -1576,6 +1576,8 @@ function normalizeQuranQuality(kind, value) {
 // نعدّ الأثمان من النص بنفس منطق صفحة إنجاز الحفظ، بسقف يومي 3 أثمان للنقاط.
 function quranTextAthmanCount(text) {
   const value = String(text || "");
+  const explicitCount = value.match(/(?:عدد\s+)?(\d+)\s*(?:أثمان|اثمان|ثمن)/);
+  if (explicitCount) return Math.max(0, Math.min(480, Number(explicitCount[1]) || 0));
   const range = value.match(/(?:من\s+رقم\s*|الأثمان\s+من\s+رقم\s*|الثمن\s+من\s+رقم\s*|رقم\s*)(\d+)(?:\s*(?:إلى\s+رقم\s*|إلى\s*)(\d+))?/);
   if (range && range[2]) return Math.max(1, Number(range[2]) - Number(range[1]) + 1);
   if (range) return 1;
@@ -3715,7 +3717,7 @@ export default {
       }
       await env.DB.prepare("UPDATE students SET active=0 WHERE id=?").bind(s.id).run();if(s.user_id)await env.DB.prepare("UPDATE users SET active=0 WHERE id=?").bind(s.user_id).run();await log(env,user.id,"student_deactivate",{student_id:s.id,card_tokens_revoked:!!card});return json({ok:true,card_tokens_revoked:!!card});
     }
-    const effortCategories=["mandatory_classes","asr","adhkar","wird","thabit","bring","quran_classes"];
+    const effortCategories=["mandatory_classes","asr","adhkar","wird","thabit","bring","quran_classes","ethics"];
     if(path==="/api/students/roster-bulk"&&method==="POST"){
       if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"غير مسموح");
       const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
@@ -3748,7 +3750,11 @@ export default {
       const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
       const groupId=clean(b.group_id,80),date=clean(b.date,10),items=Array.isArray(b.items)?b.items:[];
       if(!validDateOnly(date)||date>academyDate()||!groupId||!items.length||items.length>200||!await canManageGroup(env,user,groupId))return fail(400,"بيانات المتابعة غير صحيحة");
-      const active=await env.DB.prepare("SELECT id FROM students WHERE group_id=? AND active=1").bind(groupId).all(),allowed=new Set((active.results||[]).map(x=>x.id)),statements=[],seen=new Set();let saved=0;
+      const active=await env.DB.prepare("SELECT id FROM students WHERE group_id=? AND active=1").bind(groupId).all(),allowed=new Set((active.results||[]).map(x=>x.id));
+      const statements=[],seen=new Set(),ethicsChanges=[];let saved=0;
+      const requestId=(clean(b.request_id,80).replace(/[^A-Za-z0-9_-]/g,"").slice(0,80)||uuid());
+      const ethicsBalances=await env.DB.prepare("SELECT student_id,kind,COALESCE(SUM(points),0) AS points FROM point_events WHERE group_id=? AND awarded_date=? AND event_type='ethics_session' AND source_collection='effort_logs' AND reversed_at IS NULL GROUP BY student_id,kind").bind(groupId,date).all();
+      const ethicsTotals=new Map((ethicsBalances.results||[]).map(row=>[String(row.student_id)+":"+row.kind,Number(row.points||0)]));
       for(const item of items){
         const studentId=String(item?.student_id||"");
         if(!allowed.has(studentId)||seen.has(studentId)||!item.checks||typeof item.checks!=="object"||Array.isArray(item.checks))return fail(400,"يوجد طالب مكرر أو خارج الفوج");
@@ -3758,18 +3764,31 @@ export default {
           if(status===undefined||status==="")continue;
           if(!["done","missed","excused"].includes(status))return fail(400,"حالة متابعة غير صحيحة");
           const id=date+":"+studentId+":"+category,row={id,student_id:studentId,group_id:groupId,date,category,status,marked_by:user.id,updated_at:nowIso()};
-          statements.push(env.DB.prepare("INSERT INTO academy_records(collection,id,owner_user_id,group_id,student_id,payload_json,updated_at) VALUES('effort_logs',?,?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET owner_user_id=excluded.owner_user_id,group_id=excluded.group_id,student_id=excluded.student_id,payload_json=excluded.payload_json,updated_at=excluded.updated_at").bind(id,user.id,groupId,studentId,JSON.stringify(row),row.updated_at));saved++;
+          statements.push(env.DB.prepare("INSERT INTO academy_records(collection,id,owner_user_id,group_id,student_id,payload_json,updated_at) VALUES('effort_logs',?,?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET owner_user_id=excluded.owner_user_id,group_id=excluded.group_id,student_id=excluded.student_id,payload_json=excluded.payload_json,updated_at=excluded.updated_at").bind(id,user.id,groupId,studentId,JSON.stringify(row),row.updated_at));
+          saved++;
+          if(category==="ethics"){
+            const desired=status==="done"?50:0;
+            for(const kind of POINT_KINDS){
+              const key=String(studentId)+":"+kind,current=Number(ethicsTotals.get(key)||0),delta=desired-current;
+              if(!delta)continue;
+              const eventKey="ethics-session-adjust:"+date+":"+studentId+":"+requestId;
+              statements.push(env.DB.prepare("INSERT OR IGNORE INTO point_events (id,student_id,group_id,rule_id,event_type,kind,points,reason,event_key,awarded_date,source_collection,source_id,awarded_by) VALUES (?,?,?,NULL,'ethics_session',?,?,?,?,?,?,?,?)").bind(uuid(),studentId,groupId,kind,delta,delta>0?"استحقاق الأخلاق في الحصة":"تصحيح استحقاق الأخلاق في الحصة",eventKey,date,"effort_logs",id,user.id));
+              ethicsChanges.push({student_id:studentId,kind,points:delta,event_key:eventKey});
+              ethicsTotals.set(key,desired);
+            }
+          }
         }
       }
       if(!saved)return fail(400,"لم تختر أي حالات للحفظ");
       await env.DB.batch(statements);
       for(const item of items){
         for(const [category,status] of Object.entries(item.checks||{})){
-          if(status==="done")await recordAutomaticActivityStreak(env,{studentId:String(item.student_id),groupId,activity:category,date,awardedBy:user.id});
+          if(category!=="ethics"&&status==="done")await recordAutomaticActivityStreak(env,{studentId:String(item.student_id),groupId,activity:category,date,awardedBy:user.id});
         }
       }
-      await log(env,user.id,"effort_save",{group_id:groupId,date,count:saved});
-      return json({ok:true,saved,streaks_updated:true});
+      for(const change of ethicsChanges)await log(env,user.id,"point_event_award",{student_id:change.student_id,group_id:groupId,event_type:"ethics_session",kind:change.kind,points:change.points,event_key:change.event_key,awarded_date:date});
+      await log(env,user.id,"effort_save",{group_id:groupId,date,count:saved,ethics_adjustments:ethicsChanges.length});
+      return json({ok:true,saved,ethics_adjustments:ethicsChanges.length,streaks_updated:true});
     }
     if(path==="/api/effort/ranking"&&method==="GET"){
       if(!["admin","teacher","director","supervisor","student"].includes(user.role))return fail(403,"الترتيب غير متاح لهذا الحساب");
@@ -3887,7 +3906,14 @@ export default {
       // الطالب يقرأ دمجًا آمنًا: quran_daily + quran_progress، حتى تظهر متابعة
       // الحفظ/التثبيت/الورد في الرئيسية والأوسمة والمهام دون ترحيل بيانات.
       if(user.role==="student"){const studentId=user.student_id||"";const rows=studentId?await quranProgressWithDaily(env,{studentId}):[];return json(rows);}
-      if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"غير مسموح");const studentId=clean(url.searchParams.get("student_id"),80);if(!studentId)return fail(400,"حدد الطالب");
+      if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"غير مسموح");const groupId=clean(url.searchParams.get("group_id"),80);
+      if(groupId){
+        const date=clean(url.searchParams.get("date"),10)||academyDate();
+        if(!validDateOnly(date)||!await canManageGroup(env,user,groupId))return fail(403,"اختر فوجًا وتاريخًا صحيحين ضمن صلاحيتك");
+        const rows=await records(env,"quran_progress"," AND group_id=?",[groupId]);
+        return json(rows.filter(row=>row.date===date&&["memorization","revision"].includes(row.activity)));
+      }
+      const studentId=clean(url.searchParams.get("student_id"),80);if(!studentId)return fail(400,"حدد الطالب");
       const s=await env.DB.prepare("SELECT group_id FROM students WHERE id=? AND active=1").bind(studentId).first();if(!s||!await canManageGroup(env,user,s.group_id))return fail(403,"لا تملك صلاحية هذا الطالب");
       // شاشات الشيخ تحفظ تعديلاتها عبر معرّفات quran_progress الأصلية؛ لذلك
       // يبقى هذا المسار خامًا لها بينما تقرأ بقية الواجهات النسخة المدمجة.
