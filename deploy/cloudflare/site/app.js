@@ -5455,7 +5455,7 @@ async function effortGroupPage(v,groups){
   const memNote=offlineMode&&priorDraft?String(priorDraft.mem_note||""):String(mem?.notes||"");
   const quality=offlineMode&&priorDraft?String(priorDraft.quality||"ordinary"):String(mem?.quality||"ordinary");
   const studentName=studentDisplayName(st.name);
-  return '<article class="manual-student-row" data-manual-student="'+esc(st.id)+'" data-mem-id="'+esc(mem?.id||"")+'" data-rev-id="'+esc(rev?.id||"")+'" data-original-hifz-count="'+originalMemCount+'" data-initial-hifz-count="'+hifzCount+'">'+
+  return '<article class="manual-student-row" data-manual-student="'+esc(st.id)+'" data-mem-id="'+esc(mem?.id||"")+'" data-rev-id="'+esc(rev?.id||"")+'" data-original-hifz-count="'+originalMemCount+'" data-initial-hifz-count="'+hifzCount+'" data-original-ethical="'+(ethical?"1":"0")+'">'+
    '<header class="manual-student-heading"><span class="manual-student-index" aria-hidden="true"></span><h3>'+esc(studentName)+'</h3><span class="manual-student-group">'+esc(groupName)+'</span></header>'+
    '<div class="manual-student-controls">'+
     '<section class="manual-control-cell manual-attendance-cell"><span class="manual-control-label">الحضور</span><div class="manual-attendance-choices" role="group" aria-label="حضور '+esc(studentName)+'">'+attendanceMarkup(attendance)+'</div></section>'+
@@ -5522,7 +5522,7 @@ async function effortGroupPage(v,groups){
    const updateSummary=()=>{
     const all=cards(),present=all.filter(card=>card.querySelector('[data-manual-attendance].is-selected')?.dataset.manualAttendance==="present").length;
     const absent=all.filter(card=>card.querySelector('[data-manual-attendance].is-selected')?.dataset.manualAttendance==="absent").length;
-    const hifz=all.reduce((sum,card)=>sum+Number(card.querySelector("[data-manual-hifz-value")?.textContent||0),0);
+    const hifz=all.reduce((sum,card)=>sum+Number(card.querySelector("[data-manual-hifz-value]")?.textContent||0),0);
     const ethics=all.filter(card=>card.querySelector("[data-manual-ethics]")?.dataset.manualEthics==="1").length;
     host.querySelector("[data-manual-summary-present]").textContent=String(present);
     host.querySelector("[data-manual-summary-absent]").textContent=String(absent);
@@ -5577,7 +5577,7 @@ async function effortGroupPage(v,groups){
      if(status)attendanceItems.push({student_id:id,status});
      const ethical=card.querySelector("[data-manual-ethics]")?.dataset.manualEthics==="1";
      ethicsItems.push({student_id:id,ethical});
-     const hifzCount=Number(card.querySelector("[data-manual-hifz-value]")?.textContent||0),originalCount=Number(card.dataset.originalHifzCount||0),originalText=byQuran[ID]?.mem?.memorized||"";
+     const hifzCount=Number(card.querySelector("[data-manual-hifz-value]")?.textContent||0),originalCount=Number(card.dataset.originalHifzCount||0);
      const hifzNote=card.querySelector("[data-manual-mem-note]")?.value.trim()||"";
      if(hifzCount>0&&(hifzCount!==originalCount||hifzNote!==String(byQuran[id]?.mem?.notes||""))){
       quranEntries.push({student_id:id,activity:"memorization",amount:manualHifzText(hifzCount),note:hifzNote,quality:card.querySelector("[data-manual-hifz-quality]")?.value||"ordinary",oldId:card.dataset.memId});
@@ -5587,7 +5587,8 @@ async function effortGroupPage(v,groups){
      const checks=Object.fromEntries([...card.querySelectorAll("[data-manual-effort-task]")].map(sel=>[sel.dataset.manualEffortTask,sel.value]).filter(pair=>pair[1]));
      if(Object.keys(checks).length)effortItems.push({student_id:id,checks});
     }
-    if(!attendanceItems.length&&!quranEntries.length&&!effortItems.length&&!ethicsItems.length)return toast("لا توجد تغييرات للحفظ",true);
+    const ethicsChanged=all.some(card=>(card.querySelector("[data-manual-ethics]")?.dataset.manualEthics||"0")!==(card.dataset.originalEthical||"0"));
+    if(!attendanceItems.length&&!quranEntries.length&&!effortItems.length&&!ethicsChanged)return toast("لا توجد تغييرات للحفظ",true);
     const button=host.querySelector("#effort-save");button.disabled=true;button.textContent="جار الحفظ…";
     let attendanceSaved=0,quranSaved=0,effortSaved=0,ethicsSaved=0,queued=0,failed=[];
     try{
@@ -5595,7 +5596,7 @@ async function effortGroupPage(v,groups){
       try{const r=await saveFollowUpOp("/attendance","POST",{group_id:gid,date,items:attendanceItems},"حضور الفوج — "+date+" · "+attendanceItems.length+" طالبًا","attendance:"+gid+":"+date);if(r.queued)queued+=attendanceItems.length;else attendanceSaved=Number(r.result.saved||attendanceItems.length)}
       catch(error){failed.push("الحضور: "+error.message)}
      }
-     const ethicsPromise=saveFollowUpOp("/effort/ethics-session","POST",{group_id:gid,date,session_label:sessionLabel,items:ethicsItems},"أخلاق الحصة — "+sessionLabel+" · "+date,"ethics-session:"+gid+":"+date+":"+sessionLabel).then(r=>{if(r.queued)queued+=ethicsItems.length;else ethicsSaved=Number(r.result.saved||ethicsItems.length)}).catch(error=>failed.push("الأخلاق: "+error.message));
+     const ethicsPromise=ethicsChanged?saveFollowUpOp("/effort/ethics-session","POST",{group_id:gid,date,session_label:sessionLabel,items:ethicsItems},"أخلاق الحصة — "+sessionLabel+" · "+date,"ethics-session:"+gid+":"+date+":"+sessionLabel).then(r=>{if(r.queued)queued+=ethicsItems.length;else ethicsSaved=Number(r.result.saved||ethicsItems.length)}).catch(error=>failed.push("الأخلاق: "+error.message)):Promise.resolve();
      const effortPromise=effortItems.length?saveFollowUpOp("/effort","POST",{group_id:gid,date,items:effortItems},"مهام إضافية للفوج — "+date,"effort:"+gid+":"+date).then(r=>{if(r.queued)queued+=effortItems.length;else effortSaved=Number(r.result.saved||effortItems.length)}).catch(error=>failed.push("المهام الإضافية: "+error.message)):Promise.resolve();
      await Promise.all([ethicsPromise,effortPromise]);
      for(let i=0;i<quranEntries.length;i+=8){
