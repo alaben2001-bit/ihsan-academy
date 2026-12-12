@@ -5273,17 +5273,15 @@ async function educationLevelsPage(host,groups){
 }
 async function effortPage(v){
  const groups=assignedGroups().slice().sort((a,b)=>compareStudentNames(a.name,b.name));
- // شريط واحد بأربعة أوضاع، ويظهر الوضع المختار فقط (لا تكرار بين المستويات):
- // الآلية = المسح وإدخال النقاط بسرعة، اليدوية = بحث وكتابة عند تعذّر المسح،
- // المستويات التربوية = تصنيف متابعة لكل فوج، الترتيب = نقاط الفترة.
- // كان المسح سابقًا داخل اليدوية، وهو تصحيح مقصود.
- const storedView=safeStore.getSession("ihsan_followup_view");
- const followUpView=["automatic","manual","ranking","levels"].includes(storedView)?storedView:"automatic";
- const mode=["individual","scan"].includes(safeStore.getSession("ihsan_effort_mode"))?safeStore.getSession("ihsan_effort_mode"):"group";
- const doors=[["automatic","المتابعة الآلية","مسح البطاقة وإدخال النقاط"],["manual","المتابعة اليدوية","مسح بطاقة أو بحث أو إدخال جماعي"],["levels","المستويات التربوية","تصنيف تربوي لكل طالب في فوج"],["ranking","الترتيب","نقاط الفترة"]];
- v.innerHTML=head("المتابعة","اختر وضعًا واحدًا: آلي للمسح السريع، يدوي عند تعذّر المسح، مستويات تربوية للمتابعة، وترتيب لنقاط الفترة.")+
+ // The roster-first manual workflow is the default. Automatic scan, rankings,
+ // and educational levels remain available as separate doors.
+ const storedView=safeStore.getSession("ihsan_followup_view_v2");
+ const followUpView=["manual","automatic","levels","ranking"].includes(storedView)?storedView:"manual";
+ const mode=["individual","scan"].includes(safeStore.getSession("ihsan_effort_mode_v2"))?safeStore.getSession("ihsan_effort_mode_v2"):"group";
+ const doors=[["manual","المتابعة اليدوية","قائمة الفوج: حضور، أثمان الحفظ، والأخلاق"],["automatic","المتابعة الآلية","مسح البطاقة وإدخال النقاط"],["levels","المستويات التربوية","تصنيف تربوي لكل طالب في فوج"],["ranking","الترتيب","نقاط الفترة"]];
+ v.innerHTML=head("المتابعة","المتابعة اليدوية تعرض جميع طلاب الفوج في شاشة واحدة؛ سجّل الحضور، وعدد الأثمان، وأخلاق الحصة دون التنقل بين ملفات الطلاب.")+
  '<div class="effort-mode-switch followup-switch" role="group" aria-label="نوع المتابعة">'+doors.map(([id,label,hint])=>'<button type="button" class="effort-mode-option '+(followUpView===id?"active":"")+'" data-followup-view="'+id+'" aria-pressed="'+String(followUpView===id)+'"><strong>'+label+'</strong><small>'+hint+'</small></button>').join("")+'</div><div id="followup-content"></div>';
- v.querySelectorAll("[data-followup-view]").forEach(button=>button.onclick=()=>{safeStore.setSession("ihsan_followup_view",button.dataset.followupView);effortPage(v)});
+ v.querySelectorAll("[data-followup-view]").forEach(button=>button.onclick=()=>{safeStore.setSession("ihsan_followup_view_v2",button.dataset.followupView);effortPage(v)});
  const host=v.querySelector("#followup-content");
  if(followUpView==="levels")return educationLevelsPage(host,groups);
  if(followUpView==="ranking")return effortRankingPage(host);
@@ -5292,10 +5290,10 @@ async function effortPage(v){
   await scanPage(host.querySelector("#auto-scan"));
   return effortAutomaticPage(host.querySelector("#auto-records"),groups);
  }
- host.innerHTML='<div class="effort-mode-switch manual-followup-switch" role="group" aria-label="طريقة المتابعة اليدوية"><button type="button" class="effort-mode-option '+(mode==="individual"?"active":"")+'" data-effort-mode="individual"><strong>ط1 · فردية</strong><small>ابحث عن طالب ثم أضف مهمته</small></button><button type="button" class="effort-mode-option '+(mode==="group"?"active":"")+'" data-effort-mode="group"><strong>ط2 · جماعية</strong><small>سجّل مهام الفوج في يوم واحد</small></button><button type="button" class="effort-mode-option '+(mode==="scan"?"active":"")+'" data-effort-mode="scan"><strong>ط3 · مسح البطاقة</strong><small>امسح البطاقة لفتح ملف الطالب يدويًا — المسح وحده لا يضيف نقاطًا</small></button></div><div id="effort-mode-content"></div>';
- v.querySelectorAll("[data-effort-mode]").forEach(button=>button.onclick=()=>{safeStore.setSession("ihsan_effort_mode",button.dataset.effortMode);effortPage(v)});
+ host.innerHTML='<div class="effort-mode-switch manual-followup-switch" role="group" aria-label="طريقة المتابعة اليدوية"><button type="button" class="effort-mode-option '+(mode==="group"?"active":"")+'" data-effort-mode="group"><strong>ط1 · جماعية</strong><small>جميع طلاب الفوج في جدول واحد</small></button><button type="button" class="effort-mode-option '+(mode==="individual"?"active":"")+'" data-effort-mode="individual"><strong>ط2 · فردية</strong><small>افتح طالبًا واحدًا عند الحاجة</small></button><button type="button" class="effort-mode-option '+(mode==="scan"?"active":"")+'" data-effort-mode="scan"><strong>ط3 · مسح البطاقة</strong><small>افتح ملف الطالب بالمسح دون نقاط تلقائية</small></button></div><div id="effort-mode-content"></div>';
+ v.querySelectorAll("[data-effort-mode]").forEach(button=>button.onclick=()=>{safeStore.setSession("ihsan_effort_mode_v2",button.dataset.effortMode);effortPage(v)});
  const modeHost=v.querySelector("#effort-mode-content");
- if(mode==="scan"){modeHost.innerHTML='<div class="notice">وضع المسح اليدوي: امسح بطاقة الطالب لفتح ملفه مباشرة، ثم اختر الحضور أو الحفظ يدويًا. مسح البطاقة وحده لا يضيف أي نقاط؛ تُضاف النقاط فقط عند تسجيلك الحضور أو الحفظ يدويًا.</div><div id="manual-scan-host"></div>';return scanPage(modeHost.querySelector("#manual-scan-host"),{manual:true})}
+ if(mode==="scan"){modeHost.innerHTML='<div class="notice">وضع المسح اليدوي: امسح بطاقة الطالب لفتح ملفه مباشرة. مسح البطاقة وحده لا يضيف أي نقاط.</div><div id="manual-scan-host"></div>';return scanPage(modeHost.querySelector("#manual-scan-host"),{manual:true})}
  if(mode==="individual")return effortIndividualPage(modeHost,groups);
  return effortGroupPage(modeHost,groups);
 }
@@ -5423,66 +5421,217 @@ async function effortIndividualPage(v,groups){
   }
  });
 }
+function manualHifzCountFromText(text){
+ const value=String(text||"").trim();
+ if(!value)return 0;
+ const range=value.match(/(?:الأثمان\\s+من\\s+رقم\\s*|الثمن\\s+من\\s+رقم\\s*|من\\s+رقم\\s*|رقم\\s*)(\\d+)\\s*(?:إلى\\s+رقم\\s*|إلى\\s*)(\\d+)/);
+ if(range)return Math.max(1,Math.min(480,Number(range[2])-Number(range[1])+1));
+ const count=value.match(/(?:^|[^\\d])(\\d+)\\s*(?:أثمان|اثمان|ثمن|أثمن)(?:$|[^\\w])/);
+ if(count)return Math.max(1,Math.min(480,Number(count[1])));
+ return /ثمن/.test(value)?1:1;
+}
+function manualHifzText(count){return Number(count)===1?"ثمن واحد":String(count)+" أثمان"}
 async function effortGroupPage(v,groups){
  const today=localDateISO();
- v.innerHTML='<section class="card"><div class="form-grid"><label class="field">الفوج<select id="effort-group"><option value="">اختر الفوج</option>'+groups.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><label class="field">التاريخ<input id="effort-date" type="date" value="'+today+'" max="'+today+'"></label><div class="wide"><button type="button" class="btn" id="effort-load">عرض الطلبة</button></div></div><div id="effort-roster" class="muted small">اختر الفوج والتاريخ.</div></section>';
- const groupSel=v.querySelector("#effort-group"),dateInput=v.querySelector("#effort-date"),host=v.querySelector("#effort-roster");
- const saved=safeStore.getSession("ihsan_effort_group");if(saved&&groups.some(g=>String(g.id)===saved))groupSel.value=saved;
- v.querySelector("#effort-load").onclick=async()=>{
-  const gid=groupSel.value,date=dateInput.value;if(!gid||!date)return toast("اختر الفوج والتاريخ",true);
+ const defaultGroup=safeStore.getSession("ihsan_effort_group")||String((groups[0]||{}).id||"");
+ v.innerHTML='<section class="card manual-session-filter"><div class="manual-session-filter-grid"><label class="field">الفوج<select id="effort-group"><option value="">اختر الفوج</option>'+groups.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join("")+'</select></label><label class="field">تاريخ الحصة<input id="effort-date" type="date" value="'+today+'" max="'+today+'"></label><label class="field">اسم الحصة<input id="effort-session-label" type="text" maxlength="60" value="الحصة 1" placeholder="مثال: الحصة الصباحية"></label><div class="manual-session-load"><button type="button" class="btn" id="effort-load">عرض جميع الطلاب</button></div></div><div class="muted small manual-session-hint">يُحفظ الحضور والحفظ والأخلاق في سجلات مستقلة، وتُضاف مكافأة الأخلاق مرة واحدة لكل طالب في الحصة.</div><div id="effort-roster" class="manual-session-host muted small">جار تجهيز قائمة الفوج…</div></section>';
+ const groupSel=v.querySelector("#effort-group"),dateInput=v.querySelector("#effort-date"),sessionInput=v.querySelector("#effort-session-label"),host=v.querySelector("#effort-roster"),loadButton=v.querySelector("#effort-load");
+ if(defaultGroup&&groups.some(g=>String(g.id)===defaultGroup))groupSel.value=defaultGroup;
+ let activeDraftKey="";
+ const makeDraftKey=(gid,date,label)=>"ihsan_manual_followup_draft:"+encodeURIComponent(gid+"|"+date+"|"+String(label||"").trim());
+ const readDraft=key=>{try{const raw=safeStore.getSession(key);return raw?JSON.parse(raw):null}catch{return null}};
+ const attendanceMarkup=status=>[["present","حاضر"],["absent","غائب"],["late","متأخر"],["excused","بعذر"]].map(([key,label])=>'<button type="button" class="manual-attendance-choice '+(status===key?"is-selected":"")+'" data-manual-attendance="'+key+'" aria-pressed="'+String(status===key)+'">'+label+'</button>').join("");
+ const renderCard=(st,groupName,date,byAttendance,byStudent,byQuran,ethicsByStudent,draft,offlineMode)=>{
+  const q=byQuran[st.id]||{},priorDraft=draft?.items?.[st.id]||null;
+  const mem=q.mem||null,rev=q.rev||null;
+  const originalMemCount=manualHifzCountFromText(mem?.memorized||"");
+  const hifzCount=offlineMode&&priorDraft?Math.max(0,Math.min(480,Number(priorDraft.hifz_count)||0)):originalMemCount;
+  const attendance=offlineMode&&priorDraft?priorDraft.attendance:(byAttendance[st.id]?.status||"");
+  const ethicsSaved=Object.prototype.hasOwnProperty.call(ethicsByStudent,st.id)?Boolean(ethicsByStudent[st.id]):false;
+  const ethical=offlineMode&&priorDraft?Boolean(priorDraft.ethical):ethicsSaved;
+  const tasks=offlineMode&&priorDraft?.checks?priorDraft.checks:(byStudent[st.id]||{});
+  const reviewed=offlineMode&&priorDraft?String(priorDraft.reviewed||""):String(rev?.reviewed||"");
+  const reviewNote=offlineMode&&priorDraft?String(priorDraft.review_note||""):String(rev?.notes||"");
+  const memNote=offlineMode&&priorDraft?String(priorDraft.mem_note||""):String(mem?.notes||"");
+  const quality=offlineMode&&priorDraft?String(priorDraft.quality||"ordinary"):String(mem?.quality||"ordinary");
+  const studentName=studentDisplayName(st.name);
+  return '<article class="manual-student-row" data-manual-student="'+esc(st.id)+'" data-mem-id="'+esc(mem?.id||"")+'" data-rev-id="'+esc(rev?.id||"")+'" data-original-hifz-count="'+originalMemCount+'" data-initial-hifz-count="'+hifzCount+'">'+
+   '<header class="manual-student-heading"><span class="manual-student-index" aria-hidden="true"></span><h3>'+esc(studentName)+'</h3><span class="manual-student-group">'+esc(groupName)+'</span></header>'+
+   '<div class="manual-student-controls">'+
+    '<section class="manual-control-cell manual-attendance-cell"><span class="manual-control-label">الحضور</span><div class="manual-attendance-choices" role="group" aria-label="حضور '+esc(studentName)+'">'+attendanceMarkup(attendance)+'</div></section>'+
+    '<section class="manual-control-cell manual-hifz-cell"><span class="manual-control-label">الحفظ الجديد</span><div class="manual-hifz-stepper"><strong data-manual-hifz-value>'+hifzCount+'</strong><span>ثمن</span><button type="button" class="manual-hifz-increment" data-manual-hifz-plus aria-label="زيادة ثمن حفظ لـ '+esc(studentName)+'" '+(hifzCount>=480?"disabled":"")+'><span aria-hidden="true">↑</span></button></div></section>'+
+    '<section class="manual-control-cell manual-ethics-cell"><span class="manual-control-label">أخلاق الحصة</span><button type="button" class="manual-ethics-toggle '+(ethical?"is-ethical":"")+'" data-manual-ethics="'+(ethical?"1":"0")+'" aria-pressed="'+String(ethical)+'"><span aria-hidden="true">'+(ethical?"✓":"×")+'</span><strong>'+(ethical?"50 نقطة":"0 نقطة")+'</strong></button></section>'+
+   '</div>'+
+   '<details class="manual-student-extra"><summary>المراجعة والمهام الإضافية</summary><div class="manual-extra-grid">'+
+    '<label class="field">مقدار المراجعة<input data-manual-reviewed maxlength="300" value="'+esc(reviewed)+'" placeholder="اختياري"></label>'+
+    '<label class="field">ملاحظة المراجعة<input data-manual-review-note maxlength="500" value="'+esc(reviewNote)+'" placeholder="اختياري"></label>'+
+    '<label class="field">ملاحظة الحفظ<input data-manual-mem-note maxlength="500" value="'+esc(memNote)+'" placeholder="اختياري"></label>'+
+    '<label class="field">جودة الحفظ<select data-manual-hifz-quality>'+Object.entries(QURAN_HIFZ_QUALITY_UI).map(([id,q])=>'<option value="'+id+'" '+(quality===id?"selected":"")+'>'+esc(q.label+" · "+q.points)+'</option>').join("")+'</select></label>'+
+    '<div class="manual-extra-tasks">'+EFFORT_TASKS.map(([key,label])=>'<label class="field">'+esc(label)+'<select data-manual-effort-task="'+key+'">'+effortStatusOptions(tasks[key])+'</select></label>').join("")+'</div>'+
+   '</div></details></article>';
+ };
+ const loadRoster=async()=>{
+  const gid=groupSel.value,date=dateInput.value,sessionLabel=String(sessionInput.value||"").trim();
+  if(!gid||!date)return toast("اختر الفوج والتاريخ",true);
   if(date>today)return toast("لا يمكن تسجيل متابعة بتاريخ مستقبلي",true);
-  safeStore.setSession("ihsan_effort_group",gid);host.innerHTML='<div class="loading">جار تحميل سجل الفوج…</div>';
+  if(sessionLabel.length<2)return toast("اكتب اسم الحصة لتمييز نقاطها ومنع تكرارها",true);
+  safeStore.setSession("ihsan_effort_group",gid);
+  activeDraftKey=makeDraftKey(gid,date,sessionLabel);
+  host.innerHTML='<div class="loading">جار تحميل جميع طلاب الفوج وسجلات الحصة…</div>';
+  loadButton.disabled=true;
   try{
-   let students=[],offlineMode=false;
-   try{students=await api("/students?group_id="+encodeURIComponent(gid));}
+   let students=[],offlineMode=false,logs=[],attendanceRows=[],ethicsRows=[],quranSets=[];
+   try{students=await api("/students?group_id="+encodeURIComponent(gid))}
    catch(error){if(!isOfflineNetworkError(error))throw error;offlineMode=true;students=cachedStudentsForGroup(gid)}
-   if(!students.length){host.innerHTML='<div class="empty">لا يوجد طلبة في هذا الفوج.</div>';return}
-   let logs=[],attendanceRows=[],quranSets=students.map(student=>({student,rows:[]}));
+   students=students.slice().sort((a,b)=>compareStudentNames(a.name,b.name));
+   if(!students.length){host.innerHTML='<div class="empty">لا يوجد طلاب نشطون في هذا الفوج.</div>';return}
+   const quranRowsForStudents=async()=>{
+    const rows=[];
+    for(let i=0;i<students.length;i+=8){
+     const chunk=students.slice(i,i+8);
+     const part=await Promise.all(chunk.map(async student=>({student,rows:await api("/quran/progress?student_id="+encodeURIComponent(student.id))})));
+     rows.push(...part);
+    }
+    return rows;
+   };
    if(!offlineMode){
-    [logs,attendanceRows,quranSets]=await Promise.all([
-     api("/effort?group_id="+encodeURIComponent(gid)+"&date="+encodeURIComponent(date)),
-     api("/attendance?group_id="+encodeURIComponent(gid)+"&date="+encodeURIComponent(date)),
-     Promise.all(students.map(async student=>({student,rows:await api("/quran/progress?student_id="+encodeURIComponent(student.id))})))
-    ]);
+    try{
+     [logs,attendanceRows,ethicsRows,quranSets]=await Promise.all([
+      api("/effort?group_id="+encodeURIComponent(gid)+"&date="+encodeURIComponent(date)),
+      api("/attendance?group_id="+encodeURIComponent(gid)+"&date="+encodeURIComponent(date)),
+      api("/effort/ethics-session?group_id="+encodeURIComponent(gid)+"&date="+encodeURIComponent(date)+"&session_label="+encodeURIComponent(sessionLabel)),
+      quranRowsForStudents()
+     ]);
+    }catch(error){if(!isOfflineNetworkError(error))throw error;offlineMode=true;logs=[];attendanceRows=[];ethicsRows=[];quranSets=[]}
    }
    const byStudent={};logs.forEach(row=>{(byStudent[row.student_id]||(byStudent[row.student_id]={}))[row.category]=row.status});
    const byAttendance={};attendanceRows.forEach(row=>byAttendance[row.student_id]=row);
    const byQuran={};quranSets.forEach(({student,rows})=>byQuran[student.id]={mem:quranLatestForDay(rows,date,"memorization"),rev:quranLatestForDay(rows,date,"revision")});
-   host.innerHTML=(offlineMode?'<div class="notice error">وضع عدم الاتصال: تُحفظ الإدخالات على هذا الجهاز وتُزامن تلقائيًا عند عودة الشبكة.</div>':"")+'<p class="muted small">'+esc((groups.find(g=>String(g.id)===String(gid))||{}).name||"الفوج")+' · '+esc(date)+' · '+students.length+' طالبًا</p><div class="attendance-bulk-actions"><button type="button" class="btn secondary" id="effort-all-present">الكل حاضر</button><button type="button" class="btn secondary" id="effort-all-absent">الكل غائب</button><button type="button" class="btn secondary" id="effort-all-done">المهام كلها أُنجزت</button><button type="button" class="btn secondary" id="effort-all-clear">مسح الحالات الجديدة</button></div><div class="effort-roster">'+students.map(st=>{const q=byQuran[st.id]||{};return '<article class="card effort-student" data-effort-student="'+esc(st.id)+'" data-mem-id="'+esc(q.mem?.id||"")+'" data-rev-id="'+esc(q.rev?.id||"")+'"><h3>'+esc(studentDisplayName(st.name))+'</h3><section class="effort-task-section"><h4>الحضور</h4><div class="form-grid"><label class="field">الحالة<select data-effort-attendance>'+attendanceStatusOptions(byAttendance[st.id]?.status)+'</select></label><label class="field">ملاحظة<input data-effort-attendance-note maxlength="500" value="'+esc(byAttendance[st.id]?.note||"")+'" placeholder="اختياري"></label></div></section><details class="effort-task-details"><summary>الحفظ والمراجعة</summary><div class="form-grid"><label class="field">الحفظ الجديد<input data-effort-memorized maxlength="300" value="'+esc(q.mem?.memorized||"")+'" placeholder="مقدار الحفظ"></label><label class="field">ملاحظة الحفظ<input data-effort-mem-note maxlength="500" value="'+esc(q.mem?.notes||"")+'" placeholder="اختياري"></label><label class="field">المراجعة<input data-effort-reviewed maxlength="300" value="'+esc(q.rev?.reviewed||"")+'" placeholder="مقدار المراجعة"></label><label class="field">ملاحظة المراجعة<input data-effort-rev-note maxlength="500" value="'+esc(q.rev?.notes||"")+'" placeholder="اختياري"></label></div></details><details class="effort-task-details"><summary>المهام اليومية الأخرى</summary><div class="form-grid">'+EFFORT_TASKS.map(([key,label])=>'<label class="field">'+esc(label)+'<select data-effort-task="'+key+'">'+effortStatusOptions(byStudent[st.id]?.[key])+'</select></label>').join("")+'</div></details></article>'}).join("")+'</div><button type="button" class="btn" id="effort-save">حفظ متابعة الفوج</button>';
-   v.querySelector("#effort-all-present").onclick=()=>host.querySelectorAll("[data-effort-attendance]").forEach(sel=>sel.value="present");
-   v.querySelector("#effort-all-absent").onclick=()=>host.querySelectorAll("[data-effort-attendance]").forEach(sel=>sel.value="absent");
-   v.querySelector("#effort-all-done").onclick=()=>host.querySelectorAll("[data-effort-task]").forEach(sel=>sel.value="done");
-   v.querySelector("#effort-all-clear").onclick=()=>host.querySelectorAll("[data-effort-attendance],[data-effort-task]").forEach(sel=>sel.value="");
-   v.querySelector("#effort-save").onclick=async()=>{
-    const cards=[...host.querySelectorAll("[data-effort-student]")];
-    const attendanceItems=cards.map(card=>({student_id:card.dataset.effortStudent,status:card.querySelector("[data-effort-attendance]").value,note:card.querySelector("[data-effort-attendance-note]").value.trim()})).filter(item=>item.status);
-    const effortItems=cards.map(card=>({student_id:card.dataset.effortStudent,checks:Object.fromEntries([...card.querySelectorAll("[data-effort-task]")].map(sel=>[sel.dataset.effortTask,sel.value]).filter(pair=>pair[1]))})).filter(item=>Object.keys(item.checks).length);
-    const quranEntries=[];
-    for(const card of cards){
-     const id=card.dataset.effortStudent,mem=card.querySelector("[data-effort-memorized]").value.trim(),memNote=card.querySelector("[data-effort-mem-note]").value.trim(),rev=card.querySelector("[data-effort-reviewed]").value.trim(),revNote=card.querySelector("[data-effort-rev-note]").value.trim();
-     if(mem||memNote)quranEntries.push({student_id:id,activity:"memorization",amount:mem,note:memNote,oldId:card.dataset.memId});
-     if(rev||revNote)quranEntries.push({student_id:id,activity:"revision",amount:rev,note:revNote,oldId:card.dataset.revId});
+   const ethicsByStudent={};(ethicsRows.items||[]).forEach(row=>{ethicsByStudent[row.student_id]=Boolean(row.ethical)});
+   const draft=offlineMode?readDraft(activeDraftKey):null;
+   const groupName=(groups.find(g=>String(g.id)===String(gid))||{}).name||"الفوج";
+   const total=students.length;
+   host.innerHTML=(offlineMode?'<div class="notice warning manual-offline-notice">دون اتصال: تُحفظ التغييرات محليًا وتُزامن عند عودة الشبكة. بيانات السجلات غير المتصلة تُعرض من ذاكرة هذا الجهاز فقط.</div>':"")+
+    '<div class="manual-session-meta"><div><span class="eyebrow">كشف الحصة</span><h3>'+esc(groupName)+'</h3><p>'+esc(date)+' · '+esc(sessionLabel)+' · '+total+' طالبًا</p></div><span class="manual-session-live">قائمة كاملة</span></div>'+
+    '<div class="manual-session-stats"><div><small>حاضر</small><strong data-manual-summary-present>0</strong></div><div><small>غائب</small><strong data-manual-summary-absent>0</strong></div><div><small>أثمان الحفظ</small><strong data-manual-summary-hifz>0</strong></div><div><small>مكافآت الأخلاق</small><strong data-manual-summary-ethics>0</strong></div></div>'+
+    '<div class="manual-session-actions"><div class="manual-action-group"><span>الحضور الجماعي</span><button type="button" class="btn secondary" id="manual-all-present">الكل حاضر</button><button type="button" class="btn secondary" id="manual-all-absent">الكل غائب</button></div><div class="manual-action-group"><span>الأخلاق الجماعية</span><button type="button" class="btn secondary" id="manual-all-ethical">الجميع متخلقون · 50 نقطة</button><button type="button" class="btn secondary" id="manual-none-ethical">تصفير الأخلاق</button></div></div>'+
+    '<div class="manual-roster-heading"><h3>طلاب الفوج</h3><span>'+total+' سجلًا</span></div>'+
+    '<div class="manual-student-roster">'+students.map(st=>renderCard(st,groupName,date,byAttendance,byStudent,byQuran,ethicsByStudent,draft,offlineMode)).join("")+'</div>'+
+    '<div class="manual-session-savebar"><div><strong>حفظ متابعة الحصة</strong><small>الحضور والحفظ والأخلاق تحفظ كلٌّ في سجلها، وتُمنع مضاعفة النقاط عند إعادة المحاولة.</small></div><button type="button" class="btn" id="effort-save">حفظ الجميع</button></div>';
+   const cards=()=>[...host.querySelectorAll("[data-manual-student]")];
+   const updateSummary=()=>{
+    const all=cards(),present=all.filter(card=>card.querySelector('[data-manual-attendance].is-selected')?.dataset.manualAttendance==="present").length;
+    const absent=all.filter(card=>card.querySelector('[data-manual-attendance].is-selected')?.dataset.manualAttendance==="absent").length;
+    const hifz=all.reduce((sum,card)=>sum+Number(card.querySelector("[data-manual-hifz-value")?.textContent||0),0);
+    const ethics=all.filter(card=>card.querySelector("[data-manual-ethics]")?.dataset.manualEthics==="1").length;
+    host.querySelector("[data-manual-summary-present]").textContent=String(present);
+    host.querySelector("[data-manual-summary-absent]").textContent=String(absent);
+    host.querySelector("[data-manual-summary-hifz]").textContent=String(hifz);
+    host.querySelector("[data-manual-summary-ethics]").textContent=String(ethics);
+   };
+   const saveDraft=()=>{
+    if(!activeDraftKey)return;
+    const items={};
+    for(const card of cards()){
+     const attendance=card.querySelector("[data-manual-attendance].is-selected")?.dataset.manualAttendance||"";
+     const checks=Object.fromEntries([...card.querySelectorAll("[data-manual-effort-task]")].map(sel=>[sel.dataset.manualEffortTask,sel.value]).filter(pair=>pair[1]));
+     items[card.dataset.manualStudent]={attendance,hifz_count:Number(card.querySelector("[data-manual-hifz-value]")?.textContent||0),ethical:card.querySelector("[data-manual-ethics]")?.dataset.manualEthics==="1",reviewed:card.querySelector("[data-manual-reviewed]")?.value||"",review_note:card.querySelector("[data-manual-review-note]")?.value||"",mem_note:card.querySelector("[data-manual-mem-note]")?.value||"",quality:card.querySelector("[data-manual-hifz-quality]")?.value||"ordinary",checks};
     }
-    if(!attendanceItems.length&&!effortItems.length&&!quranEntries.length)return toast("سجّل مهمة واحدة على الأقل قبل الحفظ",true);
-    const button=v.querySelector("#effort-save");button.disabled=true;let saved=0,queued=0;
-    try{
-     if(attendanceItems.length){const r=await saveFollowUpOp("/attendance","POST",{group_id:gid,date,items:attendanceItems},"حضور الفوج — "+date+" · "+attendanceItems.length+" طالبًا","attendance:"+gid+":"+date);if(r.queued)queued+=attendanceItems.length;else saved+=Number(r.result.saved||attendanceItems.length)}
-     for(const entry of quranEntries){
-      const body={date,activity:entry.activity,memorized:entry.activity==="memorization"?entry.amount:"",reviewed:entry.activity==="revision"?entry.amount:"",notes:entry.note,errors:0,corrected:false};
-      const entryStudentName=(students.find(st=>String(st.id)===String(entry.student_id))||{}).name||"طالب";
-      const label=(entry.activity==="memorization"?"حفظ":"مراجعة")+" — "+entryStudentName+" · "+date;
-      const r=entry.oldId
-       ?await saveFollowUpOp("/quran/progress/"+encodeURIComponent(entry.oldId),"PATCH",body,label,"quran-progress:"+entry.student_id+":"+date+":"+entry.activity)
-       :await saveFollowUpOp("/quran/progress","POST",{...body,student_id:entry.student_id},label,"quran-progress:"+entry.student_id+":"+date+":"+entry.activity);
-      if(r.queued)queued++;else saved++;
+    safeStore.setSession(activeDraftKey,JSON.stringify({items}));
+   };
+   host.querySelectorAll("[data-manual-attendance]").forEach(button=>button.onclick=()=>{
+    const card=button.closest("[data-manual-student]");
+    card.querySelectorAll("[data-manual-attendance]").forEach(choice=>{const active=choice===button;choice.classList.toggle("is-selected",active);choice.setAttribute("aria-pressed",String(active))});
+    updateSummary();saveDraft();
+   });
+   const setAllAttendance=status=>cards().forEach(card=>card.querySelectorAll("[data-manual-attendance]").forEach(choice=>{const active=choice.dataset.manualAttendance===status;choice.classList.toggle("is-selected",active);choice.setAttribute("aria-pressed",String(active))}));
+   host.querySelector("#manual-all-present").onclick=()=>{setAllAttendance("present");updateSummary();saveDraft()};
+   host.querySelector("#manual-all-absent").onclick=()=>{setAllAttendance("absent");updateSummary();saveDraft()};
+   const setAllEthics=value=>cards().forEach(card=>{
+    const button=card.querySelector("[data-manual-ethics]");if(!button)return;
+    button.dataset.manualEthics=value?"1":"0";button.setAttribute("aria-pressed",String(value));button.classList.toggle("is-ethical",value);
+    button.innerHTML='<span aria-hidden="true">'+(value?"✓":"×")+'</span><strong>'+(value?"50 نقطة":"0 نقطة")+'</strong>';
+   });
+   host.querySelector("#manual-all-ethical").onclick=()=>{setAllEthics(true);updateSummary();saveDraft()};
+   host.querySelector("#manual-none-ethical").onclick=()=>{setAllEthics(false);updateSummary();saveDraft()};
+   host.querySelectorAll("[data-manual-ethics]").forEach(button=>button.onclick=()=>{
+    const value=button.dataset.manualEthics!=="1";
+    button.dataset.manualEthics=value?"1":"0";button.setAttribute("aria-pressed",String(value));button.classList.toggle("is-ethical",value);
+    button.innerHTML='<span aria-hidden="true">'+(value?"✓":"×")+'</span><strong>'+(value?"50 نقطة":"0 نقطة")+'</strong>';
+    updateSummary();saveDraft();
+   });
+   host.querySelectorAll("[data-manual-hifz-plus]").forEach(button=>button.onclick=()=>{
+    const card=button.closest("[data-manual-student]"),display=card.querySelector("[data-manual-hifz-value]");
+    const value=Math.min(480,Number(display.textContent||0)+1);display.textContent=String(value);button.disabled=value>=480;
+    updateSummary();saveDraft();
+   });
+   host.querySelectorAll("[data-manual-reviewed],[data-manual-review-note],[data-manual-mem-note],[data-manual-hifz-quality],[data-manual-effort-task]").forEach(control=>{
+    control.addEventListener("input",saveDraft);control.addEventListener("change",saveDraft);
+   });
+   updateSummary();
+   host.querySelector("#effort-save").onclick=async()=>{
+    const all=cards(),attendanceItems=[],ethicsItems=[],effortItems=[],quranEntries=[];
+    for(const card of all){
+     const id=card.dataset.manualStudent,student=students.find(st=>String(st.id)===String(id));
+     const status=card.querySelector("[data-manual-attendance].is-selected")?.dataset.manualAttendance||"";
+     if(status)attendanceItems.push({student_id:id,status});
+     const ethical=card.querySelector("[data-manual-ethics]")?.dataset.manualEthics==="1";
+     ethicsItems.push({student_id:id,ethical});
+     const hifzCount=Number(card.querySelector("[data-manual-hifz-value]")?.textContent||0),originalCount=Number(card.dataset.originalHifzCount||0),originalText=byQuran[ID]?.mem?.memorized||"";
+     const hifzNote=card.querySelector("[data-manual-mem-note]")?.value.trim()||"";
+     if(hifzCount>0&&(hifzCount!==originalCount||hifzNote!==String(byQuran[id]?.mem?.notes||""))){
+      quranEntries.push({student_id:id,activity:"memorization",amount:manualHifzText(hifzCount),note:hifzNote,quality:card.querySelector("[data-manual-hifz-quality]")?.value||"ordinary",oldId:card.dataset.memId});
      }
-     if(effortItems.length){const r=await saveFollowUpOp("/effort","POST",{group_id:gid,date,items:effortItems},"مهام يومية للفوج — "+date+" · "+effortItems.length+" طالبًا","effort:"+gid+":"+date);if(r.queued)queued+=effortItems.length;else saved+=Number(r.result.saved||effortItems.length)}
-     toast("حُفظت "+saved+" مهمة متابعة للفوج"+(queued?"؛ وحُفظت "+queued+" على هذا الجهاز بانتظار المزامنة":""));
-     if(!queued)await v.querySelector("#effort-load").click();
-    }catch(error){toast("توقّف الحفظ بعد "+saved+" مهمة: "+error.message,true)}finally{if(button.isConnected)button.disabled=false}
+     const reviewed=card.querySelector("[data-manual-reviewed]")?.value.trim()||"",reviewNote=card.querySelector("[data-manual-review-note]")?.value.trim()||"";
+     if(reviewed||reviewNote)quranEntries.push({student_id:id,activity:"revision",amount:reviewed,note:reviewNote,quality:"good",oldId:card.dataset.revId});
+     const checks=Object.fromEntries([...card.querySelectorAll("[data-manual-effort-task]")].map(sel=>[sel.dataset.manualEffortTask,sel.value]).filter(pair=>pair[1]));
+     if(Object.keys(checks).length)effortItems.push({student_id:id,checks});
+    }
+    if(!attendanceItems.length&&!quranEntries.length&&!effortItems.length&&!ethicsItems.length)return toast("لا توجد تغييرات للحفظ",true);
+    const button=host.querySelector("#effort-save");button.disabled=true;button.textContent="جار الحفظ…";
+    let attendanceSaved=0,quranSaved=0,effortSaved=0,ethicsSaved=0,queued=0,failed=[];
+    try{
+     if(attendanceItems.length){
+      try{const r=await saveFollowUpOp("/attendance","POST",{group_id:gid,date,items:attendanceItems},"حضور الفوج — "+date+" · "+attendanceItems.length+" طالبًا","attendance:"+gid+":"+date);if(r.queued)queued+=attendanceItems.length;else attendanceSaved=Number(r.result.saved||attendanceItems.length)}
+      catch(error){failed.push("الحضور: "+error.message)}
+     }
+     const ethicsPromise=saveFollowUpOp("/effort/ethics-session","POST",{group_id:gid,date,session_label:sessionLabel,items:ethicsItems},"أخلاق الحصة — "+sessionLabel+" · "+date,"ethics-session:"+gid+":"+date+":"+sessionLabel).then(r=>{if(r.queued)queued+=ethicsItems.length;else ethicsSaved=Number(r.result.saved||ethicsItems.length)}).catch(error=>failed.push("الأخلاق: "+error.message));
+     const effortPromise=effortItems.length?saveFollowUpOp("/effort","POST",{group_id:gid,date,items:effortItems},"مهام إضافية للفوج — "+date,"effort:"+gid+":"+date).then(r=>{if(r.queued)queued+=effortItems.length;else effortSaved=Number(r.result.saved||effortItems.length)}).catch(error=>failed.push("المهام الإضافية: "+error.message)):Promise.resolve();
+     await Promise.all([ethicsPromise,effortPromise]);
+     for(let i=0;i<quranEntries.length;i+=8){
+      const batch=quranEntries.slice(i,i+8);
+      const results=await Promise.allSettled(batch.map(async entry=>{
+       const body={date,activity:entry.activity,memorized:entry.activity==="memorization"?entry.amount:"",reviewed:entry.activity==="revision"?entry.amount:"",notes:entry.note,quality:entry.quality,errors:0,corrected:false};
+       const name=(students.find(st=>String(st.id)===String(entry.student_id))||{}).name||"طالب";
+       const label=(entry.activity==="memorization"?"حفظ":"مراجعة")+" — "+name+" · "+date;
+       return entry.oldId
+        ?saveFollowUpOp("/quran/progress/"+encodeURIComponent(entry.oldId),"PATCH",body,label,"quran-progress:"+entry.student_id+":"+date+":"+entry.activity)
+        :saveFollowUpOp("/quran/progress","POST",{...body,student_id:entry.student_id},label,"quran-progress:"+entry.student_id+":"+date+":"+entry.activity);
+      }));
+      for(const result of results){
+       if(result.status==="rejected")failed.push("القرآن: "+result.reason.message);
+       else if(result.value.queued)queued++;
+       else quranSaved++;
+      }
+     }
+     if(failed.length){
+      toast("حُفظ جزئيًا: حضور "+attendanceSaved+"، قرآن "+quranSaved+"، أخلاق "+ethicsSaved+"، مهام "+effortSaved+". أعد المحاولة لما تعذّر: "+failed.join("؛ "),true);
+      return;
+     }
+     toast("تم حفظ الحصة: حضور "+attendanceSaved+"، قرآن "+quranSaved+"، أخلاق "+ethicsSaved+"، مهام "+effortSaved+(queued?"؛ و"+queued+" عملية محفوظة على الجهاز للمزامنة":""));
+     if(queued){saveDraft();return}
+     safeStore.setSession(activeDraftKey,"");
+     await loadRoster();
+    }catch(error){toast("تعذّر حفظ المتابعة: "+error.message,true)}
+    finally{if(button.isConnected){button.disabled=false;button.textContent="حفظ الجميع"}}
    };
   }catch(error){host.innerHTML='<div class="notice error">'+esc(error.message)+'</div>'}
+  finally{loadButton.disabled=false}
  };
+ loadButton.onclick=loadRoster;
+ sessionInput.addEventListener("change",()=>{if(groupSel.value)loadRoster()});
+ groupSel.addEventListener("change",()=>{if(groupSel.value)loadRoster()});
+ if(groupSel.value)loadRoster();
 }
 function rankingNav(active){
  const views=[["effort-ranking","نقاط الفترة"],["leaderboard","الترتيب العام"]];
