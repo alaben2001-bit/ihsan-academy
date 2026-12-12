@@ -218,6 +218,12 @@ async function saveRecord(env, collection, value) {
   await env.DB.prepare("INSERT INTO academy_records (collection,id,owner_user_id,group_id,student_id,payload_json,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET owner_user_id=excluded.owner_user_id,group_id=excluded.group_id,student_id=excluded.student_id,payload_json=excluded.payload_json,updated_at=excluded.updated_at")
     .bind(collection, String(value.id), value.owner_user_id || null, value.group_id || null, value.student_id || null, payload, nowIso()).run();
 }
+
+async function manualEthicsSessionHash(groupId, date, sessionLabel) {
+  const material = [String(groupId || ""), String(date || ""), String(sessionLabel || "").trim().replace(/\s+/g, " ")].join("\n");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 async function log(env, userId, action, meta = {}) {
   await env.DB.prepare("INSERT INTO audit_log (id,user_id,action,metadata_json) VALUES (?,?,?,?)").bind(uuid(), userId || null, action, JSON.stringify(meta)).run();
 }
@@ -1574,13 +1580,15 @@ function normalizeQuranQuality(kind, value) {
 }
 // مسارات الشيخ اليدوية تكتب المقدار نصًا («حفظ الثمن 15»، «الأثمان من رقم 10 إلى 15»).
 // نعدّ الأثمان من النص بنفس منطق صفحة إنجاز الحفظ، بسقف يومي 3 أثمان للنقاط.
-function quranTextAthmanCount(text) {
-  const value = String(text || "");
+export function quranTextAthmanCount(text) {
+  const value = String(text || "").trim();
   const range = value.match(/(?:من\s+رقم\s*|الأثمان\s+من\s+رقم\s*|الثمن\s+من\s+رقم\s*|رقم\s*)(\d+)(?:\s*(?:إلى\s+رقم\s*|إلى\s*)(\d+))?/);
-  if (range && range[2]) return Math.max(1, Number(range[2]) - Number(range[1]) + 1);
+  if (range && range[2]) return Math.max(1, Math.min(480, Number(range[2]) - Number(range[1]) + 1));
   if (range) return 1;
   const dash = value.match(/(\d+)\s*[-–]\s*(\d+)/);
-  if (dash) return Math.max(1, Number(dash[2]) - Number(dash[1]) + 1);
+  if (dash) return Math.max(1, Math.min(480, Number(dash[2]) - Number(dash[1]) + 1));
+  const explicitCount = value.match(/(?:^|[^\d])(\d+)\s*(?:أثمان|اثمان|ثمن|أثمن)(?:$|[^\w])/);
+  if (explicitCount) return Math.max(1, Math.min(480, Number(explicitCount[1])));
   return 1;
 }
 // سرد الجمعة: 30 بلا أخطاء، 20 بأخطاء يسيرة (درجة 60+)، +5 عند الإتمام في
@@ -3736,6 +3744,66 @@ export default {
       if(statements.length)await env.DB.batch(statements);
       await log(env,user.id,"student_roster_bulk_add",{group_id:groupId,added:added.length,skipped:skipped.length});
       return json({ok:true,added,added_count:added.length,skipped,skipped_count:skipped.length},201);
+    }
+    if(path==="/api/effort/ethics-session"&&method==="GET"){
+      if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"متابعة الأخلاق للشيخ أو المشرف");
+      const groupId=clean(url.searchParams.get("group_id"),80),date=clean(url.searchParams.get("date"),10),sessionLabel=clean(url.searchParams.get("session_label"),60);
+      if(!groupId||!validDateOnly(date)||date>academyDate()||sessionLabel.length<2||!await canManageGroup(env,user,groupId))return fail(400,"اختر فوجًا وتاريخًا واسم حصة صحيحًا ضمن صلاحيتك");
+      const sessionHash=await manualEthicsSessionHash(groupId,date,sessionLabel);
+      const rows=await records(env,"effort_ethics_sessions"," AND group_id=?",[groupId]);
+      const items=rows.filter(row=>row.date===date&&row.session_hash===sessionHash).map(row=>({student_id:row.student_id,ethical:Boolean(row.ethical),points:Number(row.points||0),award_version:Number(row.award_version||0)}));
+      return json({group_id:groupId,date,session_label:sessionLabel,items});
+    }
+    if(path==="/api/effort/ethics-session"&&method==="POST"){
+      if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"تسجيل أخلاق الحصة للشيخ أو المشرف");
+      const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
+      const groupId=clean(b.group_id,80),date=clean(b.date,10),sessionLabel=clean(b.session_label,60),items=Array.isArray(b.items)?b.items:[];
+      if(!groupId||!validDateOnly(date)||date>academyDate()||sessionLabel.length<2||!items.length||items.length>200||!await canManageGroup(env,user,groupId))return fail(400,"بيانات أخلاق الحصة غير صحيحة");
+      const active=await env.DB.prepare("SELECT id,group_id FROM students WHERE group_id=? AND active=1").bind(groupId).all();
+      const allowed=new Set((active.results||[]).map(row=>row.id)),seen=new Set();
+      for(const item of items){
+        const studentId=String(item?.student_id||"");
+        if(!studentId||!allowed.has(studentId)||seen.has(studentId)||typeof item.ethical!=="boolean")return fail(400,"يوجد طالب مكرر أو خارج الفوج أو حالة أخلاق غير صحيحة");
+        seen.add(studentId);
+      }
+      const sessionHash=await manualEthicsSessionHash(groupId,date,sessionLabel);
+      const priorRows=await records(env,"effort_ethics_sessions"," AND group_id=?",[groupId]);
+      const priorByStudent=new Map(priorRows.filter(row=>row.date===date&&row.session_hash===sessionHash).map(row=>[String(row.student_id),row]));
+      const statements=[],eventMeta=[],timestamp=nowIso();
+      for(const item of items){
+        const studentId=String(item.student_id),ethical=item.ethical,prior=priorByStudent.get(studentId)||null;
+        const wasEthical=Boolean(prior?.ethical);
+        let version=Number(prior?.award_version||0);
+        const recordId="ethics-session:"+sessionHash+":"+studentId;
+        if(!wasEthical&&ethical){
+          version++;
+          const eventKey="ethics-session:"+sessionHash+":"+studentId+":"+version;
+          const reason="مكافأة أخلاق الحصة (50 نقطة) — "+sessionLabel;
+          for(const kind of POINT_KINDS){
+            const eventId=uuid();
+            eventMeta.push({student_id:studentId,group_id:groupId,event_type:"ethics_session",kind,points:50,reason,event_key:eventKey,awarded_date:date,source_collection:"effort_ethics_sessions",source_id:recordId,awarded_by:user.id});
+            statements.push(env.DB.prepare("INSERT OR IGNORE INTO point_events (id,student_id,group_id,rule_id,event_type,kind,points,reason,event_key,awarded_date,source_collection,source_id,awarded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(eventId,studentId,groupId,null,"ethics_session",kind,50,reason,eventKey,date,"effort_ethics_sessions",recordId,user.id));
+          }
+        }else if(wasEthical&&!ethical){
+          statements.push(env.DB.prepare("UPDATE point_events SET reversed_at=?,reversed_by=?,reversal_reason=? WHERE student_id=? AND event_type='ethics_session' AND source_collection='effort_ethics_sessions' AND source_id=? AND reversed_at IS NULL").bind(timestamp,user.id,"استثناء الطالب من مكافأة أخلاق الحصة: "+sessionLabel,studentId,recordId));
+        }
+        const row={id:recordId,student_id:studentId,group_id:groupId,date,session_hash:sessionHash,session_label:sessionLabel,ethical,points:ethical?50:0,award_version:version,owner_user_id:user.id,updated_by:user.id,updated_at:timestamp};
+        statements.push(env.DB.prepare("INSERT INTO academy_records (collection,id,owner_user_id,group_id,student_id,payload_json,updated_at) VALUES ('effort_ethics_sessions',?,?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET owner_user_id=excluded.owner_user_id,group_id=excluded.group_id,student_id=excluded.student_id,payload_json=excluded.payload_json,updated_at=excluded.updated_at").bind(recordId,user.id,groupId,studentId,JSON.stringify(row),timestamp));
+      }
+      const results=await env.DB.batch(statements);
+      const auditStatements=[];
+      let eventIndex=0;
+      for(const event of eventMeta){
+        const eventResult=results[eventIndex++];
+        if(Number(eventResult?.meta?.changes||0)>0){
+          auditStatements.push(env.DB.prepare("INSERT INTO audit_log (id,user_id,action,metadata_json) VALUES (?,?,?,?)").bind(uuid(),user.id,"point_event_award",JSON.stringify({student_id:event.student_id,group_id:event.group_id,event_type:event.event_type,kind:event.kind,points:event.points,event_key:event.event_key,awarded_date:event.awarded_date,source_collection:event.source_collection,source_id:event.source_id})));
+        }
+      }
+      if(auditStatements.length){
+        try{await env.DB.batch(auditStatements)}catch(error){console.error("Ihsan ethics-session audit log failed",{message:String(error?.message||error)})}
+      }
+      await log(env,user.id,"manual_ethics_session_save",{group_id:groupId,date,session_label:sessionLabel,students:items.length,awarded:items.filter(item=>item.ethical).length});
+      return json({ok:true,saved:items.length,awarded:items.filter(item=>item.ethical).length,points_per_student:50});
     }
     if(path==="/api/effort"&&method==="GET"){
       if(!["admin","teacher","director","supervisor"].includes(user.role))return fail(403,"متابعة الاجتهاد للشيخ أو المشرف");
