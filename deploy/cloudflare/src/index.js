@@ -3978,7 +3978,21 @@ export default {
       const parsed=await parseBody(request);if(parsed.error)return parsed.error;const b=parsed.value;
       const row={...old,date:b.date===undefined?old.date:clean(b.date,10),activity:b.activity===undefined?old.activity:clean(b.activity,24),memorized:b.memorized===undefined?old.memorized:clean(b.memorized,300),reviewed:b.reviewed===undefined?old.reviewed:clean(b.reviewed,300),recitation:b.recitation===undefined?old.recitation:clean(b.recitation,500),errors:b.errors===undefined?old.errors:Number(b.errors),grade:b.grade===undefined?old.grade:(b.grade===""||b.grade==null?null:Number(b.grade)),corrected:b.corrected===undefined?old.corrected:(b.corrected===true||b.corrected==="true"),quality:b.quality===undefined?(old.quality||""):normalizeQuranQuality(b.activity===undefined?(old.activity==="memorization"?"hifz":old.activity==="revision"?"thabit":""):(clean(b.activity,24)==="memorization"?"hifz":clean(b.activity,24)==="revision"?"thabit":""),b.quality),feedback:b.feedback===undefined?old.feedback:clean(b.feedback,800),next_assignment:b.next_assignment===undefined?old.next_assignment:clean(b.next_assignment,300),notes:b.notes===undefined?old.notes:clean(b.notes,500),updated_at:nowIso()};
       if(!validDateOnly(String(row.date||""))||String(row.date)>academyDate()||!["memorization","revision","recitation","correction"].includes(row.activity)||!Number.isInteger(Number(row.errors))||Number(row.errors)<0||Number(row.errors)>200||(row.grade!==null&&(!Number.isFinite(Number(row.grade))||Number(row.grade)<0||Number(row.grade)>10)))return fail(400,"تحقق من التاريخ والنوع وعدد الأخطاء والتقدير");
-      await saveRecord(env,"quran_progress",row);await log(env,user.id,"quran_progress_update",{student_id:row.student_id,record_id:row.id});
+      await saveRecord(env,"quran_progress",row);
+      if(old.activity==="memorization"&&row.activity==="memorization"&&old.date===row.date){
+        const ledgerRows=await env.DB.prepare("SELECT kind,COALESCE(SUM(points),0) AS points FROM point_events WHERE student_id=? AND source_collection='quran_progress' AND source_id=? AND event_type IN ('quran_entry','quran_daily_approved','quran_progress_adjustment') AND reversed_at IS NULL GROUP BY kind").bind(row.student_id,row.id).all();
+        const ledgerByKind=new Map((ledgerRows.results||[]).map(item=>[item.kind,Number(item.points||0)]));
+        if(ledgerByKind.size){
+          const targetPoints=quranProgressPoints("hifz",row.memorized,row.quality||"ordinary");
+          for(const kind of POINT_KINDS){
+            if(!ledgerByKind.has(kind))continue;
+            const delta=targetPoints-ledgerByKind.get(kind);
+            if(!delta)continue;
+            await insertPointEvent(env,{student_id:row.student_id,group_id:st.group_id,event_type:"quran_progress_adjustment",kind,points:delta,reason:"تصحيح نقاط مقدار الحفظ للحصة",event_key:"quran-progress-adjust:"+row.id+":"+row.updated_at,awarded_date:row.date,sourceCollection:"quran_progress",sourceId:row.id,awardedBy:user.id});
+          }
+        }
+      }
+      await log(env,user.id,"quran_progress_update",{student_id:row.student_id,record_id:row.id});
       return json({ok:true,record:row});
     }
     if(quranProgressMatch&&method==="DELETE"){
