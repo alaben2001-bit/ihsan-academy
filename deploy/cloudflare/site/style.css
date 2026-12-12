@@ -5791,3 +5791,249 @@ html.ihsan-reduced-motion button[aria-busy="true"]:before{animation:none!importa
  .app-authenticated .content-area .student-hub>[data-student-target="#students-roster"]{display:flex!important;grid-column:1/-1!important;min-height:76px!important;flex-direction:row!important;align-items:center!important}
  .app-authenticated .content-area .roster-filters{grid-template-columns:minmax(0,1fr)!important}
 }
+
+
+/* 2026-12-12 — authoritative student page layout.
+   This final layer replaces conflicting historical mobile overrides without
+   changing student records, permissions, account actions, or API behavior. */
+.app-authenticated #view:has(.student-hub) {
+  min-width: 0;
+  overflow-x: clip;
+}
+.app-authenticated #view:has(.student-hub) > .section-head {
+  margin: 0 0 12px !important;
+  padding-inline: 2px;
+}
+.app-authenticated #view:has(.student-hub) .student-hub {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 14px !important;
+}
+.app-authenticated #view:has(.student-hub) .student-hub > .hub-card,
+.app-authenticated #view:has(.student-hub) .student-hub > .hub-card:last-child {
+  display: flex !important;
+  grid-column: auto !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 104px !important;
+  padding: 13px !important;
+  border: 1px solid color-mix(in srgb, var(--gold) 34%, var(--line)) !important;
+  border-radius: 15px !important;
+  background: linear-gradient(145deg, var(--surface), color-mix(in srgb, var(--gold) 7%, var(--surface))) !important;
+  color: var(--ink) !important;
+  text-align: right !important;
+  box-shadow: 0 5px 18px rgba(0,0,0,.10);
+}
+.app-authenticated #view:has(.student-hub) .student-hub > .hub-card:hover {
+  border-color: var(--gold) !important;
+  transform: translateY(-1px);
+}
+.app-authenticated #view:has(.student-hub) .student-hub > .hub-card strong {
+  color: var(--ink) !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  overflow-wrap: anywhere;
+}
+.app-authenticated #view:has(.student-hub) .student-hub > .hub-card small {
+  color: var(--muted) !important;
+  font-size: 11px !important;
+  line-height: 1.55 !important;
+  white-space: normal !important;
+}
+.app-authenticated #view:has(.student-hub) .student-hub .hub-card-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--gold) 14%, var(--surface));
+  color: var(--gold);
+  font-size: 18px;
+}
+.app-authenticated #view:has(.student-hub) .student-create-details {
+  display: block !important;
+  min-width: 0;
+  margin: 0 0 12px !important;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface);
+}
+.app-authenticated #view:has(.student-hub) .student-create-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 12px 15px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+.app-authenticated #view:has(.student-hub) .student-create-summary::-webkit-details-marker { display: none; }
+.app-authenticated #view:has(.student-hub) .student-create-summary::after {
+  content: "＋";
+  color: var(--gold);
+  font-size: 18px;
+}
+.app-authenticated #view:has(.student-hub) .student-create-details[open] .student-create-summary::after { content: "−"; }
+.app-authenticated #view:has(.student-hub) .student-create-body {
+  padding: 12px 15px 15px !important;
+  border-top: 1px solid var(--line);
+}
+.app-authenticated #view:has(.student-hub) .student-create-body .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.app-authenticated #view:has(.student-hub) .student-create-body .form-grid > * { min-width: 0; }
+.app-authenticated #view:has(.student-hub) .student-create-body .form-grid .wide { grid-column: 1 / -1; }
+.app-authenticated #view:has(.student-hub) .roster-filters {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  align-items: end;
+  min-width: 0;
+}
+.app-authenticated #view:has(.student-hub) .roster-filters > *,
+.app-authenticated #view:has(.student-hub) .roster-filters input,
+.app-authenticated #view:has(.student-hub) .roster-filters select {
+  width: 100%;
+  min-width: 0 !important;
+  max-width: 100%;
+}
+.app-authenticated #view:has(.student-hub) .roster-account-stats {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 9px !important;
+  margin-top: 14px;
+}
+.app-authenticated #view:has(.student-hub) .roster-account-stats > .stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 82px;
+  padding: 10px 7px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  text-align: center;
+}
+.app-authenticated #view:has(.student-hub) .roster-account-stats > .stat small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.app-authenticated #view:has(.student-hub) .roster-account-stats > .stat strong {
+  color: var(--gold);
+  font-size: clamp(19px, 3vw, 25px);
+  line-height: 1.2;
+}
+.app-authenticated #view:has(.student-hub) #students-roster {
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.app-authenticated #view:has(.student-hub) #students-roster > .card {
+  min-width: 0;
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 15px;
+}
+.app-authenticated #view:has(.student-hub) #students-roster .student-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 0;
+}
+.app-authenticated #view:has(.student-hub) #students-roster .student-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.app-authenticated #view:has(.student-hub) #students-roster .student-actions > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.app-authenticated #view:has(.student-hub) .roster-actions {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.app-authenticated #view:has(.student-hub) .content-area,
+.app-authenticated .content-area:has(.student-hub) {
+  min-width: 0;
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
+  scroll-padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
+}
+@media (max-width: 760px) {
+  .app-authenticated #view:has(.student-hub) .student-hub {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+  .app-authenticated #view:has(.student-hub) .student-hub > .hub-card,
+  .app-authenticated #view:has(.student-hub) .student-hub > .hub-card:last-child {
+    min-height: 94px !important;
+    padding: 11px !important;
+  }
+  .app-authenticated #view:has(.student-hub) .roster-filters {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 9px !important;
+  }
+  .app-authenticated #view:has(.student-hub) .student-create-body .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-authenticated #view:has(.student-hub) .roster-account-stats {
+    gap: 7px !important;
+  }
+  .app-authenticated #view:has(.student-hub) .roster-account-stats > .stat {
+    min-height: 76px;
+    padding: 8px 5px;
+  }
+  .app-authenticated #view:has(.student-hub) .roster-account-stats > .stat small {
+    font-size: 10px;
+  }
+  .app-authenticated #view:has(.student-hub) #students-roster .student-actions button {
+    min-height: 38px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .app-authenticated #view:has(.student-hub) .student-hub {
+    gap: 7px !important;
+  }
+  .app-authenticated #view:has(.student-hub) .student-hub > .hub-card,
+  .app-authenticated #view:has(.student-hub) .student-hub > .hub-card:last-child {
+    min-height: 88px !important;
+    padding: 9px !important;
+  }
+  .app-authenticated #view:has(.student-hub) .student-hub > .hub-card strong { font-size: 12px !important; }
+  .app-authenticated #view:has(.student-hub) .student-hub > .hub-card small { font-size: 10px !important; }
+  .app-authenticated #view:has(.student-hub) .roster-account-stats > .stat small { font-size: 9px; }
+}
+@media (max-width: 760px) {
+  html, body, .app-authenticated, .app-authenticated #app, .app-authenticated #view {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  .app-authenticated .content-area:has(.student-hub) {
+    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
