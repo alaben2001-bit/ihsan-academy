@@ -40,23 +40,9 @@
     .nav-links a:hover{color:var(--green)}
     .nav-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 17px;border-radius:12px;background:var(--green);color:white;text-decoration:none;font-weight:700;font-size:13px;white-space:nowrap;transition:transform .2s,background .2s}
     .nav-action:hover{background:var(--green-2);transform:translateY(-1px)}
-    .hero{padding:58px 0 34px}
-    .hero-panel{position:relative;overflow:hidden;background:var(--green);color:#fff;border-radius:30px;padding:clamp(28px,5vw,62px);box-shadow:0 24px 60px rgba(11,48,39,.17);isolation:isolate}
-    .hero-panel:before,.hero-panel:after{content:"";position:absolute;border:1px solid rgba(219,190,137,.22);border-radius:50%;z-index:-1}
-    .hero-panel:before{width:410px;height:410px;left:-140px;top:-220px}
-    .hero-panel:after{width:270px;height:270px;left:-70px;top:-150px}
-    .hero-content{max-width:680px}
-    .eyebrow{display:inline-flex;align-items:center;gap:9px;color:#e5c991;font-size:12px;font-weight:700;letter-spacing:.06em}
+    .eyebrow{display:inline-flex;align-items:center;gap:9px;color:#8d754a;font-size:12px;font-weight:700;letter-spacing:.06em}
     .eyebrow:before{content:"";width:24px;height:1px;background:var(--gold)}
     h1,h2,h3,p{margin-top:0}
-    .hero h1{font-family:"Reem Kufi",serif;font-size:clamp(30px,5vw,52px);line-height:1.3;margin:15px 0 13px;letter-spacing:-.025em}
-    .hero p{max-width:560px;color:rgba(255,255,255,.75);font-size:15px;margin-bottom:25px}
-    .hero-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-    .hero-actions .primary{background:#e6d2ab;color:#18362c}
-    .hero-actions .secondary{border:1px solid rgba(255,255,255,.25);color:#fff;background:rgba(255,255,255,.07)}
-    .hero-meta{display:flex;gap:26px;margin-top:34px;padding-top:20px;border-top:1px solid rgba(255,255,255,.14);flex-wrap:wrap}
-    .hero-meta strong{display:block;font-family:"Reem Kufi",serif;font-size:20px;color:#fff}
-    .hero-meta span{display:block;font-size:11px;color:rgba(255,255,255,.65)}
     .section{padding:27px 0 50px}
     .section-heading{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:20px}
     .section-heading .eyebrow{color:#8d754a}
@@ -120,7 +106,7 @@
     .modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
     .modal-actions a{flex:1}
     @media(max-width:900px){.category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nav-links{gap:13px}}
-    @media(max-width:620px){.container{width:min(100% - 26px,1240px)}.nav{height:auto;min-height:72px;padding-block:10px}.nav-links{display:none}.brand-name{font-size:14px}.brand-tag{font-size:10px}.nav-action{padding:9px 11px;font-size:11px}.hero{padding:27px 0 20px}.hero-panel{border-radius:21px}.hero h1{font-size:31px}.hero p{font-size:13px}.hero-meta{gap:18px;margin-top:25px}.category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.category{padding:13px;min-height:95px}.section{padding:20px 0 35px}.section-heading{align-items:start;flex-direction:column}.product-grid{grid-template-columns:1fr;gap:13px}.product{display:grid;grid-template-columns:118px 1fr;min-height:155px}.product-media{height:100%;min-height:155px}.product-media:after{inset:8px}.product-placeholder{font-size:34px}.product-body{padding:12px}.product h3{font-size:14px}.product-desc{font-size:11px;-webkit-line-clamp:2;min-height:0;margin-bottom:8px}.product-foot{padding-top:8px;gap:6px}.cost strong{font-size:16px}.detail-btn{padding:7px 9px;font-size:10px}.product-tag{top:8px;right:8px;font-size:9px}.toolbar{margin-top:21px}.sort{flex:1}.results{margin-inline-start:0;width:100%}.policy{grid-template-columns:1fr;padding:18px}.footer-inner{align-items:flex-start;flex-direction:column}}
+    @media(max-width:620px){.container{width:min(100% - 26px,1240px)}.nav{height:auto;min-height:72px;padding-block:10px}.nav-links{display:none}.brand-name{font-size:14px}.brand-tag{font-size:10px}.nav-action{padding:9px 11px;font-size:11px}.category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.category{padding:13px;min-height:95px}.section{padding:20px 0 35px}.section-heading{align-items:start;flex-direction:column}.product-grid{grid-template-columns:1fr;gap:13px}.product{display:grid;grid-template-columns:118px 1fr;min-height:155px}.product-media{height:100%;min-height:155px}.product-media:after{inset:8px}.product-placeholder{font-size:34px}.product-body{padding:12px}.product h3{font-size:14px}.product-desc{font-size:11px;-webkit-line-clamp:2;min-height:0;margin-bottom:8px}.product-foot{padding-top:8px;gap:6px}.cost strong{font-size:16px}.detail-btn{padding:7px 9px;font-size:10px}.product-tag{top:8px;right:8px;font-size:9px}.toolbar{margin-top:21px}.sort{flex:1}.results{margin-inline-start:0;width:100%}.policy{grid-template-columns:1fr;padding:18px}.footer-inner{align-items:flex-start;flex-direction:column}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
   </style>
 </head>
@@ -140,27 +126,6 @@
   </header>
 
   <main>
-    <section class="hero">
-      <div class="container">
-        <div class="hero-panel">
-          <div class="hero-content">
-            <span class="eyebrow">متجر المكافآت الرسمي</span>
-            <h1>ثمرة الاجتهاد، مكافأة تستحقها</h1>
-            <p>تصفّح المكافآت التي اعتمدتها إدارة الأكاديمية، وتعرّف على تكلفتها وتوفّرها. كل طلب استبدال حقيقي يُستكمل من حساب الطالب داخل الأكاديمية.</p>
-            <div class="hero-actions">
-              <a class="nav-action primary" href="#catalog">اكتشف الكتالوج <span aria-hidden="true">↓</span></a>
-              <a class="nav-action secondary" href="https://a-ihsan.pages.dev/" target="_blank" rel="noopener noreferrer">افتح حسابك في الأكاديمية <span aria-hidden="true">↗</span></a>
-            </div>
-            <div class="hero-meta">
-              <div><strong id="hero-count">—</strong><span>مكافأة معتمدة معروضة</span></div>
-              <div><strong>محدّث</strong><span>من سجل الأكاديمية مباشرة</span></div>
-              <div><strong>آمن</strong><span>لا رصيد ولا طلبات وهمية</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <section class="section" id="categories">
       <div class="container">
         <div class="section-heading">
@@ -290,11 +255,9 @@
           const payload=await response.json();
           if(!Array.isArray(payload.items))throw new Error("استجابة الكتالوج غير مكتملة.");
           state.items=payload.items.filter(item=>item&&item.id&&item.name&&Number(item.cost)>0);
-          byId("hero-count").textContent=format(state.items.length);
           renderCategories();renderProducts();
           if(!state.items.length)byId("product-grid").innerHTML='<div class="empty"><strong>لم تُعتمد مكافآت للعرض بعد</strong><p>سيظهر هنا ما تضيفه الإدارة من مكافآت حقيقية. لا نضع منتجات أو أرصدة تجريبية مكان البيانات الفعلية.</p><a class="nav-action" href="'+ACADEMY+'" target="_blank" rel="noopener noreferrer">الدخول إلى الأكاديمية ↗</a></div>';
         }catch(error){
-          byId("hero-count").textContent="—";
           byId("results").textContent="تعذّر الاتصال";
           byId("product-grid").innerHTML='<div class="error"><strong>لم نتمكن من تحميل الكتالوج</strong><p>'+escapeHTML(error.message||"تحقق من اتصالك ثم أعد المحاولة.")+'</p><button class="detail-btn" id="retry">إعادة المحاولة</button></div>';
           byId("retry").addEventListener("click",load);
