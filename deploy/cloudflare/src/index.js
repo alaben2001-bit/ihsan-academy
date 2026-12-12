@@ -3769,7 +3769,7 @@ export default {
       const sessionHash=await manualEthicsSessionHash(groupId,date,sessionLabel);
       const priorRows=await records(env,"effort_ethics_sessions"," AND group_id=?",[groupId]);
       const priorByStudent=new Map(priorRows.filter(row=>row.date===date&&row.session_hash===sessionHash).map(row=>[String(row.student_id),row]));
-      const statements=[],eventMeta=[],timestamp=nowIso();
+      const statements=[],eventMeta=[],eventStatementIndexes=[],timestamp=nowIso();
       for(const item of items){
         const studentId=String(item.student_id),ethical=item.ethical,prior=priorByStudent.get(studentId)||null;
         const wasEthical=Boolean(prior?.ethical);
@@ -3782,6 +3782,7 @@ export default {
           for(const kind of POINT_KINDS){
             const eventId=uuid();
             eventMeta.push({student_id:studentId,group_id:groupId,event_type:"ethics_session",kind,points:50,reason,event_key:eventKey,awarded_date:date,source_collection:"effort_ethics_sessions",source_id:recordId,awarded_by:user.id});
+            eventStatementIndexes.push(statements.length);
             statements.push(env.DB.prepare("INSERT OR IGNORE INTO point_events (id,student_id,group_id,rule_id,event_type,kind,points,reason,event_key,awarded_date,source_collection,source_id,awarded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(eventId,studentId,groupId,null,"ethics_session",kind,50,reason,eventKey,date,"effort_ethics_sessions",recordId,user.id));
           }
         }else if(wasEthical&&!ethical){
@@ -3792,9 +3793,8 @@ export default {
       }
       const results=await env.DB.batch(statements);
       const auditStatements=[];
-      let eventIndex=0;
-      for(const event of eventMeta){
-        const eventResult=results[eventIndex++];
+      for(let eventIndex=0;eventIndex<eventMeta.length;eventIndex++){
+        const event=eventMeta[eventIndex],eventResult=results[eventStatementIndexes[eventIndex]];
         if(Number(eventResult?.meta?.changes||0)>0){
           auditStatements.push(env.DB.prepare("INSERT INTO audit_log (id,user_id,action,metadata_json) VALUES (?,?,?,?)").bind(uuid(),user.id,"point_event_award",JSON.stringify({student_id:event.student_id,group_id:event.group_id,event_type:event.event_type,kind:event.kind,points:event.points,event_key:event.event_key,awarded_date:event.awarded_date,source_collection:event.source_collection,source_id:event.source_id})));
         }
